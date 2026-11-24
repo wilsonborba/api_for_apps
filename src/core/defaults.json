@@ -90,10 +90,6 @@
     "annotations": [
       "http://localhost:8112",
       "http://127.0.0.1:8112",
-      "http://198.51.100.10:8112",
-      "http://172.20.10.4:8112",
-      "http://198.51.100.10:8112",
-      "http://172.17.0.1:8112",
       "https://annotations.asodya.com"
     ]
   },

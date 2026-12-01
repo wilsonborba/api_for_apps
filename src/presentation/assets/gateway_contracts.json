@@ -398,6 +398,9 @@
           },
           "410": {
             "description": "Expired continuation."
+          },
+          "503": {
+            "description": "Browser continuation service unavailable."
           }
         },
         "security": [],
@@ -1056,11 +1059,11 @@
               }
             }
           },
-          "403": {
-            "description": "Authentication or permission requirement not satisfied."
+          "400": {
+            "description": "User information could not be read."
           },
-          "422": {
-            "description": "Request validation failed."
+          "403": {
+            "description": "A valid session is required."
           }
         },
         "security": [
@@ -1109,10 +1112,10 @@
             }
           },
           "403": {
-            "description": "Authentication or permission requirement not satisfied."
+            "description": "A valid session and matching CSRF token are required for cookie sessions."
           },
-          "422": {
-            "description": "Request validation failed."
+          "500": {
+            "description": "User information could not be updated."
           }
         },
         "security": [
@@ -1154,7 +1157,7 @@
           "gateway"
         ],
         "summary": "Get All User Info",
-        "description": "Get All User Info. This operation belongs to gateway. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nThis endpoint returns all user information.",
+        "description": "Get All User Info. This operation belongs to gateway. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nAdministrator access is required to list all user information; ordinary session access is insufficient.",
         "parameters": [],
         "responses": {
           "200": {
@@ -1167,11 +1170,11 @@
               }
             }
           },
-          "403": {
-            "description": "Authentication or permission requirement not satisfied."
+          "400": {
+            "description": "User information could not be read."
           },
-          "422": {
-            "description": "Request validation failed."
+          "403": {
+            "description": "Administrator access is required."
           }
         },
         "security": [
@@ -1183,7 +1186,7 @@
           }
         ],
         "x-source": "api_for_apps/src/presentation/auth_routes.rs",
-        "x-access-level": "session",
+        "x-access-level": "administrator",
         "x-codeSamples": [
           {
             "lang": "Shell",
@@ -1214,11 +1217,11 @@
               }
             }
           },
-          "403": {
-            "description": "Authentication or permission requirement not satisfied."
+          "400": {
+            "description": "User information could not be read."
           },
-          "422": {
-            "description": "Request validation failed."
+          "403": {
+            "description": "A valid session is required."
           }
         },
         "security": [
@@ -1261,11 +1264,14 @@
               }
             }
           },
-          "403": {
-            "description": "Authentication or permission requirement not satisfied."
+          "400": {
+            "description": "The auth provider could not send the confirmation email."
           },
           "422": {
-            "description": "Request validation failed."
+            "description": "The request body is invalid JSON or email is missing."
+          },
+          "429": {
+            "description": "Confirmation-email rate limit or limiter failure."
           }
         },
         "security": [],
@@ -1314,11 +1320,29 @@
               }
             }
           },
+          "400": {
+            "description": "Invalid email/input or handoff request."
+          },
+          "401": {
+            "description": "Credentials were rejected or no authenticated session was returned."
+          },
           "403": {
-            "description": "Authentication or permission requirement not satisfied."
+            "description": "Installed-app handoff is disabled or the source network is refused."
+          },
+          "409": {
+            "description": "Installed-app handoff is not finished, already used, or cancelled."
+          },
+          "410": {
+            "description": "Installed-app handoff expired."
           },
           "422": {
-            "description": "Request validation failed."
+            "description": "Request body is not valid JSON."
+          },
+          "429": {
+            "description": "Authentication rate limit exceeded."
+          },
+          "503": {
+            "description": "Authentication rate-limit or handoff service unavailable."
           }
         },
         "security": [],
@@ -1380,10 +1404,7 @@
             }
           },
           "403": {
-            "description": "Authentication or permission requirement not satisfied."
-          },
-          "422": {
-            "description": "Request validation failed."
+            "description": "A valid session and matching CSRF token are required for cookie sessions."
           }
         },
         "security": [
@@ -1426,11 +1447,20 @@
               }
             }
           },
+          "400": {
+            "description": "OAuth state/code is missing, expired, invalid, or provider exchange failed."
+          },
           "403": {
-            "description": "Authentication or permission requirement not satisfied."
+            "description": "Installed-app handoff is disabled or the source network is refused."
+          },
+          "409": {
+            "description": "Installed-app handoff is not finished, already used, or cancelled."
+          },
+          "410": {
+            "description": "Installed-app handoff expired."
           },
           "422": {
-            "description": "Request validation failed."
+            "description": "Request body is not valid JSON."
           }
         },
         "security": [],
@@ -1480,11 +1510,17 @@
               }
             }
           },
+          "400": {
+            "description": "Unsupported OAuth provider/application or invalid installed-app handoff request."
+          },
           "403": {
-            "description": "Authentication or permission requirement not satisfied."
+            "description": "Installed-app handoff is disabled."
           },
           "422": {
-            "description": "Request validation failed."
+            "description": "Request body is invalid JSON or missing provider/application."
+          },
+          "503": {
+            "description": "OAuth state cache is unavailable."
           }
         },
         "security": [],
@@ -1535,11 +1571,14 @@
               }
             }
           },
-          "403": {
-            "description": "Authentication or permission requirement not satisfied."
+          "400": {
+            "description": "The auth provider could not send the recovery email."
           },
           "422": {
-            "description": "Request validation failed."
+            "description": "The request body is invalid JSON or email is missing."
+          },
+          "429": {
+            "description": "Password-recovery rate limit or limiter failure."
           }
         },
         "security": [],
@@ -1588,11 +1627,11 @@
               }
             }
           },
-          "403": {
-            "description": "Authentication or permission requirement not satisfied."
+          "400": {
+            "description": "The auth provider rejected the password update."
           },
           "422": {
-            "description": "Request validation failed."
+            "description": "The request body is invalid JSON or access_token/new_password is missing."
           }
         },
         "security": [],
@@ -1642,11 +1681,26 @@
               }
             }
           },
+          "400": {
+            "description": "Invalid email/input or account creation failed."
+          },
           "403": {
-            "description": "Authentication or permission requirement not satisfied."
+            "description": "Installed-app handoff is disabled or the source network is refused."
+          },
+          "409": {
+            "description": "Installed-app handoff is not finished, already used, or cancelled."
+          },
+          "410": {
+            "description": "Installed-app handoff expired."
           },
           "422": {
-            "description": "Request validation failed."
+            "description": "Request body is not valid JSON."
+          },
+          "429": {
+            "description": "Authentication rate limit exceeded."
+          },
+          "503": {
+            "description": "Authentication rate-limit or handoff service unavailable."
           }
         },
         "security": [],
@@ -3727,6 +3781,42 @@
             }
           ],
           "default": null
+        },
+        "handoff_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Optional installed-app handoff id; supply with challenge and platform."
+        },
+        "challenge": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Optional base64url SHA-256 challenge for installed-app handoff mode."
+        },
+        "platform": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Optional registered native platform for installed-app handoff mode."
         }
       }
     },
@@ -3786,6 +3876,42 @@
             }
           ],
           "default": null
+        },
+        "handoff_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Optional installed-app handoff id; supply with challenge and platform."
+        },
+        "challenge": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Optional base64url SHA-256 challenge for installed-app handoff mode."
+        },
+        "platform": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Optional registered native platform for installed-app handoff mode."
         }
       },
       "required": [

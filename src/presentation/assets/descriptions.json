@@ -2759,5 +2759,217 @@
   },
   "DELETE /apps/annotations/v1/me/notes/{note_id}": {
     "description": "Delete an owned note (If-Match revision required, session + CSRF). Optional query delete_owned_reports=true cascades deletion strictly to same-owner created_for_note Reports items and returns 200 JSON DeleteNoteOutcome; false/omitted returns 204 No Content and leaves all Reports items untouched."
+  },
+  "DELETE /apps/annotations/v1/instant/{code}/items/{id}": {
+    "description": "Remove an anonymous instant-room item only when If-Match supplies its current positive revision. Missing If-Match returns 428; malformed or non-positive revisions return 422; a stale revision returns 409 with the current item and revision so the client can reload before retrying."
+  },
+  "GET /apps/reports/v1/projects/{project}/templates": {
+    "description": "Discover published visual-template versions. Optional kind filters by chart or diagram. Optional lang selects the localized title; the request language header is used when lang is omitted. Draft and retired versions are not returned.",
+    "responses": {
+      "200": {
+        "description": "Published template versions. The response body is an object with a templates array. Guest responses use Cache-Control public, max-age=30.",
+        "headers": {
+          "Cache-Control": {
+            "description": "Guest response cache lifetime.",
+            "schema": {
+              "type": "string",
+              "example": "public, max-age=30"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "required": [
+                "templates"
+              ],
+              "properties": {
+                "templates": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TemplateDiscoveryItem"
+                  }
+                }
+              }
+            },
+            "example": {
+              "templates": []
+            }
+          }
+        }
+      },
+      "404": {
+        "description": "Project not found or inactive."
+      },
+      "503": {
+        "description": "Required storage service is unavailable."
+      }
+    }
+  },
+  "PUT /apps/reports/v1/projects/{project}/admin/reports/{report}/datasets/{dataset}/visual": {
+    "description": "Set a report dataset visual binding. Administrator access is required. Send JSON with template, exact published version, mapping (slot names to ordered field-name arrays), and optional options (string values). The template version must be published. The handler checks slot cardinality against the template definition and stores option values as supplied. A successful response returns CardVisualBinding JSON and invalidates the report visibility cache.",
+    "summary": "Set the visual binding for a report dataset",
+    "responses": {
+      "200": {
+        "description": "Returns the stored CardVisualBinding JSON. The response uses Cache-Control private, no-store.",
+        "headers": {
+          "Cache-Control": {
+            "description": "Private response with no shared caching.",
+            "schema": {
+              "type": "string",
+              "example": "private, no-store"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/CardVisualBinding"
+            },
+            "example": {
+              "template": "bar",
+              "version": 1,
+              "mapping": {
+                "series": [
+                  "amount"
+                ]
+              },
+              "options": {}
+            }
+          }
+        }
+      },
+      "400": {
+        "description": "A mapped slot has fewer than its required fields or more than its maximum fields."
+      },
+      "401": {
+        "description": "A valid session is required."
+      },
+      "403": {
+        "description": "Caller is not an administrator for this project."
+      },
+      "404": {
+        "description": "Dataset or template version not found."
+      },
+      "409": {
+        "description": "The selected template version is not published."
+      },
+      "422": {
+        "description": "The request body could not be decoded as CardVisualBinding."
+      },
+      "500": {
+        "description": "Database or internal operation failed."
+      },
+      "503": {
+        "description": "A required storage service is unavailable."
+      }
+    }
+  },
+  "PUT /apps/reports/v1/admin/projects/{project}/reports/{report}/datasets/{dataset}/visual": {
+    "summary": "Set the visual binding for a report dataset",
+    "responses": {
+      "200": {
+        "description": "Returns the stored CardVisualBinding JSON. The response uses Cache-Control private, no-store.",
+        "headers": {
+          "Cache-Control": {
+            "description": "Private response with no shared caching.",
+            "schema": {
+              "type": "string",
+              "example": "private, no-store"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/CardVisualBinding"
+            },
+            "example": {
+              "template": "bar",
+              "version": 1,
+              "mapping": {
+                "series": [
+                  "amount"
+                ]
+              },
+              "options": {}
+            }
+          }
+        }
+      },
+      "400": {
+        "description": "A mapped slot has fewer than its required fields or more than its maximum fields."
+      },
+      "401": {
+        "description": "A valid session is required."
+      },
+      "403": {
+        "description": "Caller is not an administrator for this project."
+      },
+      "404": {
+        "description": "Dataset or template version not found."
+      },
+      "409": {
+        "description": "The selected template version is not published."
+      },
+      "422": {
+        "description": "The request body could not be decoded as CardVisualBinding."
+      },
+      "500": {
+        "description": "Database or internal operation failed."
+      },
+      "503": {
+        "description": "A required storage service is unavailable."
+      }
+    },
+    "description": "Set a report dataset visual binding. Administrator access is required. Send JSON with template, exact published version, mapping (slot names to ordered field-name arrays), and optional options (string values). The template version must be published. The handler checks slot cardinality against the template definition and stores option values as supplied. A successful response returns CardVisualBinding JSON and invalidates the report visibility cache."
+  },
+  "GET /apps/reports/v1/templates": {
+    "responses": {
+      "200": {
+        "description": "Published template versions. The response body is an object with a templates array. Guest responses use Cache-Control public, max-age=30.",
+        "headers": {
+          "Cache-Control": {
+            "description": "Guest response cache lifetime.",
+            "schema": {
+              "type": "string",
+              "example": "public, max-age=30"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "required": [
+                "templates"
+              ],
+              "properties": {
+                "templates": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TemplateDiscoveryItem"
+                  }
+                }
+              }
+            },
+            "example": {
+              "templates": []
+            }
+          }
+        }
+      },
+      "503": {
+        "description": "Required storage service is unavailable."
+      }
+    },
+    "description": "Discover published visual-template versions. Optional kind filters by chart or diagram. Optional lang selects the localized title; the request language header is used when lang is omitted. Draft and retired versions are not returned."
+  },
+  "GET /apps/reports/v1/projects/{project}/reports/{report}": {
+    "description": "The returned report view orders cards by metadata.card_order: listed card IDs first in that order, then remaining card IDs in ascending order."
+  },
+  "GET /apps/reports/v1/projects/{project}/showcase/{report}": {
+    "description": "The guest showcase orders cards by metadata.card_order: listed card IDs first in that order, then remaining card IDs in ascending order."
   }
 }

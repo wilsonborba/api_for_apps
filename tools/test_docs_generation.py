@@ -333,8 +333,16 @@ class IntegrityTests(unittest.TestCase):
   schemas=doc['components']['schemas']
   self.assertIn('AnnotationsItemWrite',schemas)
   self.assertEqual(schemas['AnnotationsItemWrite']['required'],['expected_revision','item'])
+  self.assertEqual(schemas['AnnotationsCreate']['required'],['schema_version','document'])
+  self.assertEqual(schemas['AnnotationsRoomPatch']['required'],['expected_revision','operation'])
+  self.assertEqual(schemas['AnnotationsItemPatch']['required'],['expected_revision','changes'])
+  for name in ['AnnotationsCreate','AnnotationsItemWrite','AnnotationsItemPatch','AnnotationsRoomPatch']:
+   self.assertFalse(schemas[name]['additionalProperties'])
   self.assertNotIn('AnnotationsEdit',schemas)
   self.assertEqual(doc['paths']['/apps/annotations/v1/instant/{code}/items']['post']['requestBody']['content']['application/json']['schema']['$ref'],'#/components/schemas/AnnotationsItemWrite')
+  delete=doc['paths']['/apps/annotations/v1/instant/{code}/items/{id}']['delete']
+  self.assertTrue(any(p.get('name')=='If-Match' and p.get('required') for p in delete['parameters']))
+  self.assertIn('428',delete['responses'])
 
  def test_fixture_annotations_instant_items_contract(self):
   with tempfile.TemporaryDirectory(prefix='annotations-doc-test-') as tmp:
@@ -345,8 +353,28 @@ class IntegrityTests(unittest.TestCase):
    cert=root/'certifications_api/lib/presentation';cert.mkdir(parents=True)
    (cert/'mod.rs').write_text('pub fn router() { Router::new().route("/ready", get(ready)) }')
    repo=root/'annotations_api';(repo/'lib/presentation').mkdir(parents=True);(repo/'lib/domain').mkdir(parents=True)
-   (repo/'lib/presentation/mod.rs').write_text('pub fn routes() { Router::new().route("/instant/{code}/items", post(add_item)) }')
-   (repo/'lib/domain/rooms.rs').write_text('pub struct ItemWrite {\n pub expected_revision: i64,\n pub item: Value,\n}\n')
+   (repo/'lib/presentation/mod.rs').write_text('pub fn routes() { Router::new().route("/instant/{code}", get(read).put(create).patch(patch_room)).route("/instant/{code}/items", post(add_item)).route("/instant/{code}/items/{id}", delete(remove).put(replace).patch(patch_item)) }')
+   (repo/'lib/domain/rooms.rs').write_text('''#[serde(deny_unknown_fields)]
+pub struct Create {
+ pub schema_version: i64,
+ pub document: Value,
+}
+#[serde(deny_unknown_fields)]
+pub struct ItemWrite {
+ pub expected_revision: i64,
+ pub item: Value,
+}
+#[serde(deny_unknown_fields)]
+pub struct ItemPatch {
+ pub expected_revision: i64,
+ pub changes: Value,
+}
+#[serde(deny_unknown_fields)]
+pub struct RoomPatch {
+ pub expected_revision: i64,
+ pub operation: Value,
+}
+''')
    res=subprocess.run(['python3',str(root/'tools/generate_docs.py'),'--workspace',str(root)],capture_output=True,text=True)
    self.assertEqual(res.returncode,0,res.stderr+res.stdout)
    doc=json.loads((root/'src/presentation/assets/openapi.json').read_text())
@@ -360,6 +388,19 @@ class IntegrityTests(unittest.TestCase):
    self.assertNotIn('AnnotationsEdit',schemas)
    item_op=doc['paths']['/apps/annotations/v1/instant/{code}/items']['post']
    self.assertEqual(item_op['requestBody']['content']['application/json']['schema']['$ref'],'#/components/schemas/AnnotationsItemWrite')
+   for method,model in [('put','AnnotationsCreate'),('patch','AnnotationsRoomPatch')]:
+    op=doc['paths']['/apps/annotations/v1/instant/{code}'][method]
+    self.assertEqual(op['requestBody']['content']['application/json']['schema']['$ref'],'#/components/schemas/'+model)
+   for method,model in [('put','AnnotationsItemWrite'),('patch','AnnotationsItemPatch')]:
+    op=doc['paths']['/apps/annotations/v1/instant/{code}/items/{id}'][method]
+    self.assertEqual(op['requestBody']['content']['application/json']['schema']['$ref'],'#/components/schemas/'+model)
+   for name,required in [('AnnotationsCreate',['schema_version','document']),('AnnotationsItemWrite',['expected_revision','item']),('AnnotationsRoomPatch',['expected_revision','operation']),('AnnotationsItemPatch',['expected_revision','changes'])]:
+    self.assertEqual(schemas[name]['required'],required)
+    self.assertFalse(schemas[name]['additionalProperties'])
+   delete=doc['paths']['/apps/annotations/v1/instant/{code}/items/{id}']['delete']
+   self.assertTrue(any(p.get('name')=='If-Match' and p.get('required') for p in delete['parameters']))
+   self.assertIn('428',delete['responses'])
+   self.assertIn('--header "If-Match: <etag>"',delete['x-codeSamples'][0]['source'])
 
  def test_fixture_local_ref_integrity(self):
   with tempfile.TemporaryDirectory(prefix='integrity-doc-test-') as tmp:
@@ -570,6 +611,92 @@ pub struct ParserRegressionTarget {
   cert_att_op=paths[cert_att_path]['get']
   self.assertEqual(cert_att_op.get('x-source-tree-sha256'),'2aa0115335ab76c3f5a4bd89d41f1ce767586954cd16a36e36962582227608ba')
   self.assertTrue(cert_att_op.get('x-source','').startswith('certifications_api/lib/presentation/attempts.rs'))
+
+ def test_reports_visual_binding_contract(self):
+  doc=json.loads((ROOT/'src/presentation/assets/openapi.json').read_text())
+  paths=doc.get('paths',{})
+  schemas=doc.get('components',{}).get('schemas',{})
+
+  templates=paths['/apps/reports/v1/projects/{project}/templates']['get']
+  self.assertEqual(templates.get('x-access-level'),'public')
+  self.assertTrue(templates.get('x-source','').endswith('reports/engine/src/presentation/api/server.rs:197'))
+  self.assertEqual(templates.get('x-source-tree-sha256'),'699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2')
+  template_response=templates['responses']['200']['content']['application/json']['schema']
+  self.assertEqual(template_response['properties']['templates']['items']['$ref'],'#/components/schemas/TemplateDiscoveryItem')
+  self.assertIn('Cache-Control',templates['responses']['200']['headers'])
+
+  global_templates=paths['/apps/reports/v1/templates']['get']
+  self.assertEqual(global_templates['responses']['200']['content']['application/json']['schema']['properties']['templates']['type'],'array')
+  overrides=json.loads((ROOT/'src/presentation/assets/descriptions.json').read_text())
+  self.assertNotIn('404',overrides['GET /apps/reports/v1/templates']['responses'])
+
+  visual_path='/apps/reports/v1/projects/{project}/admin/reports/{report}/datasets/{dataset}/visual'
+  visual=paths[visual_path]['put']
+  self.assertEqual(visual.get('x-access-level'),'administrator')
+  self.assertTrue(visual.get('x-source','').endswith('reports/engine/src/presentation/api/server.rs:144'))
+  self.assertEqual(visual.get('x-source-tree-sha256'),'699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2')
+  self.assertEqual(visual['requestBody']['content']['application/json']['schema']['$ref'],'#/components/schemas/CardVisualBinding')
+  self.assertEqual(visual['responses']['200']['content']['application/json']['schema']['$ref'],'#/components/schemas/CardVisualBinding')
+  self.assertIn('Cache-Control',visual['responses']['200']['headers'])
+  self.assertEqual(visual['summary'],'Set the visual binding for a report dataset')
+  self.assertIn('400',visual['responses'])
+  self.assertIn('401',visual['responses'])
+  self.assertIn('403',visual['responses'])
+  self.assertIn('404',visual['responses'])
+  self.assertIn('409',visual['responses'])
+  self.assertIn('422',visual['responses'])
+  self.assertIn('503',visual['responses'])
+  binding=schemas['CardVisualBinding']['properties']
+  self.assertEqual(binding['template']['type'],'string')
+  self.assertEqual(binding['version']['type'],'integer')
+  self.assertEqual(binding['mapping']['type'],'object')
+  self.assertEqual(binding['options']['type'],'object')
+
+  card_order=schemas['ReportMetadata']['properties']['card_order']
+  self.assertEqual(card_order['type'],'array')
+  self.assertIn('then the others by ID',card_order['description'])
+
+  self.assertIn('Discover published visual-template versions',overrides['GET /apps/reports/v1/projects/{project}/templates']['description'])
+  self.assertIn('exact published version',overrides['PUT '+visual_path]['description'])
+  self.assertIn('card_order',overrides['GET /apps/reports/v1/projects/{project}/reports/{report}']['description'])
+  self.assertIn('card_order',overrides['GET /apps/reports/v1/projects/{project}/showcase/{report}']['description'])
+
+ def test_auth_apps_handoff_contract(self):
+  doc=json.loads((ROOT/'src/presentation/assets/openapi.json').read_text())
+  schemas=doc.get('components',{}).get('schemas',{})
+  auth=schemas['AuthRequestModel']['properties']
+  self.assertTrue({'handoff_id','challenge','platform'}.issubset(auth))
+  oauth=schemas['OAuthStartRequestModel']['properties']
+  self.assertTrue({'handoff_id','challenge','platform'}.issubset(oauth))
+
+  login=doc['paths']['/user/sync/v1/log-in']['patch']
+  self.assertEqual(login.get('x-access-level'),'public')
+  self.assertEqual(set(login['responses']),{'200','400','401','403','409','410','422','429','503'})
+  signup=doc['paths']['/user/sync/v1/sign-up']['post']
+  self.assertEqual(set(signup['responses']),{'201','400','403','409','410','422','429','503'})
+  oauth_start=doc['paths']['/user/sync/v1/oauth/start']['post']
+  self.assertEqual(set(oauth_start['responses']),{'200','400','403','422','503'})
+  oauth_callback=doc['paths']['/user/sync/v1/oauth/callback']['post']
+  self.assertEqual(set(oauth_callback['responses']),{'200','400','403','409','410','422'})
+  for path in ['/user/sync/v1/password-recovery','/user/sync/v1/email-confirmation-resend']:
+   self.assertEqual(set(doc['paths'][path]['post']['responses']),{'200','400','422','429'})
+  self.assertEqual(set(doc['paths']['/user/sync/v1/reset-password']['post']['responses']),{'200','400','422'})
+  logout=doc['paths']['/user/sync/v1/log-out']['post']
+  self.assertEqual(set(logout['responses']),{'200','403'})
+  self.assertTrue(any(p.get('name')=='X-CSRF-Token' and p.get('in')=='header' for p in logout.get('parameters',[])))
+  profile=doc['paths']['/user/info/v1/']
+  self.assertEqual(set(profile['get']['responses']),{'200','400','403'})
+  self.assertEqual(set(profile['patch']['responses']),{'200','403','500'})
+  self.assertTrue(any(p.get('name')=='X-CSRF-Token' and p.get('in')=='header' for p in profile['patch'].get('parameters',[])))
+  self.assertEqual(set(doc['paths']['/user/info/v1/all']['get']['responses']),{'200','400','403'})
+  self.assertEqual(doc['paths']['/user/info/v1/all']['get'].get('x-access-level'),'administrator')
+  exchange=doc['paths']['/apps/api/v1/exchange']
+  preview=exchange['get']
+  self.assertTrue(any(p.get('name')=='handoff_id' and p.get('in')=='query' and p.get('required') for p in preview['parameters']))
+  self.assertTrue(any(p.get('name')=='Origin' and p.get('in')=='header' and p.get('required') for p in preview['parameters']))
+  self.assertIn('503',preview['responses'])
+  finish=exchange['post']
+  self.assertEqual(set(finish['responses']),{'200','400','401','403','409','410','429','503'})
 
  def test_consumer_and_cortex_contract_corrections(self):
   doc=json.loads((ROOT/'src/presentation/assets/openapi.json').read_text())

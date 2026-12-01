@@ -27,6 +27,20 @@
         ],
         "type": "object"
       },
+      "AnnotationsCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "document": {},
+          "schema_version": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "schema_version",
+          "document"
+        ],
+        "type": "object"
+      },
       "AnnotationsCreatedReportPreview": {
         "properties": {
           "report_item_id": {
@@ -82,6 +96,7 @@
         "type": "object"
       },
       "AnnotationsDraft": {
+        "additionalProperties": false,
         "properties": {
           "fields": {
             "items": {
@@ -119,6 +134,7 @@
         "type": "object"
       },
       "AnnotationsField": {
+        "additionalProperties": false,
         "properties": {
           "field_type": {
             "type": "string"
@@ -136,7 +152,22 @@
         ],
         "type": "object"
       },
+      "AnnotationsItemPatch": {
+        "additionalProperties": false,
+        "properties": {
+          "changes": {},
+          "expected_revision": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "expected_revision",
+          "changes"
+        ],
+        "type": "object"
+      },
       "AnnotationsItemWrite": {
+        "additionalProperties": false,
         "properties": {
           "expected_revision": {
             "description": "Zero means a new item. Existing items use their own revision.",
@@ -151,6 +182,7 @@
         "type": "object"
       },
       "AnnotationsPreparedCertificationConfigInput": {
+        "additionalProperties": false,
         "properties": {
           "count": {
             "anyOf": [
@@ -176,6 +208,7 @@
         "type": "object"
       },
       "AnnotationsPreparedCertificationInput": {
+        "additionalProperties": false,
         "properties": {
           "config": {
             "anyOf": [
@@ -224,6 +257,7 @@
         "type": "object"
       },
       "AnnotationsPreparedCertificationSourceInput": {
+        "additionalProperties": false,
         "properties": {
           "file_id": {
             "anyOf": [
@@ -299,6 +333,7 @@
         "type": "object"
       },
       "AnnotationsRegisterReportReferenceInput": {
+        "additionalProperties": false,
         "properties": {
           "item": {
             "anyOf": [
@@ -404,7 +439,22 @@
         ],
         "type": "object"
       },
+      "AnnotationsRoomPatch": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_revision": {
+            "type": "integer"
+          },
+          "operation": {}
+        },
+        "required": [
+          "expected_revision",
+          "operation"
+        ],
+        "type": "object"
+      },
       "AnnotationsTranslation": {
+        "additionalProperties": false,
         "properties": {
           "body": {},
           "language": {
@@ -438,6 +488,7 @@
         "type": "object"
       },
       "AnnotationsWritePost": {
+        "additionalProperties": false,
         "properties": {
           "channels": {
             "items": {
@@ -603,6 +654,18 @@
             ],
             "default": null
           },
+          "challenge": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Optional base64url SHA-256 challenge for installed-app handoff mode."
+          },
           "display_name": {
             "anyOf": [
               {
@@ -625,6 +688,18 @@
             ],
             "default": null
           },
+          "handoff_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Optional installed-app handoff id; supply with challenge and platform."
+          },
           "password": {
             "anyOf": [
               {
@@ -646,6 +721,18 @@
               }
             ],
             "default": null
+          },
+          "platform": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Optional registered native platform for installed-app handoff mode."
           },
           "uid": {
             "anyOf": [
@@ -2801,6 +2888,7 @@
         "type": "object"
       },
       "Certifications_CreateStudyInput": {
+        "additionalProperties": false,
         "properties": {
           "description": {
             "type": "string"
@@ -3231,6 +3319,7 @@
         "type": "object"
       },
       "Certifications_PreparedSourceRef": {
+        "additionalProperties": false,
         "properties": {
           "external_ref": {
             "type": "string"
@@ -3282,6 +3371,7 @@
         "type": "object"
       },
       "Certifications_PreparedStudyInput": {
+        "additionalProperties": false,
         "properties": {
           "config": {
             "anyOf": [
@@ -4074,6 +4164,7 @@
         "type": "object"
       },
       "Certifications_SelectionInput": {
+        "additionalProperties": false,
         "properties": {
           "kind": {
             "type": "string"
@@ -4165,6 +4256,7 @@
         "type": "object"
       },
       "Certifications_StartGenerationInput": {
+        "additionalProperties": false,
         "properties": {
           "count": {
             "type": "integer"
@@ -4522,6 +4614,7 @@
         "type": "object"
       },
       "Certifications_UpdateStudyInput": {
+        "additionalProperties": false,
         "properties": {
           "description": {
             "anyOf": [
@@ -12917,6 +13010,30 @@
           "app": {
             "type": "string"
           },
+          "challenge": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Optional base64url SHA-256 challenge for installed-app handoff mode."
+          },
+          "handoff_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Optional installed-app handoff id; supply with challenge and platform."
+          },
           "intent": {
             "anyOf": [
               {
@@ -12927,6 +13044,18 @@
               }
             ],
             "default": null
+          },
+          "platform": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Optional registered native platform for installed-app handoff mode."
           },
           "provider": {
             "type": "string"
@@ -15272,7 +15401,18 @@
               }
             ]
           },
-          "visibility": {}
+          "visibility": {},
+          "visual": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CardVisualBinding"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Published visual binding for a readable public card; never exposed on a gated skeleton."
+          }
         },
         "required": [
           "dataset_id",
@@ -19276,8 +19416,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "additionalProperties": true,
-                "type": "object"
+                "$ref": "#/components/schemas/AnnotationsRoomPatch"
               }
             }
           },
@@ -19324,7 +19463,7 @@
           {
             "label": "cURL",
             "lang": "Shell",
-            "source": "curl --request PATCH 'https://api.asodya.com/apps/annotations/v1/instant/{code}' \\\n  --header \"Content-Type: application/json\" \\\n  --data '{}'"
+            "source": "curl --request PATCH 'https://api.asodya.com/apps/annotations/v1/instant/{code}' \\\n  --header \"Content-Type: application/json\" \\\n  --data '{\"expected_revision\": 1, \"operation\": \"example\"}'"
           }
         ],
         "x-source": "annotations_api/lib/presentation/rooms.rs:13",
@@ -19347,8 +19486,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "additionalProperties": true,
-                "type": "object"
+                "$ref": "#/components/schemas/AnnotationsCreate"
               }
             }
           },
@@ -19395,7 +19533,7 @@
           {
             "label": "cURL",
             "lang": "Shell",
-            "source": "curl --request PUT 'https://api.asodya.com/apps/annotations/v1/instant/{code}' \\\n  --header \"Content-Type: application/json\" \\\n  --data '{}'"
+            "source": "curl --request PUT 'https://api.asodya.com/apps/annotations/v1/instant/{code}' \\\n  --header \"Content-Type: application/json\" \\\n  --data '{\"schema_version\": 1, \"document\": \"example\"}'"
           }
         ],
         "x-source": "annotations_api/lib/presentation/rooms.rs:13",
@@ -19700,9 +19838,18 @@
     },
     "/apps/annotations/v1/instant/{code}/items/{id}": {
       "delete": {
-        "description": "DELETE /instant/{code}/items/{id}. This operation belongs to annotations. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nAnnotations v2 service. Public routes serve published/anonymous-room resources; /me/* and /models* require a signed-in session; /admin/* and /logs/stream require administrator access. Note mutations support study_links and transcription_run_id. Direct trusted LAN calls have no service authentication.",
+        "description": "Remove an anonymous instant-room item only when If-Match supplies its current positive revision. Missing If-Match returns 428; malformed or non-positive revisions return 422; a stale revision returns 409 with the current item and revision so the client can reload before retrying.",
         "operationId": "annotations_delete__instant__code__items__id_",
         "parameters": [
+          {
+            "description": "Required expected positive item revision; accepts a decimal value with optional surrounding double quotes.",
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
           {
             "in": "path",
             "name": "code",
@@ -19745,7 +19892,10 @@
             "description": "50,000,000-byte per-file or aggregate active IP quota exceeded."
           },
           "422": {
-            "description": "Input or registered document schema validation failed."
+            "description": "If-Match must be one positive item revision."
+          },
+          "428": {
+            "description": "Precondition required (missing If-Match header)."
           },
           "503": {
             "description": "A required storage or adapter service is unavailable."
@@ -19761,7 +19911,7 @@
           {
             "label": "cURL",
             "lang": "Shell",
-            "source": "curl --request DELETE 'https://api.asodya.com/apps/annotations/v1/instant/{code}/items/{id}'"
+            "source": "curl --request DELETE 'https://api.asodya.com/apps/annotations/v1/instant/{code}/items/{id}' \\\n  --header \"If-Match: <etag>\""
           }
         ],
         "x-source": "annotations_api/lib/presentation/rooms.rs:15",
@@ -19792,8 +19942,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "additionalProperties": true,
-                "type": "object"
+                "$ref": "#/components/schemas/AnnotationsItemPatch"
               }
             }
           },
@@ -19840,7 +19989,7 @@
           {
             "label": "cURL",
             "lang": "Shell",
-            "source": "curl --request PATCH 'https://api.asodya.com/apps/annotations/v1/instant/{code}/items/{id}' \\\n  --header \"Content-Type: application/json\" \\\n  --data '{}'"
+            "source": "curl --request PATCH 'https://api.asodya.com/apps/annotations/v1/instant/{code}/items/{id}' \\\n  --header \"Content-Type: application/json\" \\\n  --data '{\"expected_revision\": 1, \"changes\": \"example\"}'"
           }
         ],
         "x-source": "annotations_api/lib/presentation/rooms.rs:15",
@@ -19871,8 +20020,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "additionalProperties": true,
-                "type": "object"
+                "$ref": "#/components/schemas/AnnotationsItemWrite"
               }
             }
           },
@@ -19919,7 +20067,7 @@
           {
             "label": "cURL",
             "lang": "Shell",
-            "source": "curl --request PUT 'https://api.asodya.com/apps/annotations/v1/instant/{code}/items/{id}' \\\n  --header \"Content-Type: application/json\" \\\n  --data '{}'"
+            "source": "curl --request PUT 'https://api.asodya.com/apps/annotations/v1/instant/{code}/items/{id}' \\\n  --header \"Content-Type: application/json\" \\\n  --data '{\"expected_revision\": 1, \"item\": \"example\"}'"
           }
         ],
         "x-source": "annotations_api/lib/presentation/rooms.rs:15",
@@ -24900,6 +25048,9 @@
           },
           "410": {
             "description": "Expired continuation."
+          },
+          "503": {
+            "description": "Browser continuation service unavailable."
           }
         },
         "security": [],
@@ -37969,7 +38120,7 @@
         ],
         "x-discovery-gaps": [],
         "x-source": "reports/engine/src/presentation/api/server.rs:189",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       }
     },
     "/apps/reports/v1/admin/fixtures/{manifest}": {
@@ -38040,7 +38191,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:242",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       }
     },
     "/apps/reports/v1/admin/operations": {
@@ -38097,7 +38248,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:243",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       }
     },
     "/apps/reports/v1/admin/projects/{project}/calculations": {
@@ -38146,7 +38297,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:126",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       },
       "post": {
         "description": "Create or replace a draft calculation version. This operation belongs to reports. Send requests through the Asodya gateway at the path shown here. Administrative access is required before execution. Use the administrative credential or an authorized administrator session. Mutable session requests require CSRF validation.\n\nOmit `version` to create the next version. A published version cannot change.",
@@ -38289,7 +38440,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:126",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       }
     },
     "/apps/reports/v1/admin/projects/{project}/calculations/{calculation}/versions/{version}/publish": {
@@ -38410,7 +38561,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:131",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       }
     },
     "/apps/reports/v1/admin/projects/{project}/calculations/{calculation}/versions/{version}/retire": {
@@ -38528,7 +38679,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:135",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       }
     },
     "/apps/reports/v1/admin/projects/{project}/calculations/{calculation}/versions/{version}/validate": {
@@ -38602,7 +38753,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:127",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       }
     },
     "/apps/reports/v1/admin/projects/{project}/grants": {
@@ -38667,7 +38818,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:153",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       },
       "post": {
         "description": "Grant read access to a restricted report or card. This operation belongs to reports. Send requests through the Asodya gateway at the path shown here. Administrative access is required before execution. Use the administrative credential or an authorized administrator session. Mutable session requests require CSRF validation.\n\nSuper admin or project admin of this project. The same grant twice returns the first one. Also under `/projects/{project}/admin/grants` (super admin).",
@@ -38755,7 +38906,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:153",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       }
     },
     "/apps/reports/v1/admin/projects/{project}/grants/{grant}": {
@@ -38821,7 +38972,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:154",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       }
     },
     "/apps/reports/v1/admin/projects/{project}/ingest/{schema}": {
@@ -38922,7 +39073,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:182",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       }
     },
     "/apps/reports/v1/admin/projects/{project}/project": {
@@ -39055,7 +39206,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:163",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       }
     },
     "/apps/reports/v1/admin/projects/{project}/reports/{report}": {
@@ -39118,7 +39269,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:165",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       },
       "put": {
         "description": "Create or update a report. This operation belongs to reports. Send requests through the Asodya gateway at the path shown here. Administrative access is required before execution. Use the administrative credential or an authorized administrator session. Mutable session requests require CSRF validation.\n\nSaved report",
@@ -39238,7 +39389,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:165",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       }
     },
     "/apps/reports/v1/admin/projects/{project}/reports/{report}/datasets/{dataset}": {
@@ -39309,7 +39460,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:169",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       },
       "put": {
         "description": "Bind a dataset card to a published calculation version. This operation belongs to reports. Send requests through the Asodya gateway at the path shown here. Administrative access is required before execution. Use the administrative credential or an authorized administrator session. Mutable session requests require CSRF validation.\n\nThe card shows the result of one published calculation version. Dataset references must stay in the report and form no cycle.",
@@ -39397,7 +39548,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:169",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       }
     },
     "/apps/reports/v1/admin/projects/{project}/reports/{report}/datasets/{dataset}/meta": {
@@ -39479,7 +39630,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:140",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       },
       "put": {
         "description": "Data flow and resource use of this engine (super admin). This operation belongs to reports. Send requests through the Asodya gateway at the path shown here. Administrative access is required before execution. Use the administrative credential or an authorized administrator session. Mutable session requests require CSRF validation.\n\nRead only. Loaded schema copies with their watermark, rows in memory, cache hits and misses, calculations and store health.",
@@ -39588,7 +39739,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:140",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       }
     },
     "/apps/reports/v1/admin/projects/{project}/reports/{report}/datasets/{dataset}/snapshots": {
@@ -39647,7 +39798,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:139",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       },
       "post": {
         "description": "Store a durable snapshot of the current result in CouchDB. This operation belongs to reports. Send requests through the Asodya gateway at the path shown here. Administrative access is required before execution. Use the administrative credential or an authorized administrator session. Mutable session requests require CSRF validation.\n\nThe snapshot keeps the rows and the lineage (calculation version, input schema versions, source watermark, time).",
@@ -39729,12 +39880,12 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:139",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       }
     },
     "/apps/reports/v1/admin/projects/{project}/reports/{report}/datasets/{dataset}/visual": {
       "put": {
-        "description": "Data flow and resource use of this engine (super admin). This operation belongs to reports. Send requests through the Asodya gateway at the path shown here. Administrative access is required before execution. Use the administrative credential or an authorized administrator session. Mutable session requests require CSRF validation.\n\nRead only. Loaded schema copies with their watermark, rows in memory, cache hits and misses, calculations and store health.",
+        "description": "Set a report dataset visual binding. Administrator access is required. Send JSON with template, exact published version, mapping (slot names to ordered field-name arrays), and optional options (string values). The template version must be published. The handler checks slot cardinality against the template definition and stores option values as supplied. A successful response returns CardVisualBinding JSON and invalidates the report visibility cache.",
         "operationId": "reports_put__admin_projects__project__reports__report__datasets__dataset__visual",
         "parameters": [
           {
@@ -39792,27 +39943,54 @@
             "content": {
               "application/json": {
                 "example": {
-                  "cache": {
-                    "calculations": 1,
-                    "hits": 1,
-                    "misses": 1
+                  "mapping": {
+                    "series": [
+                      "amount"
+                    ]
                   },
-                  "collections": [],
-                  "couchdb": true,
-                  "postgres": true,
-                  "redis": true,
-                  "rows_in_memory": 1,
-                  "running_calculations": 1
+                  "options": {},
+                  "template": "bar",
+                  "version": 1
                 },
                 "schema": {
-                  "$ref": "#/components/schemas/OperationsView"
+                  "$ref": "#/components/schemas/CardVisualBinding"
                 }
               }
             },
-            "description": "Operations view"
+            "description": "Returns the stored CardVisualBinding JSON. The response uses Cache-Control private, no-store.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Private response with no shared caching.",
+                "schema": {
+                  "example": "private, no-store",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A mapped slot has fewer than its required fields or more than its maximum fields."
+          },
+          "401": {
+            "description": "A valid session is required."
           },
           "403": {
-            "description": "Not a super admin"
+            "description": "Caller is not an administrator for this project."
+          },
+          "404": {
+            "description": "Dataset or template version not found."
+          },
+          "409": {
+            "description": "The selected template version is not published."
+          },
+          "422": {
+            "description": "The request body could not be decoded as CardVisualBinding."
+          },
+          "500": {
+            "description": "Database or internal operation failed."
+          },
+          "503": {
+            "description": "A required storage service is unavailable."
           }
         },
         "security": [
@@ -39823,7 +40001,7 @@
             "AdminKey": []
           }
         ],
-        "summary": "Data flow and resource use of this engine (super admin)",
+        "summary": "Set the visual binding for a report dataset",
         "tags": [
           "reports"
         ],
@@ -39836,7 +40014,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:144",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       }
     },
     "/apps/reports/v1/admin/projects/{project}/roles": {
@@ -39885,7 +40063,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:160",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       }
     },
     "/apps/reports/v1/admin/projects/{project}/roles/{user}": {
@@ -39948,7 +40126,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:155",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       },
       "put": {
         "description": "Set the project admin role of a user (super admin). This operation belongs to reports. Send requests through the Asodya gateway at the path shown here. Administrative access is required before execution. Use the administrative credential or an authorized administrator session. Mutable session requests require CSRF validation.\n\nAsodya user UUID",
@@ -40034,7 +40212,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:155",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       }
     },
     "/apps/reports/v1/admin/projects/{project}/schemas": {
@@ -40083,7 +40261,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:173",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       },
       "post": {
         "description": "Create or replace a draft schema version. This operation belongs to reports. Send requests through the Asodya gateway at the path shown here. Administrative access is required before execution. Use the administrative credential or an authorized administrator session. Mutable session requests require CSRF validation.\n\nOmit `version` to create the next version. A published version cannot change.",
@@ -40172,7 +40350,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:173",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       }
     },
     "/apps/reports/v1/admin/projects/{project}/schemas/{schema}/versions/{version}/publish": {
@@ -40260,7 +40438,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:174",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       }
     },
     "/apps/reports/v1/admin/projects/{project}/schemas/{schema}/versions/{version}/retire": {
@@ -40348,7 +40526,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:178",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       }
     },
     "/apps/reports/v1/admin/projects/{project}/templates": {
@@ -40444,7 +40622,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:148",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       }
     },
     "/apps/reports/v1/admin/projects/{project}/templates/{template}/versions/{version}/publish": {
@@ -40535,7 +40713,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:149",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       }
     },
     "/apps/reports/v1/admin/projects/{project}/theme": {
@@ -40636,7 +40814,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:164",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       }
     },
     "/apps/reports/v1/catalog": {
@@ -40761,7 +40939,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:193",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       }
     },
     "/apps/reports/v1/health": {
@@ -40807,7 +40985,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:190",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       }
     },
     "/apps/reports/v1/logs/stream": {
@@ -40893,7 +41071,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:207",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       }
     },
     "/apps/reports/v1/me/items/{id}": {
@@ -40975,7 +41153,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:210",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       },
       "get": {
         "description": "GET /me/items/{id}. This operation belongs to reports. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nReports operation discovered directly from route registration and handler source.",
@@ -41054,7 +41232,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:210",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       },
       "patch": {
         "description": "PATCH /me/items/{id}. This operation belongs to reports. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nReports operation discovered directly from route registration and handler source.",
@@ -41158,7 +41336,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:210",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       }
     },
     "/apps/reports/v1/me/items/{id}/dataset": {
@@ -41263,7 +41441,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:216",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       }
     },
     "/apps/reports/v1/me/projects/{project}/items": {
@@ -41374,7 +41552,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:209",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       }
     },
     "/apps/reports/v1/me/projects/{project}/reports": {
@@ -41514,7 +41692,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:208",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       }
     },
     "/apps/reports/v1/projects": {
@@ -41639,7 +41817,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:195",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       }
     },
     "/apps/reports/v1/projects/{project}": {
@@ -41771,7 +41949,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:196",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       }
     },
     "/apps/reports/v1/projects/{project}/admin/calculations": {
@@ -41916,7 +42094,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:126",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       }
     },
     "/apps/reports/v1/projects/{project}/admin/calculations/{calculation}/versions/{version}/publish": {
@@ -42037,7 +42215,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:131",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       }
     },
     "/apps/reports/v1/projects/{project}/admin/calculations/{calculation}/versions/{version}/retire": {
@@ -42155,7 +42333,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:135",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       }
     },
     "/apps/reports/v1/projects/{project}/admin/calculations/{calculation}/versions/{version}/validate": {
@@ -42229,7 +42407,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:127",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       }
     },
     "/apps/reports/v1/projects/{project}/admin/grants": {
@@ -42319,7 +42497,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:153",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       }
     },
     "/apps/reports/v1/projects/{project}/admin/grants/{grant}": {
@@ -42385,7 +42563,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:154",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       }
     },
     "/apps/reports/v1/projects/{project}/admin/ingest/{schema}": {
@@ -42486,7 +42664,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:182",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       }
     },
     "/apps/reports/v1/projects/{project}/admin/project": {
@@ -42619,7 +42797,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:163",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       }
     },
     "/apps/reports/v1/projects/{project}/admin/reports/{report}": {
@@ -42682,7 +42860,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:165",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       },
       "put": {
         "description": "Create or update a report. This operation belongs to reports. Send requests through the Asodya gateway at the path shown here. Administrative access is required before execution. Use the administrative credential or an authorized administrator session. Mutable session requests require CSRF validation.\n\nSaved report",
@@ -42802,7 +42980,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:165",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       }
     },
     "/apps/reports/v1/projects/{project}/admin/reports/{report}/datasets/{dataset}": {
@@ -42873,7 +43051,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:169",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       },
       "put": {
         "description": "Bind a dataset card to a published calculation version. This operation belongs to reports. Send requests through the Asodya gateway at the path shown here. Administrative access is required before execution. Use the administrative credential or an authorized administrator session. Mutable session requests require CSRF validation.\n\nThe card shows the result of one published calculation version. Dataset references must stay in the report and form no cycle.",
@@ -42961,7 +43139,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:169",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       }
     },
     "/apps/reports/v1/projects/{project}/admin/reports/{report}/datasets/{dataset}/meta": {
@@ -43040,7 +43218,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:140",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       },
       "put": {
         "description": "Data flow and resource use of this engine (super admin). This operation belongs to reports. Send requests through the Asodya gateway at the path shown here. Administrative access is required before execution. Use the administrative credential or an authorized administrator session. Mutable session requests require CSRF validation.\n\nRead only. Loaded schema copies with their watermark, rows in memory, cache hits and misses, calculations and store health.",
@@ -43149,7 +43327,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:140",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       }
     },
     "/apps/reports/v1/projects/{project}/admin/reports/{report}/datasets/{dataset}/snapshots": {
@@ -43233,12 +43411,12 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:139",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       }
     },
     "/apps/reports/v1/projects/{project}/admin/reports/{report}/datasets/{dataset}/visual": {
       "put": {
-        "description": "Data flow and resource use of this engine (super admin). This operation belongs to reports. Send requests through the Asodya gateway at the path shown here. Administrative access is required before execution. Use the administrative credential or an authorized administrator session. Mutable session requests require CSRF validation.\n\nRead only. Loaded schema copies with their watermark, rows in memory, cache hits and misses, calculations and store health.",
+        "description": "Set a report dataset visual binding. Administrator access is required. Send JSON with template, exact published version, mapping (slot names to ordered field-name arrays), and optional options (string values). The template version must be published. The handler checks slot cardinality against the template definition and stores option values as supplied. A successful response returns CardVisualBinding JSON and invalidates the report visibility cache.",
         "operationId": "reports_put__projects__project__admin_reports__report__datasets__dataset__visual",
         "parameters": [
           {
@@ -43296,27 +43474,54 @@
             "content": {
               "application/json": {
                 "example": {
-                  "cache": {
-                    "calculations": 1,
-                    "hits": 1,
-                    "misses": 1
+                  "mapping": {
+                    "series": [
+                      "amount"
+                    ]
                   },
-                  "collections": [],
-                  "couchdb": true,
-                  "postgres": true,
-                  "redis": true,
-                  "rows_in_memory": 1,
-                  "running_calculations": 1
+                  "options": {},
+                  "template": "bar",
+                  "version": 1
                 },
                 "schema": {
-                  "$ref": "#/components/schemas/OperationsView"
+                  "$ref": "#/components/schemas/CardVisualBinding"
                 }
               }
             },
-            "description": "Operations view"
+            "description": "Returns the stored CardVisualBinding JSON. The response uses Cache-Control private, no-store.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Private response with no shared caching.",
+                "schema": {
+                  "example": "private, no-store",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A mapped slot has fewer than its required fields or more than its maximum fields."
+          },
+          "401": {
+            "description": "A valid session is required."
           },
           "403": {
-            "description": "Not a super admin"
+            "description": "Caller is not an administrator for this project."
+          },
+          "404": {
+            "description": "Dataset or template version not found."
+          },
+          "409": {
+            "description": "The selected template version is not published."
+          },
+          "422": {
+            "description": "The request body could not be decoded as CardVisualBinding."
+          },
+          "500": {
+            "description": "Database or internal operation failed."
+          },
+          "503": {
+            "description": "A required storage service is unavailable."
           }
         },
         "security": [
@@ -43327,7 +43532,7 @@
             "AdminKey": []
           }
         ],
-        "summary": "Data flow and resource use of this engine (super admin)",
+        "summary": "Set the visual binding for a report dataset",
         "tags": [
           "reports"
         ],
@@ -43340,7 +43545,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:144",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       }
     },
     "/apps/reports/v1/projects/{project}/admin/roles": {
@@ -43382,7 +43587,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:160",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       }
     },
     "/apps/reports/v1/projects/{project}/admin/roles/{user}": {
@@ -43445,7 +43650,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:155",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       },
       "put": {
         "description": "Set the project admin role of a user (super admin). This operation belongs to reports. Send requests through the Asodya gateway at the path shown here. Administrative access is required before execution. Use the administrative credential or an authorized administrator session. Mutable session requests require CSRF validation.\n\nAsodya user UUID",
@@ -43531,7 +43736,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:155",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       }
     },
     "/apps/reports/v1/projects/{project}/admin/schemas": {
@@ -43622,7 +43827,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:173",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       }
     },
     "/apps/reports/v1/projects/{project}/admin/schemas/{schema}/versions/{version}/publish": {
@@ -43710,7 +43915,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:174",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       }
     },
     "/apps/reports/v1/projects/{project}/admin/schemas/{schema}/versions/{version}/retire": {
@@ -43798,7 +44003,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:178",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       }
     },
     "/apps/reports/v1/projects/{project}/admin/templates": {
@@ -43894,7 +44099,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:148",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       }
     },
     "/apps/reports/v1/projects/{project}/admin/templates/{template}/versions/{version}/publish": {
@@ -43985,7 +44190,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:149",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       }
     },
     "/apps/reports/v1/projects/{project}/admin/theme": {
@@ -44086,7 +44291,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:164",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       }
     },
     "/apps/reports/v1/projects/{project}/reports": {
@@ -44222,12 +44427,12 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:199",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       }
     },
     "/apps/reports/v1/projects/{project}/reports/{report}": {
       "get": {
-        "description": "Report view for the caller. This operation belongs to reports. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nReadable datasets come with fields and filters. A dataset that the caller cannot read has `can_view = false` and no fields, filters or formula.",
+        "description": "The returned report view orders cards by metadata.card_order: listed card IDs first in that order, then remaining card IDs in ascending order.",
         "operationId": "reports_get__projects__project__reports__report_",
         "parameters": [
           {
@@ -44339,7 +44544,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:220",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       }
     },
     "/apps/reports/v1/projects/{project}/reports/{report}/cards/{dataset}": {
@@ -44458,7 +44663,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:222",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       }
     },
     "/apps/reports/v1/projects/{project}/reports/{report}/cards/{dataset}/embed": {
@@ -44542,7 +44747,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:223",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       }
     },
     "/apps/reports/v1/projects/{project}/reports/{report}/cards/{dataset}/snapshots": {
@@ -44634,7 +44839,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:227",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       }
     },
     "/apps/reports/v1/projects/{project}/reports/{report}/cards/{dataset}/snapshots/{snapshot}": {
@@ -44725,7 +44930,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:231",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       }
     },
     "/apps/reports/v1/projects/{project}/reports/{report}/cards/{dataset}/snapshots/{snapshot}/content": {
@@ -44839,7 +45044,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:235",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       }
     },
     "/apps/reports/v1/projects/{project}/reports/{report}/datasets/{dataset}": {
@@ -44958,12 +45163,12 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:221",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       }
     },
     "/apps/reports/v1/projects/{project}/showcase/{report}": {
       "get": {
-        "description": "Guest view of a report. This operation belongs to reports. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nPublic cards come with their first rows. Discoverable signed-in or restricted cards come as a skeleton only (stable ID, title, visibility, no data). Other cards are omitted. Example: `curl https://api.asodya.com/apps/reports/v1/projects/cortex/showcase/token-usage`",
+        "description": "The guest showcase orders cards by metadata.card_order: listed card IDs first in that order, then remaining card IDs in ascending order.",
         "operationId": "reports_get__projects__project__showcase__report_",
         "parameters": [
           {
@@ -45066,7 +45271,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:201",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       }
     },
     "/apps/reports/v1/projects/{project}/showcase/{report}/cards/{card}": {
@@ -45175,7 +45380,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:202",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       }
     },
     "/apps/reports/v1/projects/{project}/showcase/{report}/cards/{dataset}/embed": {
@@ -45249,7 +45454,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:203",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       }
     },
     "/apps/reports/v1/projects/{project}/showcase/{report}/cards/{dataset}/thumbnail.png": {
@@ -45307,7 +45512,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:204",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       }
     },
     "/apps/reports/v1/projects/{project}/stats": {
@@ -45383,12 +45588,12 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:200",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       }
     },
     "/apps/reports/v1/projects/{project}/templates": {
       "get": {
-        "description": "Published visual templates for consumers of a project. This operation belongs to reports. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nPublished template versions",
+        "description": "Discover published visual-template versions. Optional kind filters by chart or diagram. Optional lang selects the localized title; the request language header is used when lang is omitted. Draft and retired versions are not returned.",
         "operationId": "reports_get__projects__project__templates",
         "parameters": [
           {
@@ -45434,16 +45639,41 @@
           "200": {
             "content": {
               "application/json": {
-                "example": [],
+                "example": {
+                  "templates": []
+                },
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/TemplateDiscoveryItem"
+                  "properties": {
+                    "templates": {
+                      "items": {
+                        "$ref": "#/components/schemas/TemplateDiscoveryItem"
+                      },
+                      "type": "array"
+                    }
                   },
-                  "type": "array"
+                  "required": [
+                    "templates"
+                  ],
+                  "type": "object"
                 }
               }
             },
-            "description": "Published template versions"
+            "description": "Published template versions. The response body is an object with a templates array. Guest responses use Cache-Control public, max-age=30.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Guest response cache lifetime.",
+                "schema": {
+                  "example": "public, max-age=30",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Project not found or inactive."
+          },
+          "503": {
+            "description": "Required storage service is unavailable."
           }
         },
         "security": [],
@@ -45460,7 +45690,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:197",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       }
     },
     "/apps/reports/v1/projects/{project}/theme": {
@@ -45542,7 +45772,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:198",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       }
     },
     "/apps/reports/v1/ready": {
@@ -45610,7 +45840,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:191",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       }
     },
     "/apps/reports/v1/render_jobs": {
@@ -45711,7 +45941,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:244",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       }
     },
     "/apps/reports/v1/render_jobs/cleanup": {
@@ -45780,7 +46010,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:245",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       }
     },
     "/apps/reports/v1/render_jobs/{job_id}": {
@@ -45857,7 +46087,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:246",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       },
       "get": {
         "description": "Read a temporary question visual render job. This operation belongs to reports. Send requests through the Asodya gateway at the path shown here. Administrative access is required before execution. Use the administrative credential or an authorized administrator session. Mutable session requests require CSRF validation.\n\nRender job",
@@ -45930,7 +46160,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:246",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       }
     },
     "/apps/reports/v1/stats": {
@@ -45989,12 +46219,12 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:205",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       }
     },
     "/apps/reports/v1/templates": {
       "get": {
-        "description": "Published visual templates with slots and options. This operation belongs to reports. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nchart or diagram",
+        "description": "Discover published visual-template versions. Optional kind filters by chart or diagram. Optional lang selects the localized title; the request language header is used when lang is omitted. Draft and retired versions are not returned.",
         "operationId": "reports_get__templates",
         "parameters": [
           {
@@ -46032,16 +46262,38 @@
           "200": {
             "content": {
               "application/json": {
-                "example": [],
+                "example": {
+                  "templates": []
+                },
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/TemplateDiscoveryItem"
+                  "properties": {
+                    "templates": {
+                      "items": {
+                        "$ref": "#/components/schemas/TemplateDiscoveryItem"
+                      },
+                      "type": "array"
+                    }
                   },
-                  "type": "array"
+                  "required": [
+                    "templates"
+                  ],
+                  "type": "object"
                 }
               }
             },
-            "description": "Published template versions"
+            "description": "Published template versions. The response body is an object with a templates array. Guest responses use Cache-Control public, max-age=30.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Guest response cache lifetime.",
+                "schema": {
+                  "example": "public, max-age=30",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Required storage service is unavailable."
           }
         },
         "security": [],
@@ -46058,7 +46310,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:194",
-        "x-source-tree-sha256": "c21267b8c2e8895aa7eae5e7a5449a25cdb178aaa301c82208c57b593b7031d9"
+        "x-source-tree-sha256": "699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2"
       }
     },
     "/apps/support/v1/attachments": {
@@ -50349,11 +50601,11 @@
             },
             "description": "Successful operation."
           },
-          "403": {
-            "description": "Authentication or permission requirement not satisfied."
+          "400": {
+            "description": "User information could not be read."
           },
-          "422": {
-            "description": "Request validation failed."
+          "403": {
+            "description": "A valid session is required."
           }
         },
         "security": [
@@ -50417,10 +50669,10 @@
             "description": "Successful operation."
           },
           "403": {
-            "description": "Authentication or permission requirement not satisfied."
+            "description": "A valid session and matching CSRF token are required for cookie sessions."
           },
-          "422": {
-            "description": "Request validation failed."
+          "500": {
+            "description": "User information could not be updated."
           }
         },
         "security": [
@@ -50446,7 +50698,7 @@
     },
     "/user/info/v1/all": {
       "get": {
-        "description": "Get All User Info. This operation belongs to gateway. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nThis endpoint returns all user information.",
+        "description": "Get All User Info. This operation belongs to gateway. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nAdministrator access is required to list all user information; ordinary session access is insufficient.",
         "operationId": "gateway_get__user_info_v1_all",
         "parameters": [],
         "responses": {
@@ -50460,11 +50712,11 @@
             },
             "description": "Successful operation."
           },
-          "403": {
-            "description": "Authentication or permission requirement not satisfied."
+          "400": {
+            "description": "User information could not be read."
           },
-          "422": {
-            "description": "Request validation failed."
+          "403": {
+            "description": "Administrator access is required."
           }
         },
         "security": [
@@ -50479,7 +50731,7 @@
         "tags": [
           "gateway"
         ],
-        "x-access-level": "session",
+        "x-access-level": "administrator",
         "x-codeSamples": [
           {
             "label": "cURL",
@@ -50507,11 +50759,11 @@
             },
             "description": "Successful operation."
           },
-          "403": {
-            "description": "Authentication or permission requirement not satisfied."
+          "400": {
+            "description": "User information could not be read."
           },
-          "422": {
-            "description": "Request validation failed."
+          "403": {
+            "description": "A valid session is required."
           }
         },
         "security": [
@@ -50567,11 +50819,14 @@
             },
             "description": "Successful operation."
           },
-          "403": {
-            "description": "Authentication or permission requirement not satisfied."
+          "400": {
+            "description": "The auth provider could not send the confirmation email."
           },
           "422": {
-            "description": "Request validation failed."
+            "description": "The request body is invalid JSON or email is missing."
+          },
+          "429": {
+            "description": "Confirmation-email rate limit or limiter failure."
           }
         },
         "security": [],
@@ -50622,11 +50877,29 @@
             },
             "description": "Successful operation."
           },
+          "400": {
+            "description": "Invalid email/input or handoff request."
+          },
+          "401": {
+            "description": "Credentials were rejected or no authenticated session was returned."
+          },
           "403": {
-            "description": "Authentication or permission requirement not satisfied."
+            "description": "Installed-app handoff is disabled or the source network is refused."
+          },
+          "409": {
+            "description": "Installed-app handoff is not finished, already used, or cancelled."
+          },
+          "410": {
+            "description": "Installed-app handoff expired."
           },
           "422": {
-            "description": "Request validation failed."
+            "description": "Request body is not valid JSON."
+          },
+          "429": {
+            "description": "Authentication rate limit exceeded."
+          },
+          "503": {
+            "description": "Authentication rate-limit or handoff service unavailable."
           }
         },
         "security": [],
@@ -50673,10 +50946,7 @@
             "description": "Successful operation."
           },
           "403": {
-            "description": "Authentication or permission requirement not satisfied."
-          },
-          "422": {
-            "description": "Request validation failed."
+            "description": "A valid session and matching CSRF token are required for cookie sessions."
           }
         },
         "security": [
@@ -50733,11 +51003,20 @@
             },
             "description": "Successful operation."
           },
+          "400": {
+            "description": "OAuth state/code is missing, expired, invalid, or provider exchange failed."
+          },
           "403": {
-            "description": "Authentication or permission requirement not satisfied."
+            "description": "Installed-app handoff is disabled or the source network is refused."
+          },
+          "409": {
+            "description": "Installed-app handoff is not finished, already used, or cancelled."
+          },
+          "410": {
+            "description": "Installed-app handoff expired."
           },
           "422": {
-            "description": "Request validation failed."
+            "description": "Request body is not valid JSON."
           }
         },
         "security": [],
@@ -50788,11 +51067,17 @@
             },
             "description": "Successful operation."
           },
+          "400": {
+            "description": "Unsupported OAuth provider/application or invalid installed-app handoff request."
+          },
           "403": {
-            "description": "Authentication or permission requirement not satisfied."
+            "description": "Installed-app handoff is disabled."
           },
           "422": {
-            "description": "Request validation failed."
+            "description": "Request body is invalid JSON or missing provider/application."
+          },
+          "503": {
+            "description": "OAuth state cache is unavailable."
           }
         },
         "security": [],
@@ -50841,11 +51126,14 @@
             },
             "description": "Successful operation."
           },
-          "403": {
-            "description": "Authentication or permission requirement not satisfied."
+          "400": {
+            "description": "The auth provider could not send the recovery email."
           },
           "422": {
-            "description": "Request validation failed."
+            "description": "The request body is invalid JSON or email is missing."
+          },
+          "429": {
+            "description": "Password-recovery rate limit or limiter failure."
           }
         },
         "security": [],
@@ -50895,11 +51183,11 @@
             },
             "description": "Successful operation."
           },
-          "403": {
-            "description": "Authentication or permission requirement not satisfied."
+          "400": {
+            "description": "The auth provider rejected the password update."
           },
           "422": {
-            "description": "Request validation failed."
+            "description": "The request body is invalid JSON or access_token/new_password is missing."
           }
         },
         "security": [],
@@ -50951,11 +51239,26 @@
             },
             "description": "Successful operation."
           },
+          "400": {
+            "description": "Invalid email/input or account creation failed."
+          },
           "403": {
-            "description": "Authentication or permission requirement not satisfied."
+            "description": "Installed-app handoff is disabled or the source network is refused."
+          },
+          "409": {
+            "description": "Installed-app handoff is not finished, already used, or cancelled."
+          },
+          "410": {
+            "description": "Installed-app handoff expired."
           },
           "422": {
-            "description": "Request validation failed."
+            "description": "Request body is not valid JSON."
+          },
+          "429": {
+            "description": "Authentication rate limit exceeded."
+          },
+          "503": {
+            "description": "Authentication rate-limit or handoff service unavailable."
           }
         },
         "security": [],

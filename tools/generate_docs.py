@@ -248,6 +248,8 @@ def rust_models(repo, source="engine/src"):
  for f,text in texts:
   for m in re.finditer(r'(?:pub\s+)?struct (\w+)(?:<[^>]+>)?\s*\{',text):
    end=text.find('\n}',m.end());body=text[m.end():end];props={};required=[];attrs='';doc=[]
+   struct_prefix=text[:m.start()]
+   serde_attr=re.search(r'#\[serde\(([^]]*)\)\]\s*$',struct_prefix)
    for line in body.splitlines():
     line=line.strip()
     if line.startswith('///'):doc.append(line[3:].strip());continue
@@ -259,7 +261,9 @@ def rust_models(repo, source="engine/src"):
     if doc:sc['description']=' '.join(doc)
     if not typ.startswith('Option<') and 'default' not in attrs:required.append(k)
     props[k]=sc;attrs='';doc=[]
-   components[m.group(1)]={'type':'object','properties':props,**({'required':required}if required else {})}
+   model={'type':'object','properties':props,**({'required':required}if required else {})}
+   if serde_attr and 'deny_unknown_fields' in serde_attr.group(1):model['additionalProperties']=False
+   components[m.group(1)]=model
  return texts
 
 def rust_reports(repo):
@@ -320,7 +324,7 @@ def rust_annotations(repo):
  import copy
  before=copy.deepcopy(components)
  rust_models(repo,'lib')
- selected_names=['Field','Draft','Translation','WritePost','Query','Edit','ItemWrite','PreparedCertificationInput','PreparedCertificationSourceInput','PreparedCertificationConfigInput','RegisterReportReferenceInput','ReportDeletePreview','CreatedReportPreview','DeleteNoteOutcome','FailedReportDeletion','ReusedReportWarning']
+ selected_names=['Field','Draft','Translation','WritePost','Query','Edit','Create','ItemWrite','ItemPatch','RoomPatch','PreparedCertificationInput','PreparedCertificationSourceInput','PreparedCertificationConfigInput','RegisterReportReferenceInput','ReportDeletePreview','CreatedReportPreview','DeleteNoteOutcome','FailedReportDeletion','ReusedReportWarning']
  selected={k:copy.deepcopy(components[k]) for k in selected_names if k in components}
  def get_refs(val):
   if isinstance(val,dict):
@@ -361,7 +365,7 @@ def rust_annotations(repo):
     elif path=='/links/preview':params=[{'name':'url','in':'query','required':True,'schema':{'type':'string','format':'uri'}}]
     elif path in ('/me/transcriptions/{run_id}/events','/me/content_jobs/{job_id}/events'):params=[{'name':'after','in':'query','schema':{'type':'string'}}]
     elif path=='/me/model_downloads/{download_id}/content':params=[{'name':'Range','in':'header','required':False,'schema':{'type':'string'}}]
-    model='Draft' if path=='/admin/schemas' and method=='post' else 'ItemWrite' if path.endswith('/items') and method=='post' else 'PreparedCertificationInput' if path.endswith('/certifications/prepared') and method=='post' else 'RegisterReportReferenceInput' if path=='/me/notes/{note_id}/reports' and method=='post' else None
+    model='Create' if path=='/instant/{code}' and method=='put' else 'RoomPatch' if path=='/instant/{code}' and method=='patch' else 'ItemWrite' if path.endswith('/items') and method=='post' else 'ItemWrite' if path=='/instant/{code}/items/{id}' and method=='put' else 'ItemPatch' if path=='/instant/{code}/items/{id}' and method=='patch' else 'Draft' if path=='/admin/schemas' and method=='post' else 'PreparedCertificationInput' if path.endswith('/certifications/prepared') and method=='post' else 'RegisterReportReferenceInput' if path=='/me/notes/{note_id}/reports' and method=='post' else None
     if model:body={'required':True,'content':{'application/json':{'schema':{'$ref':'#/components/schemas/Annotations'+model}}}}
     if path=='/waitlist':body={'required':True,'content':{'application/json':{'schema':{'type':'object','required':['email'],'properties':{'email':{'type':'string','format':'email'},'message':{'type':'string','maxLength':2000}}}}}}
     if path=='/admin/catalog' and method=='put':body={'required':True,'content':{'application/json':{'schema':{'type':'object','description':'Normalized owners, channels, languages and topics collections.','properties':{key:{'type':'array','items':{'type':'object','properties':props,'required':list(props)}} for key,props in [('owners',{'id':{'type':'string'},'display_name':{'type':'string'}}),('channels',{'id':{'type':'string'},'name':{'type':'string'}}),('topics',{'id':{'type':'string'},'name':{'type':'string'}}),('languages',{'code':{'type':'string'},'label':{'type':'string'}})]}}}}}
@@ -409,6 +413,9 @@ def rust_annotations(repo):
      responses={'200':{'description':'Current resource or operation result.','content':{'application/octet-stream' if binary else 'application/json':{'schema':{'type':'string','format':'binary'} if binary else {'type':'object','additionalProperties':True}}}},'404':{'description':'Resource missing, private, unpublished or expired.'},'422':{'description':'Input or registered document schema validation failed.'},'503':{'description':'A required storage or adapter service is unavailable.'}}
     if path=='/me/transcriptions/{run_id}/feedback':responses.update({'413':{'description':'Request body exceeds 2,000,000 bytes.'},'429':{'description':'Per-account or per-network feedback rate or concurrency limit exceeded.'}})
     if '/instant/' in path:responses.update({'409':{'description':'Stale revision; reload before editing.'},'413':{'description':'50,000,000-byte per-file or aggregate active IP quota exceeded.'},'410':{'description':'Room expired 15 minutes after creation.'}})
+    if path=='/instant/{code}/items/{id}' and method=='delete':
+     params.append({'name':'If-Match','in':'header','required':True,'schema':{'type':'string'},'description':'Required expected positive item revision; accepts a decimal value with optional surrounding double quotes.'})
+     responses.update({'422':{'description':'If-Match must be one positive item revision.'},'428':{'description':'Precondition required (missing If-Match header).'}})
     src_loc=(str(f.relative_to(a.workspace)) if f.is_relative_to(a.workspace) else ('annotations_api/'+str(f.relative_to(repo))))+':'+str(text[:match.start()].count('\n')+1)
     operation('annotations',path,method,method.upper()+' '+path,'Annotations v2 service. Public routes serve published/anonymous-room resources; /me/* and /models* require a signed-in session; /admin/* and /logs/stream require administrator access. Note mutations support study_links and transcription_run_id. Direct trusted LAN calls have no service authentication.',params,body,responses,src_loc)
  if ('/apps/annotations/v1/me/notes/{note_id}/certifications/prepared','post') not in seen:

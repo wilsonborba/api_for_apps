@@ -123,6 +123,8 @@ def operation(app,path,method,summary,description,params,body,responses,source,w
 def example(s):
  if '$ref' in s:return example(components.get(s['$ref'].split('/')[-1],{}))
  if 'anyOf' in s:return example(next((x for x in s['anyOf'] if x.get('type')!='null'),{}))
+ if s.get('oneOf'):return example(s['oneOf'][0])
+ if s.get('enum'):return s['enum'][0]
  if 'default' in s and s['default'] is not None:return s['default']
  if s.get('type')=='object':return {k:('user@example.com' if k=='email' else 'reports' if k=='app' else example(v)) for k,v in s.get('properties',{}).items()}
  if s.get('type')=='array':return []
@@ -240,30 +242,130 @@ def rust_schema(typ):
  if base in components:return {'$ref':'#/components/schemas/'+base}
  if typ in components:return {'$ref':'#/components/schemas/'+typ}
  return {}
+def rust_block(text,start,left='{',right='}'):
+ depth=1;i=start;quoted=False
+ while i<len(text) and depth:
+  if text[i]=='"' and (i==0 or text[i-1]!='\\'):quoted=not quoted
+  if not quoted:
+   if text[i]==left:depth+=1
+   elif text[i]==right:depth-=1
+  i+=1
+ return text[start:i-1],i
+
+def rust_field_rows(body):
+ rows=[];attrs=''
+ for line in body.splitlines():
+  line=line.strip()
+  if line.startswith('#['):attrs+=line;continue
+  match=re.match(r'(?:pub\s+)?(\w+):\s*(.+),?$',line)
+  if not match:continue
+  name,typ=match.groups();typ=typ.rstrip(',').strip()
+  if re.search(r'\b(?:skip|skip_serializing)\b\s*(?!=)',attrs):attrs='';continue
+  rename=re.search(r'rename\s*=\s*"([^"]+)"',attrs)
+  if rename:name=rename[1]
+  rows.append((name,typ,attrs))
+  attrs=''
+ return rows
+
 def rust_models(repo, source="engine/src"):
- texts=[]
+ texts=[];flatten_fields={};enum_declarations=[];tagged_enum_names=set()
  for f in (repo/source).rglob('*.rs'):
   text=f.read_text();texts.append((f,text))
   for m in re.finditer(r'(?:pub\s+)?struct (\w+)(?:<[^>]+>)?\s*\{',text):components.setdefault(m.group(1),{'type':'object'})
+  if source == 'engine/src':
+   for m in re.finditer(r'(?P<attrs>(?:(?:#\[[^\]]*\]|///[^\n]*)\s*)*)(?:pub\s+)?enum\s+(?P<name>\w+)(?:<[^>]+>)?\s*\{',text):
+    attrs=m['attrs']
+    # Reports' tagged ToSchema enums can be represented as exact JSON variants.
+    # Leave unrelated/untagged enums under their existing explicit contracts.
+    if 'ToSchema' not in attrs or not re.search(r'\btag\s*=\s*"',attrs):continue
+    body,end=rust_block(text,m.end());enum_declarations.append((m['name'],attrs,body,f))
+    tagged_enum_names.add(m['name']);components.setdefault(m['name'],{})
  for f,text in texts:
   for m in re.finditer(r'(?:pub\s+)?struct (\w+)(?:<[^>]+>)?\s*\{',text):
-   end=text.find('\n}',m.end());body=text[m.end():end];props={};required=[];attrs='';doc=[]
+   end=text.find('\n}',m.end());body=text[m.end():end];props={};required=[];doc=[]
    struct_prefix=text[:m.start()]
    serde_attr=re.search(r'#\[serde\(([^]]*)\)\]\s*$',struct_prefix)
+   field_attrs=''
    for line in body.splitlines():
     line=line.strip()
     if line.startswith('///'):doc.append(line[3:].strip());continue
-    if line.startswith('#['):attrs+=line;continue
-    if re.search(r'\b(?:skip|skip_serializing)\b\s*(?!=)', attrs):attrs='';doc=[];continue
+    if line.startswith('#['):field_attrs+=line;continue
     fm=re.match(r'(?:pub\s+)?(\w+):\s*(.+),?$',line)
     if not fm:continue
-    k,typ=fm.groups();sc=rust_schema(typ.rstrip(','))
+    k,typ=fm.groups();typ=typ.rstrip(',').strip();attrs_for_field=field_attrs;field_attrs=''
+    if re.search(r'\b(?:skip|skip_serializing)\b\s*(?!=)', attrs_for_field):doc=[];continue
+    rename=re.search(r'rename\s*=\s*"([^"]+)"',attrs_for_field)
+    if rename:k=rename[1]
+    if 'flatten' in attrs_for_field and typ.split('::')[-1].strip() in tagged_enum_names:
+     flatten_fields.setdefault(m.group(1),[]).append((k,typ))
+     doc=[];continue
+    sc=rust_schema(typ)
     if doc:sc['description']=' '.join(doc)
-    if not typ.startswith('Option<') and 'default' not in attrs:required.append(k)
-    props[k]=sc;attrs='';doc=[]
+    if not typ.startswith('Option<') and 'default' not in attrs_for_field:required.append(k)
+    props[k]=sc;doc=[]
    model={'type':'object','properties':props,**({'required':required}if required else {})}
    if serde_attr and 'deny_unknown_fields' in serde_attr.group(1):model['additionalProperties']=False
    components[m.group(1)]=model
+ for name,attrs,body,f in enum_declarations:
+  tag=re.search(r'\btag\s*=\s*"([^"]+)"',attrs)
+  content=re.search(r'\bcontent\s*=\s*"([^"]+)"',attrs)
+  rename_all=re.search(r'rename_all\s*=\s*"([^"]+)"',attrs)
+  variants=[];cursor=0;unsupported=False
+  pattern=re.compile(r'(?P<attrs>(?:#\[[^\]]*\]\s*)*)(?P<name>\w+)\s*(?:\{(?P<fields>[^{}]*)\})?\s*,?')
+  while cursor<len(body):
+   if body[cursor].isspace() or body[cursor]==',':cursor+=1;continue
+   vm=pattern.match(body,cursor)
+   if not vm:unsupported=True;break
+   cursor=vm.end();vattrs=vm['attrs'];vname=vm['name'];explicit=re.search(r'rename\s*=\s*"([^"]+)"',vattrs)
+   if explicit:vname=explicit[1]
+   elif rename_all and rename_all.group(1)=='snake_case':vname=re.sub(r'(?<!^)(?=[A-Z])','_',vname).lower()
+   elif rename_all and rename_all.group(1)=='camelCase':vname=vname[0].lower()+vname[1:]
+   variants.append((vname,vm['fields']))
+  if content:
+   unsupported=True
+  if unsupported or not variants:
+   components[name]={'x-discovery-gaps':['Rust enum representation needs central review.']}
+   continue
+  one_of=[]
+  for variant,fields in variants:
+   props={tag.group(1):{'type':'string','enum':[variant]}};required=[tag.group(1)]
+   bad=False
+   for field,typ,field_attrs in rust_field_rows(fields or ''):
+    if 'flatten' in field_attrs:bad=True;continue
+    props[field]=rust_schema(typ)
+    if not typ.startswith('Option<') and 'default' not in field_attrs:required.append(field)
+   item={'type':'object','properties':props,'required':required}
+   if bad:item.setdefault('x-discovery-gaps',[]).append('Flattened enum variant fields need central review.')
+   one_of.append(item)
+  model={'oneOf':one_of,'discriminator':{'propertyName':tag.group(1)}}
+  if 'x-discovery-gaps' in components.get(name,{}):model['x-discovery-gaps']=components[name]['x-discovery-gaps']
+  components[name]=model
+ for name,fields in flatten_fields.items():
+  parent=components.get(name)
+  if not parent:continue
+  alternatives=[{'type':'object','properties':dict(parent.get('properties',{})),'required':list(parent.get('required',[]))}]
+  failed=[]
+  for _field,typ in fields:
+   ref=typ.split('::')[-1].strip()
+   shape=components.get(ref)
+   if shape and isinstance(shape.get('oneOf'),list):choices=shape['oneOf']
+   elif shape and shape.get('type')=='object':choices=[shape]
+   else:
+    failed.append(f'Cannot resolve serde flatten schema {ref}.');continue
+   merged=[]
+   for base_model in alternatives:
+    for choice in choices:
+     props=dict(base_model.get('properties',{}));collision=set(props)&set(choice.get('properties',{}))
+     if collision:
+      failed.append('Flattened property collision: '+', '.join(sorted(collision)));continue
+     props.update(choice.get('properties',{}))
+     req=list(dict.fromkeys(base_model.get('required',[])+choice.get('required',[])))
+     merged.append({'type':'object','properties':props,**({'required':req}if req else {})})
+   alternatives=merged
+  if failed:
+   parent.setdefault('x-discovery-gaps',[]).extend(failed)
+  elif alternatives:
+   components[name]={'oneOf':alternatives}
  return texts
 
 def rust_reports(repo):
@@ -1157,7 +1259,13 @@ def rust_cortex(repo):
     components[key].setdefault('x-discovery-gaps',[]).append('Flattened fields need central review.')
     field_attrs='';continue
    props[name]=typ(value,f)
-   if not value.startswith('Option<') and 'default' not in field_attrs:required.append(name)
+   # Serde's bare default on bool is Rust's false; do not infer defaults
+   # for custom default functions or other types.
+   if value.strip()=='bool' and re.search(r'#\[\s*serde\s*\(\s*default\s*\)\s*\]',field_attrs):props[name]['default']=False
+   # This response DTO serializes every Option key (no serde skip attribute),
+   # so these nullable response properties are present even when their value is null.
+   serialized_nullable_presence=(key.endswith('_AndroidAvailabilityData') and value.startswith('Option<') and 'skip_serializing_if' not in field_attrs)
+   if (not value.startswith('Option<') or serialized_nullable_presence) and 'default' not in field_attrs:required.append(name)
    field_attrs=''
   model={'type':'object','properties':props,**({'required':required} if required else {})}
   if 'deny_unknown_fields' in attrs:model['additionalProperties']=False
@@ -1260,6 +1368,8 @@ def rust_cortex(repo):
        content=response.get('content',{}).get('application/json')
        if content:content['schema']['properties']['data']=known
       unknown=[]
+     if hname=='items':
+      responses['400']={'description':'Invalid grouped-page query (HTTP 400 INVALID_DATA, error_number 1003): group_page=true requires source chat, file, person, or topic and no nonempty group_id. Malformed or mismatched group-page cursors are also rejected.','content':{'application/json':{'schema':{'type':'object','required':['message','data'],'properties':{'message':{'type':'string'},'data':{'type':'object','required':['error_number'],'properties':{'error_number':{'type':'integer','enum':[1003]}}}}}}}}
     if method=='post' and path=='/files':
      responses['200']={'description':'Upload could not be saved. The notice number explains why; no file_id is returned.'}
     if method=='get' and (path=='/logs/stream' or path.endswith('/events') or path.endswith('/commands')):
@@ -1271,6 +1381,16 @@ def rust_cortex(repo):
     if method=='post' and path in ['/chats','/chats/{session_id}/inputs']:
      responses['200']={'description':'When stream=true, live progress, stage (initial event emits session_id and output_id), answer and terminal SSE events.','content':{'text/event-stream':{'schema':{'type':'string'}}}}
     operation('cortex',path,method,method.upper()+' '+path,'Cortex Rust v2. The gateway owns authentication and supplies identity. Requests stay JSON except multipart file uploads. Model context format does not change the HTTP contract.',params,body,responses,str(f.relative_to(a.workspace))+':'+str(text[:match.start()].count('\n')+1),unknown=unknown)
+    # Axum's `get(handler)` also serves HEAD with the response body removed.
+    # Preserve that source-backed behavior for the two APK routes without
+    # broadening every discovered GET operation or claiming generic HEAD support.
+    if method=='get' and path in ('/downloads/android','/downloads/android/apk'):
+     head_responses={'200':{'description':'Successful HEAD metadata response; the response has no body.'}}
+     if path=='/downloads/android/apk':
+      head_responses.update({'404':{'description':'APK release is not configured or the stored artifact is missing.'},'503':{'description':'APK release configuration or FSM metadata probe is unavailable.'}})
+     else:
+      head_responses['503']={'description':'FSM metadata probe is unavailable.'}
+     operation('cortex',path,'head','HEAD '+path,'HEAD uses the corresponding GET route and returns its status and headers without a response body.',params,None,head_responses,str(f.relative_to(a.workspace))+':'+str(text[:match.start()].count('\n')+1),unknown=[])
  return new,old
 
 
@@ -1289,7 +1409,13 @@ operation('gateway','/apps/api/v1/logs/stream','get','Stream gateway logs','Serv
 if OVERRIDE.exists():
  for key,override in json.loads(OVERRIDE.read_text()).items():
   method,path=key.split(' ',1)
-  if path in operations and method.lower() in operations[path]:operations[path][method.lower()].update(override)
+  if path in operations and method.lower() in operations[path]:
+   op=operations[path][method.lower()]
+   # This accepted override owns the Memory operation prose and success/other
+   # responses, but its generic 400 must not erase the source-derived misuse contract.
+   memory_items_400=op.get('responses',{}).get('400') if method.lower()=='get' and path=='/apps/cortex/v1/memory-graph/items' else None
+   op.update(override)
+   if memory_items_400 is not None:op.setdefault('responses',{})['400']=memory_items_400
 # Missing sources retain centrally owned last-known contracts instead of deleting documentation.
 CENTRAL_OUT=pathlib.Path(__file__).resolve().parents[1]/'src/presentation/assets/openapi.json'
 previous=json.loads(OUT.read_text()) if OUT.exists() else json.loads(CENTRAL_OUT.read_text()) if CENTRAL_OUT.exists() else {}

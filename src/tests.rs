@@ -2217,6 +2217,8 @@ mod native_handoff {
             ("annotations", id.as_str(), "short", "linux"),
             ("annotations", id.as_str(), challenge.as_str(), "windows"),
             ("annotations", id.as_str(), challenge.as_str(), "cli"),
+            ("cortex", id.as_str(), challenge.as_str(), "windows"),
+            ("cortex", id.as_str(), challenge.as_str(), "ipados"),
             ("reports", id.as_str(), challenge.as_str(), "linux"),
             ("unknown", id.as_str(), challenge.as_str(), "linux"),
         ] {
@@ -2268,6 +2270,37 @@ mod native_handoff {
         assert_eq!(web.1["message"], "User logged in successfully.");
         assert!(web.1["data"].is_string());
         task.abort();
+    }
+
+    #[tokio::test]
+    async fn cortex_default_native_platforms_are_scoped_to_requested_targets() {
+        let s = state().await;
+        let platforms = s.settings.value("NATIVE_APP_PLATFORMS");
+        assert_eq!(platforms["cortex"], json!(["android", "cli", "linux", "macos", "ios"]));
+        assert_eq!(
+            platforms["annotations"],
+            json!(["linux", "macos", "android", "ios", "ipados"])
+        );
+        for platform in ["linux", "macos", "ios"] {
+            let (id, _secret, challenge) = device();
+            let request = auth::handoff_request(
+                &s,
+                "cortex",
+                &json!({"handoff_id":id,"challenge":challenge,"platform":platform}),
+            )
+            .unwrap()
+            .unwrap();
+            assert_eq!(request.platform, platform);
+        }
+        for platform in ["windows", "ipados"] {
+            let (id, _secret, challenge) = device();
+            assert!(auth::handoff_request(
+                &s,
+                "cortex",
+                &json!({"handoff_id":id,"challenge":challenge,"platform":platform}),
+            )
+            .is_err());
+        }
     }
 
     #[tokio::test]
@@ -5017,6 +5050,316 @@ async fn generic_proxy_permission_headers_are_gateway_owned() {
     assert_eq!(status, 200);
     assert_eq!(value, json!({"access":"3","admin":"false"}));
     task.abort();
+}
+
+#[tokio::test]
+async fn cortex_apk_public_routes_proxy_availability_and_binary_contract() {
+    use axum::{
+        Router,
+        extract::Request as Incoming,
+        http::{Method, Response},
+        response::IntoResponse,
+        routing::get,
+    };
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    let apk = b"PK\x03\x04apk-bytes".to_vec();
+    let apk_for_fsm = apk.clone();
+    let fsm_methods = Arc::new(std::sync::Mutex::new(Vec::<Method>::new()));
+    let fsm_methods_for_handler = fsm_methods.clone();
+    let fsm = Router::new().route(
+        "/cortex/media/release-key",
+        get(move |request: Incoming| {
+            let apk = apk_for_fsm.clone();
+            let fsm_methods = fsm_methods_for_handler.clone();
+            async move {
+                assert_eq!(request.method(), &Method::GET);
+                fsm_methods.lock().unwrap().push(request.method().clone());
+                assert_eq!(request.uri().path(), "/cortex/media/release-key");
+                assert_eq!(
+                    request.headers().get("authorization").unwrap(),
+                    "Bearer cortex-fsm-test"
+                );
+                Response::builder()
+                    .status(StatusCode::OK)
+                    .header("content-type", "application/vnd.android.package-archive")
+                    .header(
+                        "content-disposition",
+                        "attachment; filename=\"asodya-2.3.2.apk\"",
+                    )
+                    .header("content-length", apk.len().to_string())
+                    .header(
+                        "etag",
+                        "\"d36ca291f8247b63404ce462f80ff04c6b650906605483370ddd02cd53e3aebd\"",
+                    )
+                    .body(Body::from(apk))
+                    .unwrap()
+            }
+        })
+        .head(|| async { StatusCode::METHOD_NOT_ALLOWED }),
+    );
+    let fsm_listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let fsm_address = fsm_listener.local_addr().unwrap();
+    let fsm_task = tokio::spawn(async move {
+        axum::serve(fsm_listener, fsm).await.unwrap();
+    });
+
+    let probe_blocked = Arc::new(AtomicBool::new(false));
+    let artifact_missing = Arc::new(AtomicBool::new(false));
+    let cortex_head_seen = Arc::new(AtomicBool::new(false));
+    let apk_for_cortex = apk.clone();
+    let availability_handler = {
+        let probe_blocked = probe_blocked.clone();
+        move |request: Incoming| {
+            let probe_blocked = probe_blocked.clone();
+            async move {
+                assert!(!request.headers().contains_key("authorization"));
+                assert!(!request.headers().contains_key("cookie"));
+                assert!(request.method() == &Method::GET || request.method() == &Method::HEAD);
+                if probe_blocked.load(Ordering::SeqCst) {
+                    return (
+                        StatusCode::SERVICE_UNAVAILABLE,
+                        axum::Json(json!({"message":"probe unavailable","data":null})),
+                    )
+                        .into_response();
+                }
+                axum::Json(json!({
+                    "message": "Android APK availability",
+                    "data": {
+                        "available": true,
+                        "version": "2.3.2",
+                        "filename": "asodya-2.3.2.apk",
+                        "size_bytes": 13,
+                        "sha256": "d36ca291f8247b63404ce462f80ff04c6b650906605483370ddd02cd53e3aebd",
+                        "download_path": "/apps/cortex/v1/downloads/android/apk"
+                    }
+                }))
+                .into_response()
+            }
+        }
+    };
+    let download_handler = {
+        let artifact_missing = artifact_missing.clone();
+        let cortex_head_seen = cortex_head_seen.clone();
+        let apk = apk_for_cortex.clone();
+        move |request: Incoming| {
+            let artifact_missing = artifact_missing.clone();
+            let cortex_head_seen = cortex_head_seen.clone();
+            let apk = apk.clone();
+            async move {
+                assert!(!request.headers().contains_key("authorization"));
+                assert!(!request.headers().contains_key("cookie"));
+                let is_head = request.method() == &Method::HEAD;
+                assert!(is_head || request.method() == &Method::GET);
+                if is_head {
+                    cortex_head_seen.store(true, Ordering::SeqCst);
+                }
+                if artifact_missing.load(Ordering::SeqCst) {
+                    return (
+                        StatusCode::NOT_FOUND,
+                        axum::Json(json!({"message":"APK unavailable","data":null})),
+                    )
+                        .into_response();
+                }
+                // FSM exposes authenticated GET only. Cortex resolves a gateway HEAD
+                // with a backend GET probe and returns the same headers without a body.
+                let fsm_method = Method::GET;
+                let fsm_url = format!("http://{fsm_address}/cortex/media/release-key");
+                let upstream = reqwest::Client::new()
+                    .request(fsm_method, fsm_url)
+                    .header("authorization", "Bearer cortex-fsm-test")
+                    .send()
+                    .await
+                    .unwrap();
+                let status = upstream.status();
+                let headers = upstream.headers().clone();
+                let body = if is_head {
+                    assert_eq!(upstream.bytes().await.unwrap().as_ref(), apk.as_slice());
+                    Body::empty()
+                } else {
+                    Body::from_stream(upstream.bytes_stream())
+                };
+                let mut response = Response::new(body);
+                *response.status_mut() = status;
+                *response.headers_mut() = headers;
+                response.headers_mut().insert(
+                    "x-content-type-options",
+                    "nosniff".parse().unwrap(),
+                );
+                response.headers_mut().insert(
+                    "content-security-policy",
+                    "sandbox; default-src 'none'".parse().unwrap(),
+                );
+                response
+                    .headers_mut()
+                    .insert("cache-control", "no-store".parse().unwrap());
+                response.into_response()
+            }
+        }
+    };
+    let cortex = Router::new()
+        .route(
+            "/downloads/android",
+            get(availability_handler.clone()).head(|| async { StatusCode::OK }),
+        )
+        .route(
+            "/downloads/android/apk",
+            get(download_handler.clone()).head(download_handler),
+        );
+    let cortex_listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let cortex_address = cortex_listener.local_addr().unwrap();
+    let cortex_task = tokio::spawn(async move {
+        axum::serve(cortex_listener, cortex).await.unwrap();
+    });
+
+    let mut s = state().await;
+    Arc::make_mut(&mut s.settings.values).insert(
+        "CORTEX_UPSTREAM".into(),
+        format!("http://{cortex_address}"),
+    );
+    let app = presentation::router(s);
+    let mut availability_request = Request::builder()
+        .method("GET")
+        .uri("/apps/cortex/v1/downloads/android")
+        .body(Body::empty())
+        .unwrap();
+    availability_request.extensions_mut().insert(ConnectInfo(
+        "127.0.0.1:5000".parse::<std::net::SocketAddr>().unwrap(),
+    ));
+    let availability = app
+        .clone()
+        .oneshot(availability_request)
+        .await
+        .unwrap();
+    assert_eq!(availability.status(), StatusCode::OK);
+    let availability_body =
+        to_bytes(availability.into_body(), 1024).await.unwrap();
+    let availability_json: Value = serde_json::from_slice(&availability_body).unwrap();
+    assert_eq!(availability_json["data"]["available"], true);
+    assert_eq!(
+        availability_json["data"]["download_path"],
+        "/apps/cortex/v1/downloads/android/apk"
+    );
+
+    let mut request = Request::builder()
+        .method("GET")
+        .uri("/apps/cortex/v1/downloads/android/apk")
+        .body(Body::empty())
+        .unwrap();
+    request.extensions_mut().insert(ConnectInfo(
+        "127.0.0.1:5000".parse::<std::net::SocketAddr>().unwrap(),
+    ));
+    let response = app.clone().oneshot(request).await.unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(
+        response.headers()["content-type"],
+        "application/vnd.android.package-archive"
+    );
+    assert_eq!(
+        response.headers()["content-disposition"],
+        "attachment; filename=\"asodya-2.3.2.apk\""
+    );
+    assert_eq!(response.headers()["content-length"], "13");
+    assert_eq!(
+        response.headers()["etag"],
+        "\"d36ca291f8247b63404ce462f80ff04c6b650906605483370ddd02cd53e3aebd\""
+    );
+    assert_eq!(response.headers()["x-content-type-options"], "nosniff");
+    assert_eq!(
+        response.headers()["content-security-policy"],
+        "sandbox; default-src 'none'"
+    );
+    assert_eq!(response.headers()["cache-control"], "no-store");
+    assert_eq!(to_bytes(response.into_body(), 1024).await.unwrap(), apk);
+
+    // Client credentials are synthetic fixtures. The public gateway must strip
+    // them before Cortex; the backend-owned FSM bearer is added only by Cortex.
+    let mut credentialed_request = Request::builder()
+        .method("GET")
+        .uri("/apps/cortex/v1/downloads/android/apk")
+        .header("authorization", "Bearer synthetic-client-only")
+        .header("cookie", "session=synthetic-client-only")
+        .body(Body::empty())
+        .unwrap();
+    credentialed_request.extensions_mut().insert(ConnectInfo(
+        "127.0.0.1:5000".parse::<std::net::SocketAddr>().unwrap(),
+    ));
+    let credentialed_response = app
+        .clone()
+        .oneshot(credentialed_request)
+        .await
+        .unwrap();
+    assert_eq!(credentialed_response.status(), StatusCode::OK);
+    assert_eq!(
+        to_bytes(credentialed_response.into_body(), 1024)
+            .await
+            .unwrap(),
+        apk
+    );
+
+    let mut head_request = Request::builder()
+        .method("HEAD")
+        .uri("/apps/cortex/v1/downloads/android/apk")
+        .body(Body::empty())
+        .unwrap();
+    head_request.extensions_mut().insert(ConnectInfo(
+        "127.0.0.1:5000".parse::<std::net::SocketAddr>().unwrap(),
+    ));
+    let head_response = app.clone().oneshot(head_request).await.unwrap();
+    assert_eq!(head_response.status(), StatusCode::OK);
+    assert_eq!(
+        head_response.headers()["content-type"],
+        "application/vnd.android.package-archive"
+    );
+    assert_eq!(
+        head_response.headers()["content-disposition"],
+        "attachment; filename=\"asodya-2.3.2.apk\""
+    );
+    assert_eq!(head_response.headers()["content-length"], "13");
+    assert_eq!(
+        head_response.headers()["etag"],
+        "\"d36ca291f8247b63404ce462f80ff04c6b650906605483370ddd02cd53e3aebd\""
+    );
+    assert_eq!(
+        to_bytes(head_response.into_body(), 1024).await.unwrap().len(),
+        0
+    );
+    assert!(cortex_head_seen.load(Ordering::SeqCst));
+    assert_eq!(
+        *fsm_methods.lock().unwrap(),
+        vec![Method::GET, Method::GET, Method::GET]
+    );
+
+    probe_blocked.store(true, Ordering::SeqCst);
+    let mut blocked_probe = Request::builder()
+        .method("GET")
+        .uri("/apps/cortex/v1/downloads/android")
+        .body(Body::empty())
+        .unwrap();
+    blocked_probe.extensions_mut().insert(ConnectInfo(
+        "127.0.0.1:5000".parse::<std::net::SocketAddr>().unwrap(),
+    ));
+    assert_eq!(
+        app.clone().oneshot(blocked_probe).await.unwrap().status(),
+        StatusCode::SERVICE_UNAVAILABLE
+    );
+
+    artifact_missing.store(true, Ordering::SeqCst);
+    let mut missing_artifact = Request::builder()
+        .method("GET")
+        .uri("/apps/cortex/v1/downloads/android/apk")
+        .body(Body::empty())
+        .unwrap();
+    missing_artifact.extensions_mut().insert(ConnectInfo(
+        "127.0.0.1:5000".parse::<std::net::SocketAddr>().unwrap(),
+    ));
+    assert_eq!(
+        app.oneshot(missing_artifact).await.unwrap().status(),
+        StatusCode::NOT_FOUND
+    );
+
+    cortex_task.abort();
+    fsm_task.abort();
 }
 
 #[tokio::test]

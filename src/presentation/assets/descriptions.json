@@ -946,6 +946,7 @@
     ]
   },
   "GET /apps/cortex/v1/memory-graph/items": {
+    "description": "Cortex memory items, groups, and cursors. The paired Cortex grouped-page producer adds the optional boolean query parameter group_page (omitted or false keeps the existing response). With group_page=true, source must be chat, file, person, or topic and group_id must not select a group (a nonempty group_id is invalid); the response pages groups in last_at descending, then id ascending order. limit defaults to 50 and accepts 1 through 100 in both modes. total remains the count of filtered memories, not groups or pages. next_cursor is an opaque, versioned memory_group cursor bound to source, period, and the normalized query; malformed or mismatched cursors and invalid mode combinations return HTTP 400 INVALID_DATA. Without the flag, a grouped overview still returns every group with next_cursor:null and the filtered-memory total; selected-group item paging remains unchanged. The frontend sends the flag only for a grouped overview with no group_id. Backend and frontend changes must be published together; this source description alone does not signal deployment availability.",
     "responses": {
       "200": {
         "content": {
@@ -1780,7 +1781,7 @@
     "x-discovery-gaps": []
   },
   "PATCH /user/sync/v1/log-in": {
-    "description": "Sign in through the gateway using email and password, or an authenticated provider access token supplied by the Auth flow. The response data is a short-lived opaque exchange artifact, not a session cookie or a user profile. Pass that artifact to the registered application exchange endpoint. The optional app identifies the initiating application and defaults to certifications. Email and IP limits apply, with progressive delay for repeated attempts. Invalid credentials return 401. Installed apps (handoff mode): send the optional handoff_id, challenge and platform with app. handoff_id and challenge are base64url without padding of 32 bytes; challenge is base64url(SHA256(the 32 raw secret bytes)); the secret never leaves the device. platform must be listed for app in NATIVE_APP_PLATFORMS (annotations: linux, macos, android, ios, ipados; cortex: android, cli). After the normal user check the gateway stores the handoff (one login per handoff_id, valid 5 minutes) with the browser IP and network and answers \"Login complete. Return to the app.\" with data {\"expires_at\": <unix seconds>} and no exchange artifact. Errors carry data.code: INVALID_HANDOFF (400), NATIVE_HANDOFF_DISABLED (403), HANDOFF_USED (409, handoff_id already used). Without handoff_id the response is unchanged. Installed-app cancellation returns HANDOFF_CANCELLED (409) instead of completing a cancelled login."
+    "description": "Sign in through the gateway using email and password, or an authenticated provider access token supplied by the Auth flow. The response data is a short-lived opaque exchange artifact, not a session cookie or a user profile. Pass that artifact to the registered application exchange endpoint. The optional app identifies the initiating application and defaults to certifications. Email and IP limits apply, with progressive delay for repeated attempts. Invalid credentials return 401. Installed apps (handoff mode): send the optional handoff_id, challenge and platform with app. handoff_id and challenge are base64url without padding of 32 bytes; challenge is base64url(SHA256(the 32 raw secret bytes)); the secret never leaves the device. platform must be listed in the effective NATIVE_APP_PLATFORMS setting. Built-in defaults are annotations: linux, macos, android, ios, ipados and cortex: android, cli, linux, macos, ios; a runtime NATIVE_APP_PLATFORMS JSON value can override these defaults, so the built-in lists do not establish deployment availability. After the normal user check the gateway stores the handoff (one login per handoff_id, valid 5 minutes) with the browser IP and network and answers \"Login complete. Return to the app.\" with data {\"expires_at\": <unix seconds>} and no exchange artifact. Errors carry data.code: INVALID_HANDOFF (400), NATIVE_HANDOFF_DISABLED (403), HANDOFF_USED (409, handoff_id already used). Without handoff_id the response is unchanged. Installed-app cancellation returns HANDOFF_CANCELLED (409) instead of completing a cancelled login."
   },
   "POST /apps/api/v1/client-error": {
     "description": "Submit a frontend error report. Browser requests must come from an allowed Asodya or development origin. Anonymous clients can submit reports. The gateway limits intake to ten reports per minute per IP. It derives identity, session, client IP, user agent, and server time from the request context. Client-supplied values for these server fields do not establish identity. The 202 response means the report was queued for background storage."
@@ -2746,7 +2747,7 @@
     "description": "Start backend-driven OAuth for the initiating application. Supported configured providers include Google, GitHub, and Microsoft/Azure. Microsoft is normalized to Azure. The response contains authorization_url for browser navigation. The gateway stores a short-lived state and PKCE verifier. Preserve the returned state and submit the provider code to the callback endpoint. This operation does not establish a browser session. Installed apps may add handoff_id, challenge and platform (same rules as log-in); they are kept inside the stored OAuth state."
   },
   "POST /user/sync/v1/sign-up": {
-    "description": "Create an account through the configured identity provider. Send email, password, optional display_name, and the initiating app. If the provider establishes a session immediately, data contains an exchange artifact. If email confirmation is required, the response is still 201 but data is null and the message explains the confirmation requirement. Use password sign-in after confirmation. Requests are limited by IP and email. Installed apps (handoff mode): send the optional handoff_id, challenge and platform with app. handoff_id and challenge are base64url without padding of 32 bytes; challenge is base64url(SHA256(the 32 raw secret bytes)); the secret never leaves the device. platform must be listed for app in NATIVE_APP_PLATFORMS (annotations: linux, macos, android, ios, ipados; cortex: android, cli). When the provider returns a session immediately, the gateway stores the handoff (one login per handoff_id, valid 5 minutes) with the browser IP and network and answers \"Login complete. Return to the app.\" with data {\"expires_at\": <unix seconds>} and no exchange artifact. Errors carry data.code: INVALID_HANDOFF (400), NATIVE_HANDOFF_DISABLED (403), HANDOFF_USED (409, handoff_id already used). Without handoff_id the response is unchanged. When email confirmation is required no handoff is stored; the user confirms, then logs in again in the same browser with the same fields. Installed-app cancellation returns HANDOFF_CANCELLED (409) instead of completing a cancelled login."
+    "description": "Create an account through the configured identity provider. Send email, password, optional display_name, and the initiating app. If the provider establishes a session immediately, data contains an exchange artifact. If email confirmation is required, the response is still 201 but data is null and the message explains the confirmation requirement. Use password sign-in after confirmation. Requests are limited by IP and email. Installed apps (handoff mode): send the optional handoff_id, challenge and platform with app. handoff_id and challenge are base64url without padding of 32 bytes; challenge is base64url(SHA256(the 32 raw secret bytes)); the secret never leaves the device. platform must be listed in the effective NATIVE_APP_PLATFORMS setting. Built-in defaults are annotations: linux, macos, android, ios, ipados and cortex: android, cli, linux, macos, ios; a runtime NATIVE_APP_PLATFORMS JSON value can override these defaults, so the built-in lists do not establish deployment availability. When the provider returns a session immediately, the gateway stores the handoff (one login per handoff_id, valid 5 minutes) with the browser IP and network and answers \"Login complete. Return to the app.\" with data {\"expires_at\": <unix seconds>} and no exchange artifact. Errors carry data.code: INVALID_HANDOFF (400), NATIVE_HANDOFF_DISABLED (403), HANDOFF_USED (409, handoff_id already used). Without handoff_id the response is unchanged. When email confirmation is required no handoff is stored; the user confirms, then logs in again in the same browser with the same fields. Installed-app cancellation returns HANDOFF_CANCELLED (409) instead of completing a cancelled login."
   },
   "POST /apps/annotations/v1/me/notes/{note_id}/reports": {
     "description": "Register a Reports item reference (created_for_note or linked) for an owned note. Session + CSRF required. For created_for_note, annotations_api verifies owner access with Reports (GET /me/items/{id}) and rejects duplicate creation claims across notes."
@@ -2971,5 +2972,232 @@
   },
   "GET /apps/reports/v1/projects/{project}/showcase/{report}": {
     "description": "The guest showcase orders cards by metadata.card_order: listed card IDs first in that order, then remaining card IDs in ascending order."
+  },
+  "GET /apps/cortex/v1/downloads/android": {
+    "responses": {
+      "200": {
+        "description": "Current Android release availability. `available` is false when the release is not configured or the FSM artifact is absent; true means the configured FSM artifact probe succeeded. This reports the endpoint result and does not assert a release is currently published. The `filename` field is the sanitized configured public release filename (default cortex-android.apk when unset), not the upstream FSM Content-Disposition value.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "required": [
+                "message",
+                "data"
+              ],
+              "properties": {
+                "message": {
+                  "type": "string"
+                },
+                "data": {
+                  "$ref": "#/components/schemas/Cortex_src_presentation_android_downloads_AndroidAvailabilityData"
+                }
+              }
+            }
+          }
+        }
+      },
+      "503": {
+        "description": "Cortex-originated JSON error envelope. Gateway-originated failures may use the gateway response contract.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "required": [
+                "message",
+                "data"
+              ],
+              "properties": {
+                "message": {
+                  "type": "string"
+                },
+                "data": {
+                  "$ref": "#/components/schemas/Cortex_src_presentation_response_ErrorData"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "x-discovery-gaps": []
+  },
+  "HEAD /apps/cortex/v1/downloads/android": {
+    "description": "Performs the availability probe without returning a response body. It follows the GET route status behavior: 200 for configured availability or an unavailable release pointer; 503 for invalid configuration or a blocked FSM probe.",
+    "responses": {
+      "200": {
+        "description": "Availability status and representation headers; no response body."
+      },
+      "503": {
+        "description": "Release configuration is invalid or the FSM metadata probe is unavailable."
+      }
+    },
+    "x-discovery-gaps": []
+  },
+  "GET /apps/cortex/v1/downloads/android/apk": {
+    "description": "Streams the APK stored in FSM after validating its trusted release metadata (media type, size, and ETag) against the configured release. The request does not recompute a digest over the streamed body; publication must verify the immutable artifact beforehand. No Range/206 behavior is promised.",
+    "responses": {
+      "200": {
+        "description": "APK bytes streamed from the configured FSM media object.",
+        "headers": {
+          "Content-Disposition": {
+            "description": "The configured public release filename is sanitized, defaulting to cortex-android.apk when unset; the backend does not read the name from the upstream FSM Content-Disposition header.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "ETag": {
+            "description": "Trusted FSM artifact SHA-256 metadata; the request path validates metadata before streaming and does not recompute a digest over the response body.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "Content-Length": {
+            "description": "Stored artifact size in bytes.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "X-Content-Type-Options": {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "nosniff"
+              ]
+            }
+          },
+          "Content-Security-Policy": {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "sandbox; default-src 'none'"
+              ]
+            }
+          },
+          "Cache-Control": {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "no-store"
+              ]
+            }
+          }
+        },
+        "content": {
+          "application/vnd.android.package-archive": {
+            "schema": {
+              "type": "string",
+              "format": "binary"
+            }
+          }
+        }
+      },
+      "404": {
+        "description": "Cortex-originated JSON error envelope. Gateway-originated failures may use the gateway response contract.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "required": [
+                "message",
+                "data"
+              ],
+              "properties": {
+                "message": {
+                  "type": "string"
+                },
+                "data": {
+                  "$ref": "#/components/schemas/Cortex_src_presentation_response_ErrorData"
+                }
+              }
+            }
+          }
+        }
+      },
+      "503": {
+        "description": "Cortex-originated JSON error envelope. Gateway-originated failures may use the gateway response contract.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "required": [
+                "message",
+                "data"
+              ],
+              "properties": {
+                "message": {
+                  "type": "string"
+                },
+                "data": {
+                  "$ref": "#/components/schemas/Cortex_src_presentation_response_ErrorData"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "x-discovery-gaps": []
+  },
+  "HEAD /apps/cortex/v1/downloads/android/apk": {
+    "description": "Probes the configured FSM artifact and returns the GET download status and metadata/security headers without a response body. No Range/206 behavior is promised.",
+    "responses": {
+      "200": {
+        "description": "APK metadata and security headers; no response body.",
+        "headers": {
+          "Content-Disposition": {
+            "description": "The configured public release filename is sanitized, defaulting to cortex-android.apk when unset; the backend does not read the name from the upstream FSM Content-Disposition header.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "ETag": {
+            "description": "Trusted FSM artifact SHA-256 metadata; the request path validates metadata before streaming and does not recompute a digest over the response body.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "Content-Length": {
+            "description": "Stored artifact size in bytes.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "X-Content-Type-Options": {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "nosniff"
+              ]
+            }
+          },
+          "Content-Security-Policy": {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "sandbox; default-src 'none'"
+              ]
+            }
+          },
+          "Cache-Control": {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "no-store"
+              ]
+            }
+          }
+        }
+      },
+      "404": {
+        "description": "Release is not configured or the FSM artifact is absent."
+      },
+      "503": {
+        "description": "Release configuration, FSM access, or artifact metadata validation failed."
+      }
+    },
+    "x-discovery-gaps": []
   }
 }

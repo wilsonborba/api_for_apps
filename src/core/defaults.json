@@ -37,7 +37,10 @@
     ],
     "cortex": [
       "android",
-      "cli"
+      "cli",
+      "linux",
+      "macos",
+      "ios"
     ]
   },
   "EXCHANGE_ARTIFACT_TTL_SECONDS": 60,
@@ -100,6 +103,20 @@
   "AUTH_APP_PROD_URL": "https://auth.asodya.com",
   "COOKIE_DOMAIN_PROD": ".asodya.com",
   "PUBLIC_PROXY_ROUTES": {
+    "cortex": {
+      "GET": [
+        "/downloads/android",
+        "/downloads/android/apk"
+      ],
+      "HEAD": [
+        "/downloads/android",
+        "/downloads/android/apk"
+      ],
+      "OPTIONS": [
+        "/downloads/android",
+        "/downloads/android/apk"
+      ]
+    },
     "certifications": {
       "GET": [
         "/quiz/certifications/*",

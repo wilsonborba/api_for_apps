@@ -1,5 +1,6 @@
 """Read-only source fixtures prove additions, changes, removals and absent-service reporting."""
-import unittest,tempfile,pathlib,subprocess,json,shutil,sys
+import unittest,tempfile,pathlib,subprocess,json,shutil,sys,ast,re
+from unittest.mock import patch
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:sys.path.insert(0,str(ROOT))
 class DiscoveryTests(unittest.TestCase):
@@ -11,15 +12,176 @@ class DiscoveryTests(unittest.TestCase):
    for f in ['defaults.json','apps.json']:shutil.copy(ROOT/'src/core'/f,root/'src/core'/f)
    shutil.copy(ROOT/'src/presentation/assets/gateway_contracts.json',root/'src/presentation/assets/gateway_contracts.json');repo=root/'domain_api';repo.mkdir();route=repo/'routes.py'
    def generate():
-    subprocess.run(['python3',str(root/'tools/generate_docs.py'),'--workspace',str(root)],check=True,capture_output=True);return json.loads((root/'src/presentation/assets/openapi.json').read_text())
+    command=['python3',str(root/'tools/generate_docs.py'),'--workspace',str(root)]
+    result=subprocess.run(command,capture_output=True,text=True)
+    if result.returncode:
+     raise AssertionError(
+      f'generator failed with exit code {result.returncode}\n'
+      f'command: {command!r}\n'
+      f'stdout:\n{result.stdout}\n'
+      f'stderr:\n{result.stderr}'
+     )
+    artifact=root/'src/presentation/assets/openapi.json'
+    if not artifact.is_file():
+     raise AssertionError(f'generator succeeded without creating {artifact}')
+    try:
+     return json.loads(artifact.read_text())
+    except json.JSONDecodeError as exc:
+     raise AssertionError(f'generator produced invalid OpenAPI JSON at {artifact}: {exc}') from exc
    annotations=root/'annotations_api/lib/presentation';annotations.mkdir(parents=True);(annotations/'mod.rs').write_text('pub fn router() { Router::new().route("/health", get(health)).route("/instant/{code}", get(read).put(create)) }')
+   annotations_domain=root/'annotations_api/lib/domain';annotations_domain.mkdir(parents=True)
+   # Source-backed model from annotations_api 7e97d154: lib/domain/rooms.rs::Create.
+   (annotations_domain/'rooms.rs').write_text('''#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Create {
+ pub schema_version: i64,
+ pub document: Value,
+}
+''')
    cert=root/'certifications_api/lib/presentation';cert.mkdir(parents=True);(cert/'mod.rs').write_text('pub fn router() { Router::new().route("/ready", get(ready)).route("/studies/prepared", post(prepared)) }')
    route.write_text('from fastapi import APIRouter\nfrom pydantic import BaseModel\nclass FixtureRequest(BaseModel):\n title: str\nr=APIRouter(prefix="/fixture")\n@r.get("/one")\ndef one(q: str):\n return {"answer":q}\n@r.post("/typed")\ndef typed(payload: FixtureRequest):\n return {"ok": True}\n');v=generate();self.assertEqual(v['paths']['/apps/annotations/v1/instant/{code}']['put']['security'],[]);self.assertIn('/apps/annotations/v1/health',v['paths']);self.assertIn('/apps/certifications/v1/studies/prepared',v['paths']);self.assertIn('/apps/domain/v1/fixture/one',v['paths']);self.assertIn('requestBody',v['paths']['/apps/domain/v1/fixture/typed']['post'])
+   create_schema=v['components']['schemas']['AnnotationsCreate'];self.assertEqual(create_schema['required'],['schema_version','document']);self.assertFalse(create_schema['additionalProperties'])
    offline=root/'domain-offline';repo.rename(offline);cached=generate();self.assertIn('/apps/domain/v1/fixture/one',cached['paths']);offline.rename(repo)
    route.write_text(route.read_text().replace('/one','/two'));v=generate();self.assertNotIn('/apps/domain/v1/fixture/one',v['paths']);self.assertIn('/apps/domain/v1/fixture/two',v['paths'])
    route.unlink();v=generate();self.assertNotIn('/apps/domain/v1/fixture/two',v['paths'])
 
+class ReportsSyncSchemaDiscoveryTests(unittest.TestCase):
+ def test_internally_tagged_enum_and_flattened_response(self):
+  with tempfile.TemporaryDirectory(prefix='reports-sync-schema-doc-test-') as tmp:
+   root=pathlib.Path(tmp);(root/'engine/src/domain').mkdir(parents=True);(root/'engine/src/presentation/api').mkdir(parents=True)
+   (root/'engine/src/domain/aggregate_sync.rs').write_text('''#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, ToSchema)]
+pub struct AggregateSourceCounts {
+ pub domain_projects: usize,
+ pub domain_language_rows: usize,
+ pub wilson_skill_groups: usize,
+ pub wilson_visible_certifications: usize,
+ pub emitted_rows: usize,
+}
+#[derive(Debug, Clone, Serialize, ToSchema)]
+pub struct AggregateSyncStatus {
+ pub enabled: bool,
+ pub project: Option<String>,
+ pub interval_minutes: u64,
+ pub running: bool,
+ pub last_attempt_at: Option<String>,
+ pub last_success_at: Option<String>,
+ pub source_observed_at: Option<String>,
+ pub last_status: String,
+ pub last_snapshot_id: Option<String>,
+ pub last_snapshot_order: Option<i64>,
+ pub last_lineage_digest: Option<String>,
+ pub last_source_counts: Option<AggregateSourceCounts>,
+ pub last_error: Option<String>,
+ pub stale: bool,
+}
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(tag = "outcome", rename_all = "snake_case")]
+pub enum AggregateSyncResult {
+ Published {
+  snapshot_id: String,
+  snapshot_order: i64,
+  lineage_digest: String,
+  records_written: usize,
+  counts: AggregateSourceCounts,
+ },
+ Unchanged {
+  snapshot_id: Option<String>,
+  snapshot_order: Option<i64>,
+  lineage_digest: String,
+  counts: AggregateSourceCounts,
+ },
+ SkippedBusy {
+  reason: String,
+ },
+}
+''')
+   (root/'engine/src/presentation/api/admin.rs').write_text('''pub struct AggregateSyncResponse {
+ #[serde(flatten)]
+ pub result: crate::domain::aggregate_sync::AggregateSyncResult,
+ pub status: crate::domain::aggregate_sync::AggregateSyncStatus,
+}
+''')
+   tree=ast.parse((ROOT/'tools/generate_docs.py').read_text())
+   selected=[node for node in tree.body if isinstance(node,(ast.FunctionDef,ast.AsyncFunctionDef)) and node.name in {'rust_schema','rust_block','rust_field_rows','rust_models','example'}]
+   self.assertEqual({node.name for node in selected},{'rust_schema','rust_block','rust_field_rows','rust_models','example'})
+   namespace={'re':re,'components':{}}
+   exec(compile(ast.Module(body=selected,type_ignores=[]),str(ROOT/'tools/generate_docs.py'),'exec'),namespace)
+   namespace['rust_models'](root)
+   models=namespace['components']
+   enum=models['AggregateSyncResult']
+   variants=enum['oneOf']
+   self.assertEqual(enum['discriminator'],{'propertyName':'outcome'})
+   self.assertEqual([v['properties']['outcome']['enum'][0] for v in variants],['published','unchanged','skipped_busy'])
+   response=models['AggregateSyncResponse']
+   self.assertNotIn('result',response.get('properties',{}))
+   self.assertEqual(len(response['oneOf']),3)
+   for variant in response['oneOf']:
+    self.assertIn('status',variant['properties'])
+    self.assertIn('outcome',variant['required'])
+    self.assertIn('status',variant['required'])
+   published,unchanged,skipped=variants
+   self.assertEqual(published['properties']['snapshot_id'],{'type':'string'})
+   self.assertEqual(published['properties']['snapshot_order'],{'type':'integer'})
+   self.assertEqual(published['properties']['records_written'],{'type':'integer'})
+   self.assertEqual(published['properties']['counts'],{'$ref':'#/components/schemas/AggregateSourceCounts'})
+   self.assertEqual(unchanged['properties']['snapshot_id'],{'anyOf':[{'type':'string'},{'type':'null'}]})
+   self.assertEqual(unchanged['properties']['snapshot_order'],{'anyOf':[{'type':'integer'},{'type':'null'}]})
+   self.assertEqual(skipped['properties']['reason'],{'type':'string'})
+   status=models['AggregateSyncStatus']
+   self.assertEqual(status['properties']['last_source_counts'],{'anyOf':[{'$ref':'#/components/schemas/AggregateSourceCounts'},{'type':'null'}]})
+   sample=namespace['example']({'$ref':'#/components/schemas/AggregateSyncResponse'})
+   self.assertEqual(sample['outcome'],'published')
+   self.assertEqual(sample['snapshot_id'],'example')
+   self.assertEqual(sample['snapshot_order'],1)
+   self.assertEqual(sample['counts']['domain_projects'],1)
+   self.assertEqual(sample['status']['stale'],True)
+
 class CortexRustDiscoveryTests(unittest.TestCase):
+ def test_group_page_default_and_final_override_400(self):
+  with tempfile.TemporaryDirectory(prefix='cortex-group-page-doc-test-') as tmp:
+   root=pathlib.Path(tmp);(root/'tools').mkdir();(root/'src/core').mkdir(parents=True);(root/'src/presentation/assets').mkdir(parents=True)
+   shutil.copy(ROOT/'tools/generate_docs.py',root/'tools/generate_docs.py');shutil.copy(ROOT/'Cargo.toml',root/'Cargo.toml')
+   for name in ['defaults.json','apps.json']:shutil.copy(ROOT/'src/core'/name,root/'src/core'/name)
+   shutil.copy(ROOT/'src/presentation/assets/gateway_contracts.json',root/'src/presentation/assets/gateway_contracts.json')
+   overrides=json.loads((ROOT/'src/presentation/assets/descriptions.json').read_text())
+   shutil.copy(ROOT/'src/presentation/assets/descriptions.json',root/'src/presentation/assets/descriptions.json')
+   repo=root/'cortex_api';(repo/'src/presentation').mkdir(parents=True);(repo/'src/domain/models').mkdir(parents=True)
+   (repo/'src/main.rs').write_text('fn main() { cortex_api::presentation::memory_graph::router(state); }')
+   (repo/'src/domain/models/memory_overview.rs').write_text('''#[derive(Deserialize)]
+pub struct ItemsQuery {
+ pub app_id: String,
+ #[serde(default)]
+ pub group_page: bool,
+}
+#[derive(Deserialize)]
+pub struct CustomDefaultQuery {
+ #[serde(default = "enabled_by_default")]
+ pub enabled: bool,
+}
+''')
+   (repo/'src/presentation/memory_graph.rs').write_text('''pub fn router() { Router::new().route("/memory-graph/items", get(items)); }
+async fn items(Query(query): Query<ItemsQuery>) -> Response { response() }
+''')
+   subprocess.run(['python3',str(root/'tools/generate_docs.py'),'--workspace',str(root)],check=True,capture_output=True)
+   doc=json.loads((root/'src/presentation/assets/openapi.json').read_text())
+   op=doc['paths']['/apps/cortex/v1/memory-graph/items']['get']
+   group_page=next(p for p in op['parameters'] if p['name']=='group_page')
+   self.assertEqual(group_page['in'],'query');self.assertFalse(group_page['required'])
+   self.assertEqual(group_page['schema'],{'type':'boolean','default':False})
+   self.assertTrue(next(p for p in op['parameters'] if p['name']=='app_id')['required'])
+   custom=doc['components']['schemas']['Cortex_src_domain_models_memory_overview_CustomDefaultQuery']['properties']['enabled']
+   self.assertEqual(custom['type'],'boolean');self.assertNotIn('default',custom)
+   expected=overrides['GET /apps/cortex/v1/memory-graph/items']['responses']
+   self.assertEqual(op['responses']['200'],expected['200'])
+   self.assertEqual(op['responses']['403'],expected['403'])
+   self.assertEqual(op['responses']['503'],expected['503'])
+   bad=op['responses']['400']
+   self.assertIn('nonempty group_id',bad['description']);self.assertIn('Malformed or mismatched',bad['description'])
+   schema=bad['content']['application/json']['schema']
+   self.assertEqual(schema['required'],['message','data'])
+   self.assertEqual(schema['properties']['data']['properties']['error_number'],{'type':'integer','enum':[1003]})
+   self.assertIn('group_page',op['description'])
+
  def test_cortex_rust_route_and_model_lifecycle(self):
   with tempfile.TemporaryDirectory(prefix='cortex-doc-test-') as tmp:
    root=pathlib.Path(tmp);(root/'tools').mkdir();(root/'src/core').mkdir(parents=True);(root/'src/presentation/assets').mkdir(parents=True)
@@ -60,6 +222,67 @@ async fn create(Json(body): Json<NewChat>) -> Response { response() }
    doc=generate();self.assertNotIn('/apps/cortex/v1/chats',doc['paths']);self.assertIn('/apps/cortex/v1/questions',doc['paths']);self.assertIn('question',doc['components']['schemas'][ref.rsplit('/',1)[-1]]['required'])
    offline=root/'cortex-offline';repo.rename(offline);cached=generate();self.assertIn('/apps/cortex/v1/questions',cached['paths']);offline.rename(repo)
    route.unlink();doc=generate();self.assertNotIn('/apps/cortex/v1/questions',doc['paths'])
+
+ def test_android_download_routes_include_source_backed_head_contracts(self):
+  with tempfile.TemporaryDirectory(prefix='cortex-android-download-doc-test-') as tmp:
+   root=pathlib.Path(tmp);(root/'tools').mkdir();(root/'src/core').mkdir(parents=True);(root/'src/presentation/assets').mkdir(parents=True)
+   shutil.copy(ROOT/'tools/generate_docs.py',root/'tools/generate_docs.py');shutil.copy(ROOT/'Cargo.toml',root/'Cargo.toml')
+   for name in ['apps.json','defaults.json']:shutil.copy(ROOT/'src/core'/name,root/'src/core'/name)
+   shutil.copy(ROOT/'src/presentation/assets/gateway_contracts.json',root/'src/presentation/assets/gateway_contracts.json')
+   shutil.copy(ROOT/'src/presentation/assets/descriptions.json',root/'src/presentation/assets/descriptions.json')
+   defaults=root/'src/core/defaults.json';cfg=json.loads(defaults.read_text());public=cfg.setdefault('PUBLIC_PROXY_ROUTES',{}).setdefault('cortex',{})
+   for method in ['GET','HEAD','OPTIONS']:public[method]=['/downloads/android','/downloads/android/apk']
+   defaults.write_text(json.dumps(cfg,indent=2)+'\n')
+   repo=root/'cortex_api';(repo/'src/presentation').mkdir(parents=True);(repo/'src/domain/models').mkdir(parents=True)
+   (repo/'src/main.rs').write_text('fn main() { cortex_api::presentation::android_downloads::router(state); }')
+   (repo/'src/presentation/response.rs').write_text('''#[derive(Serialize)]
+pub struct ErrorData { pub error_number: u16, }
+''')
+   (repo/'src/presentation/android_downloads.rs').write_text('''#[derive(Serialize)]
+pub struct AndroidAvailabilityData {
+ pub available: bool,
+ pub version: Option<String>,
+ pub filename: Option<String>,
+ pub size_bytes: Option<u64>,
+ pub sha256: Option<String>,
+ pub download_path: &'static str,
+}
+pub fn router() -> Router {
+ Router::new()
+  .route("/downloads/android", get(availability))
+  .route("/downloads/android/apk", get(download_apk))
+}
+async fn availability() -> Response { response() }
+async fn download_apk() -> Response { response() }
+''')
+   subprocess.run(['python3',str(root/'tools/generate_docs.py'),'--workspace',str(root)],check=True,capture_output=True)
+   doc=json.loads((root/'src/presentation/assets/openapi.json').read_text());paths=doc['paths']
+   base='/apps/cortex/v1/downloads/android';apk=base+'/apk'
+   for path in [base,apk]:
+    for method in ['get','head']:
+     self.assertIn(method,paths[path]);self.assertEqual(paths[path][method]['x-access-level'],'public');self.assertEqual(paths[path][method]['security'],[])
+   data_ref=paths[base]['get']['responses']['200']['content']['application/json']['schema']['properties']['data']['$ref']
+   self.assertIn(data_ref.rsplit('/',1)[-1],doc['components']['schemas'])
+   self.assertIn('sanitized configured public release filename',paths[base]['get']['responses']['200']['description'])
+   self.assertIn('application/vnd.android.package-archive',paths[apk]['get']['responses']['200']['content'])
+   for method in ['get','head']:
+    filename_description=paths[apk][method]['responses']['200']['headers']['Content-Disposition']['description']
+    self.assertIn('configured public release filename',filename_description)
+    self.assertIn('cortex-android.apk',filename_description)
+    self.assertNotIn('supplied by the stored artifact',filename_description)
+   self.assertNotIn('content',paths[base]['head']['responses']['200']);self.assertNotIn('content',paths[apk]['head']['responses']['200'])
+   self.assertEqual(set(paths[apk]['get']['responses']) & {'404','503'},{'404','503'})
+   availability=doc['components']['schemas'][data_ref.rsplit('/',1)[-1]]
+   self.assertEqual(set(availability['required']),{'available','version','filename','size_bytes','sha256','download_path'})
+   for field in ('version','filename','size_bytes','sha256'):
+    self.assertIn({'type':'null'},availability['properties'][field]['anyOf'])
+   error_schema={'type':'object','required':['message','data'],'properties':{'message':{'type':'string'},'data':{'$ref':'#/components/schemas/Cortex_src_presentation_response_ErrorData'}}}
+   for path,statuses in ((base,['503']),(apk,['404','503'])):
+    for status in statuses:
+     self.assertEqual(paths[path]['get']['responses'][status]['content']['application/json']['schema'],error_schema)
+   for path in (base,apk):
+    for response in paths[path]['head']['responses'].values():
+     self.assertNotIn('content',response)
 
  def test_cortex_app_router_composition_and_remote_sse(self):
   with tempfile.TemporaryDirectory(prefix='cortex-app-router-') as tmp:
@@ -565,7 +788,8 @@ pub struct ParserRegressionTarget {
    import importlib.util
    spec=importlib.util.spec_from_file_location("generate_docs",ROOT/'tools/generate_docs.py')
    gd=importlib.util.module_from_spec(spec)
-   spec.loader.exec_module(gd)
+   with patch.object(sys,'argv',[str(ROOT/'tools/generate_docs.py'),'--workspace',str(ROOT.parent/'workspace'),'--check']):
+    spec.loader.exec_module(gd)
    gd.rust_models(tpath,source=".")
    target=gd.components.get('ParserRegressionTarget')
    self.assertIsNotNone(target)
@@ -619,8 +843,8 @@ pub struct ParserRegressionTarget {
 
   templates=paths['/apps/reports/v1/projects/{project}/templates']['get']
   self.assertEqual(templates.get('x-access-level'),'public')
-  self.assertTrue(templates.get('x-source','').endswith('reports/engine/src/presentation/api/server.rs:197'))
-  self.assertEqual(templates.get('x-source-tree-sha256'),'699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2')
+  self.assertTrue(templates.get('x-source','').endswith('reports/engine/src/presentation/api/server.rs:240'))
+  self.assertEqual(templates.get('x-source-tree-sha256'),'0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4')
   template_response=templates['responses']['200']['content']['application/json']['schema']
   self.assertEqual(template_response['properties']['templates']['items']['$ref'],'#/components/schemas/TemplateDiscoveryItem')
   self.assertIn('Cache-Control',templates['responses']['200']['headers'])
@@ -633,8 +857,8 @@ pub struct ParserRegressionTarget {
   visual_path='/apps/reports/v1/projects/{project}/admin/reports/{report}/datasets/{dataset}/visual'
   visual=paths[visual_path]['put']
   self.assertEqual(visual.get('x-access-level'),'administrator')
-  self.assertTrue(visual.get('x-source','').endswith('reports/engine/src/presentation/api/server.rs:144'))
-  self.assertEqual(visual.get('x-source-tree-sha256'),'699e51ed5ca77622d70d0db6200233f6ee802be5b92d224f2d6db16e26ad1fe2')
+  self.assertTrue(visual.get('x-source','').endswith('reports/engine/src/presentation/api/server.rs:186'))
+  self.assertEqual(visual.get('x-source-tree-sha256'),'0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4')
   self.assertEqual(visual['requestBody']['content']['application/json']['schema']['$ref'],'#/components/schemas/CardVisualBinding')
   self.assertEqual(visual['responses']['200']['content']['application/json']['schema']['$ref'],'#/components/schemas/CardVisualBinding')
   self.assertIn('Cache-Control',visual['responses']['200']['headers'])

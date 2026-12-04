@@ -457,7 +457,7 @@ def rust_annotations(repo):
     elif text[i]==')':depth-=1
     i+=1
    expr=text[start:i-1]
-   for method in re.findall(r'\b(get|post|put|patch|delete)\(',expr):
+   for method in re.findall(r'\b(get|head|post|put|patch|delete)\(',expr):
     if path in ('/posts','/posts/{key}','/admin/posts/{id}','/admin/posts/{id}/publish','/admin/images','/admin/images/{key}'):continue
     params=[];body=None
     if path=='/notes':params=[{'name':k,'in':'query','required':False,'schema':{'type':'integer' if k=='limit' else 'string'}} for k in ('q','author_id','language','tag','project_id','cursor','limit','browse_token')]
@@ -467,6 +467,8 @@ def rust_annotations(repo):
     elif path=='/links/preview':params=[{'name':'url','in':'query','required':True,'schema':{'type':'string','format':'uri'}}]
     elif path in ('/me/transcriptions/{run_id}/events','/me/content_jobs/{job_id}/events'):params=[{'name':'after','in':'query','schema':{'type':'string'}}]
     elif path=='/me/model_downloads/{download_id}/content':params=[{'name':'Range','in':'header','required':False,'schema':{'type':'string'}}]
+    elif path in ('/downloads/android/apk','/downloads/linux-x64/tar.gz') and method in ('get','head'):
+     params=[{'name':'Range','in':'header','required':False,'schema':{'type':'string'},'description':'Optional byte range. A satisfiable range returns 206; an unsatisfiable range returns 416.'}]
     model='Create' if path=='/instant/{code}' and method=='put' else 'RoomPatch' if path=='/instant/{code}' and method=='patch' else 'ItemWrite' if path.endswith('/items') and method=='post' else 'ItemWrite' if path=='/instant/{code}/items/{id}' and method=='put' else 'ItemPatch' if path=='/instant/{code}/items/{id}' and method=='patch' else 'Draft' if path=='/admin/schemas' and method=='post' else 'PreparedCertificationInput' if path.endswith('/certifications/prepared') and method=='post' else 'RegisterReportReferenceInput' if path=='/me/notes/{note_id}/reports' and method=='post' else None
     if model:body={'required':True,'content':{'application/json':{'schema':{'$ref':'#/components/schemas/Annotations'+model}}}}
     if path=='/waitlist':body={'required':True,'content':{'application/json':{'schema':{'type':'object','required':['email'],'properties':{'email':{'type':'string','format':'email'},'message':{'type':'string','maxLength':2000}}}}}}
@@ -476,11 +478,22 @@ def rust_annotations(repo):
     elif method in ('post','put','patch') and not body and path!='/admin/schemas/{name}/versions/{version}/publish':
      body={'required':True,'content':{'application/json':{'schema':{'type':'object','additionalProperties':True}}}}
     sse=method=='get' and (path=='/logs/stream' or path.endswith('/events'))
-    binary=method=='get' and (path.startswith('/media/') or path.endswith('/content') or re.fullmatch(r'/instant/\{[^}]+\}/files/\{[^}]+\}',path) is not None)
+    binary=method in ('get','head') and (path in ('/downloads/android/apk','/downloads/linux-x64/tar.gz') or path.startswith('/media/') or path.endswith('/content') or re.fullmatch(r'/instant/\{[^}]+\}/files/\{[^}]+\}',path) is not None)
     if sse:
      responses={'200':{'description':'Server-sent events stream.','content':{'text/event-stream':{'schema':{'type':'string'},'example':'id: 1\ndata: {}\n\n'}}},'401':{'description':'Authentication required.'},'404':{'description':'Resource missing or not owned by caller.'}}
     elif path=='/me/model_downloads/{download_id}/content':
      responses={'200':{'description':'Full model artifact stream.','content':{'application/octet-stream':{'schema':{'type':'string','format':'binary'}}}},'206':{'description':'Partial range model artifact stream.'},'416':{'description':'Requested byte range not satisfiable.'},'401':{'description':'Authentication required.'},'404':{'description':'Download missing or expired.'}}
+    elif path in ('/downloads/android','/downloads/linux-x64') and method=='get':
+     artifact='/downloads/android/apk' if path=='/downloads/android' else '/downloads/linux-x64/tar.gz'
+     responses={'200':{'description':'Public app release availability. Unavailable releases have null version, filename, size_bytes, and sha256.','content':{'application/json':{'schema':{'type':'object','required':['available','version','filename','size_bytes','sha256','download_path'],'properties':{'available':{'type':'boolean'},'version':{'type':['string','null']},'filename':{'type':['string','null']},'size_bytes':{'type':['integer','null'],'format':'int64'},'sha256':{'type':['string','null']},'download_path':{'type':'string','enum':[artifact]}}}}}},'503':{'description':'Release configuration or verified artifact storage is unavailable.'}}
+    elif path in ('/downloads/android/apk','/downloads/linux-x64/tar.gz') and method in ('get','head'):
+     media='application/vnd.android.package-archive' if path.endswith('/apk') else 'application/gzip'
+     common={'Content-Type':{'description':'Artifact media type.','schema':{'type':'string','example':media}},'Content-Length':{'description':'Selected representation length in bytes.','schema':{'type':'integer','format':'int64'}},'ETag':{'description':'SHA-256 entity tag.','schema':{'type':'string'}},'Accept-Ranges':{'description':'Byte range support.','schema':{'type':'string','example':'bytes'}},'Content-Disposition':{'description':'Attachment filename.','schema':{'type':'string'}}}
+     partial={**common,'Content-Range':{'description':'Byte interval and complete artifact size for a partial response.','schema':{'type':'string','example':'bytes 0-0/12345'}}}
+     responses={'200':{'description':'Complete verified release artifact. HEAD returns the same headers without a body.','headers':common},'206':{'description':'Verified artifact byte range. HEAD returns the corresponding headers without a body.','headers':partial},'404':{'description':'Release is not configured or artifact is unavailable.'},'416':{'description':'Requested byte range is not satisfiable.','headers':{'Content-Range':{'description':'Unsatisfied range and complete artifact size.','schema':{'type':'string','example':'bytes */12345'}}}},'503':{'description':'Release configuration or verified artifact storage is unavailable.'}}
+     if method=='get':
+      responses['200']['content']={media:{'schema':{'type':'string','format':'binary'}}}
+      responses['206']['content']={media:{'schema':{'type':'string','format':'binary'}}}
     elif path.endswith('/certifications/prepared') and method=='post':
      responses={'201':{'description':'Prepared certification study detail.','content':{'application/json':{'schema':{'$ref':'#/components/schemas/Certifications_StudyDetail'}}}},'401':{'description':'Authentication required.'},'404':{'description':'Note not found or caller not owner.'},'422':{'description':'Input validation failed.'}}
     elif path=='/me/notes' and method=='post':

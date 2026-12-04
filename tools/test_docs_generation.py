@@ -30,7 +30,7 @@ class DiscoveryTests(unittest.TestCase):
      raise AssertionError(f'generator produced invalid OpenAPI JSON at {artifact}: {exc}') from exc
    annotations=root/'annotations_api/lib/presentation';annotations.mkdir(parents=True);(annotations/'mod.rs').write_text('pub fn router() { Router::new().route("/health", get(health)).route("/instant/{code}", get(read).put(create)) }')
    annotations_domain=root/'annotations_api/lib/domain';annotations_domain.mkdir(parents=True)
-   # Source-backed model from annotations_api 7e97d154: lib/domain/rooms.rs::Create.
+   # Source-backed model from accepted annotations_api source: lib/domain/rooms.rs::Create.
    (annotations_domain/'rooms.rs').write_text('''#[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Create {
@@ -44,6 +44,44 @@ pub struct Create {
    offline=root/'domain-offline';repo.rename(offline);cached=generate();self.assertIn('/apps/domain/v1/fixture/one',cached['paths']);offline.rename(repo)
    route.write_text(route.read_text().replace('/one','/two'));v=generate();self.assertNotIn('/apps/domain/v1/fixture/one',v['paths']);self.assertIn('/apps/domain/v1/fixture/two',v['paths'])
    route.unlink();v=generate();self.assertNotIn('/apps/domain/v1/fixture/two',v['paths'])
+
+class AnnotationsAppDownloadContractTests(unittest.TestCase):
+ def test_release_metadata_and_artifact_get_head_contracts(self):
+  with tempfile.TemporaryDirectory(prefix='annotations-download-doc-test-') as tmp:
+   root=pathlib.Path(tmp);(root/'tools').mkdir();(root/'src/core').mkdir(parents=True);(root/'src/presentation/assets').mkdir(parents=True)
+   shutil.copy(ROOT/'tools/generate_docs.py',root/'tools/generate_docs.py');shutil.copy(ROOT/'Cargo.toml',root/'Cargo.toml')
+   for f in ['defaults.json','apps.json']:shutil.copy(ROOT/'src/core'/f,root/'src/core'/f)
+   shutil.copy(ROOT/'src/presentation/assets/gateway_contracts.json',root/'src/presentation/assets/gateway_contracts.json')
+   routes=root/'annotations_api/lib/presentation';routes.mkdir(parents=True)
+   route_source='''pub fn routes() -> Router<App> {
+ Router::new()
+  .route("/downloads/android", get(android_metadata))
+  .route("/downloads/android/apk", get(android_download).head(android_download))
+  .route("/downloads/linux-x64", get(linux_metadata))
+  .route("/downloads/linux-x64/tar.gz", get(linux_download).head(linux_download))
+}
+'''
+   (routes/'mod.rs').write_text(route_source)
+   result=subprocess.run(['python3',str(root/'tools/generate_docs.py'),'--workspace',str(root)],capture_output=True,text=True)
+   self.assertEqual(result.returncode,0,result.stderr)
+   spec=json.loads((root/'src/presentation/assets/openapi.json').read_text());paths=spec['paths'];prefix='/apps/annotations/v1'
+   for suffix in ('/downloads/android','/downloads/linux-x64'):
+    schema=paths[prefix+suffix]['get']['responses']['200']['content']['application/json']['schema']
+    self.assertEqual(schema['required'],['available','version','filename','size_bytes','sha256','download_path'])
+    self.assertEqual(set(schema['properties']),set(schema['required']))
+    for field in ('version','filename','size_bytes','sha256'):self.assertEqual(schema['properties'][field]['type'][-1],'null')
+   for suffix,media in (('/downloads/android/apk','application/vnd.android.package-archive'),('/downloads/linux-x64/tar.gz','application/gzip')):
+    operations=paths[prefix+suffix];self.assertEqual(set(operations),{'get','head'})
+    for method,operation in operations.items():
+     response=operation['responses']['200'];self.assertEqual(response['headers']['Accept-Ranges']['schema']['example'],'bytes')
+     self.assertIn('ETag',response['headers']);self.assertIn('Content-Length',response['headers'])
+     range_header=next(p for p in operation['parameters'] if p['name']=='Range' and p['in']=='header')
+     self.assertFalse(range_header['required'])
+     self.assertIn('206',operation['responses']);self.assertIn('416',operation['responses'])
+     self.assertIn('Content-Range',operation['responses']['206']['headers'])
+     if method=='get':self.assertEqual(response['content'][media]['schema']['format'],'binary')
+     else:self.assertNotIn('content',response)
+
 
 class ReportsSyncSchemaDiscoveryTests(unittest.TestCase):
  def test_internally_tagged_enum_and_flattened_response(self):
@@ -693,7 +731,7 @@ pub struct PreparedCertificationInput {
   self.assertIn('AnnotationsPreparedCertificationSourceInput',schemas)
   self.assertIn('AnnotationsPreparedCertificationConfigInput',schemas)
   self.assertEqual(schemas['AnnotationsPreparedCertificationInput']['required'],['title','sources'])
-  self.assertEqual(prep_op.get('x-source-tree-sha256'),'9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476')
+  self.assertEqual(prep_op.get('x-source-tree-sha256'),'7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9')
   self.assertEqual(check_local_refs(doc),[])
 
  def test_committed_artifact_certifications_visual_routes_contract(self):
@@ -788,8 +826,15 @@ pub struct ParserRegressionTarget {
    import importlib.util
    spec=importlib.util.spec_from_file_location("generate_docs",ROOT/'tools/generate_docs.py')
    gd=importlib.util.module_from_spec(spec)
-   with patch.object(sys,'argv',[str(ROOT/'tools/generate_docs.py'),'--workspace',str(ROOT.parent/'workspace'),'--check']):
-    spec.loader.exec_module(gd)
+   with tempfile.TemporaryDirectory(prefix='docs-parser-workspace-') as workspace:
+    with patch.object(sys,'argv',[str(ROOT/'tools/generate_docs.py'),'--workspace',workspace,'--check']):
+     try:
+      spec.loader.exec_module(gd)
+     except SystemExit as exc:
+      # Importing the generator executes its CLI. A deliberately empty, owned
+      # workspace cannot reproduce the checked-in full cohort, but it still
+      # defines the parser functions before the expected --check mismatch.
+      self.assertIn('Central contracts differ from source',str(exc))
    gd.rust_models(tpath,source=".")
    target=gd.components.get('ParserRegressionTarget')
    self.assertIsNotNone(target)

@@ -310,7 +310,15 @@
       "GET": [
         "/models",
         "/models/*",
+        "/downloads/android",
+        "/downloads/android/apk",
+        "/downloads/linux-x64",
+        "/downloads/linux-x64/tar.gz",
         "/me/*"
+      ],
+      "HEAD": [
+        "/downloads/android/apk",
+        "/downloads/linux-x64/tar.gz"
       ],
       "POST": [
         "/me/*"

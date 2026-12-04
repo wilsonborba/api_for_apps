@@ -65,6 +65,9 @@ pub(super) fn public(method: &Method, path: &str) -> bool {
     matches!(
         (method.as_str(), parts.as_slice()),
         ("GET", ["health" | "ready" | "catalog" | "notes"])
+            | ("GET", ["downloads", "android" | "linux-x64"])
+            | ("GET" | "HEAD", ["downloads", "android", "apk"])
+            | ("GET" | "HEAD", ["downloads", "linux-x64", "tar.gz"])
             | ("GET", ["notes" | "media" | "authors" | "projects", _])
             | ("GET", ["authors", _, "projects"])
             | ("GET", ["links", "preview"])
@@ -286,8 +289,17 @@ pub async fn forward(
 mod tests {
     use super::*;
     #[test]
-    fn public_writes_are_only_waitlist_and_temporary_rooms() {
+    fn public_routes_are_explicit_and_downloads_are_read_only() {
         assert!(public(&Method::GET, "/notes"));
+        assert!(public(&Method::GET, "/downloads/android"));
+        assert!(public(&Method::GET, "/downloads/android/apk"));
+        assert!(public(&Method::HEAD, "/downloads/android/apk"));
+        assert!(public(&Method::GET, "/downloads/linux-x64"));
+        assert!(public(&Method::GET, "/downloads/linux-x64/tar.gz"));
+        assert!(public(&Method::HEAD, "/downloads/linux-x64/tar.gz"));
+        assert!(!public(&Method::HEAD, "/downloads/android"));
+        assert!(!public(&Method::POST, "/downloads/android/apk"));
+        assert!(!public(&Method::GET, "/downloads/android/private"));
         assert!(public(&Method::GET, "/notes/n1"));
         assert!(public(&Method::GET, "/authors/a1"));
         assert!(public(&Method::GET, "/authors/a1/projects"));

@@ -5363,6 +5363,291 @@ async fn cortex_apk_public_routes_proxy_availability_and_binary_contract() {
 }
 
 #[tokio::test]
+async fn annotations_app_release_routes_proxy_read_methods_ranges_and_safe_metadata() {
+    use axum::{
+        Router,
+        extract::Request as Incoming,
+        http::{HeaderValue, Method},
+        response::{IntoResponse, Response},
+    };
+    use std::sync::Mutex;
+
+    let apk = b"android-apk-fixture".to_vec();
+    let archive = b"linux-archive-fixture".to_vec();
+    let apk_for_handler = apk.clone();
+    let archive_for_handler = archive.clone();
+    let seen = Arc::new(Mutex::new(Vec::<(Method, String, String)>::new()));
+    let upstream = Router::new().fallback({
+        let seen = seen.clone();
+        move |request: Incoming| {
+            let apk = apk_for_handler.clone();
+            let archive = archive_for_handler.clone();
+            let seen = seen.clone();
+            async move {
+                assert!(request.headers().get("authorization").is_none());
+                assert!(request.headers().get("cookie").is_none());
+                assert!(request.headers().get("x-uuid").is_none());
+                let method = request.method().clone();
+                let path = request.uri().path().to_owned();
+                let range = request
+                    .headers()
+                    .get("range")
+                    .and_then(|value| value.to_str().ok())
+                    .unwrap_or("")
+                    .to_owned();
+                seen.lock().unwrap().push((method.clone(), path.clone(), range.clone()));
+                if path == "/downloads/android" || path == "/downloads/linux-x64" {
+                    let download_path = if path.ends_with("android") {
+                        "/downloads/android/apk"
+                    } else {
+                        "/downloads/linux-x64/tar.gz"
+                    };
+                    return axum::Json(json!({
+                        "available": true,
+                        "version": "2.3.0+4",
+                        "filename": if path.ends_with("android") { "annotations.apk" } else { "annotations-linux-x64.tar.gz" },
+                        "size_bytes": if path.ends_with("android") { apk.len() } else { archive.len() },
+                        "sha256": "safe-public-digest",
+                        "download_path": download_path
+                    })).into_response();
+                }
+                let bytes = if path.ends_with("/apk") { apk } else { archive };
+                let is_head = method == Method::HEAD;
+                let (status, body, content_range) = if range == "bytes=2-5" {
+                    (StatusCode::PARTIAL_CONTENT, bytes[2..=5].to_vec(), Some(format!("bytes 2-5/{}", bytes.len())))
+                } else {
+                    (StatusCode::OK, Vec::new(), None)
+                };
+                let body = if is_head { Vec::new() } else if range.is_empty() { bytes.clone() } else { body };
+                let content_type = if path.ends_with("/apk") {
+                    "application/vnd.android.package-archive"
+                } else {
+                    "application/gzip"
+                };
+                let mut response = Response::new(Body::from(body.clone()));
+                *response.status_mut() = status;
+                let headers = response.headers_mut();
+                headers.insert("content-type", HeaderValue::from_static(content_type));
+                headers.insert("content-disposition", HeaderValue::from_static("attachment; filename=\"safe-artifact\""));
+                let content_length = if is_head { bytes.len() } else { body.len() };
+                headers.insert("content-length", HeaderValue::from(content_length as u64));
+                headers.insert("etag", HeaderValue::from_static("\"safe-public-digest\""));
+                if let Some(content_range) = content_range {
+                    headers.insert("content-range", HeaderValue::from_str(&content_range).unwrap());
+                }
+                response
+            }
+        }
+    });
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let task = tokio::spawn(async move {
+        axum::serve(listener, upstream).await.unwrap();
+    });
+    let mut s = state().await;
+    Arc::make_mut(&mut s.settings.values)
+        .insert("ANNOTATIONS_UPSTREAM".into(), format!("http://{address}"));
+    let app = presentation::router(s);
+
+    async fn send(
+        app: &axum::Router,
+        method: &str,
+        path: &str,
+        range: Option<&str>,
+        credentials: bool,
+    ) -> Response {
+        let mut request = Request::builder().method(method).uri(path);
+        if let Some(range) = range {
+            request = request.header("range", range);
+        }
+        if credentials {
+            request = request
+                .header("authorization", "Bearer synthetic-client")
+                .header("cookie", "session=synthetic-client")
+                .header("x-uuid", "spoofed");
+        }
+        let mut request = request.body(Body::empty()).unwrap();
+        request.extensions_mut().insert(ConnectInfo(
+            "127.0.0.1:5000".parse::<std::net::SocketAddr>().unwrap(),
+        ));
+        app.clone().oneshot(request).await.unwrap()
+    }
+
+    let android_metadata = send(
+        &app,
+        "GET",
+        "/apps/annotations/v1/downloads/android",
+        None,
+        false,
+    )
+    .await;
+    assert_eq!(android_metadata.status(), StatusCode::OK);
+    let android_json: Value =
+        serde_json::from_slice(&to_bytes(android_metadata.into_body(), 1024).await.unwrap())
+            .unwrap();
+    assert_eq!(android_json["download_path"], "/downloads/android/apk");
+    assert!(!android_json.to_string().contains("fsm"));
+
+    let range = send(
+        &app,
+        "GET",
+        "/apps/annotations/v1/downloads/android/apk",
+        Some("bytes=2-5"),
+        true,
+    )
+    .await;
+    assert_eq!(range.status(), StatusCode::PARTIAL_CONTENT);
+    assert_eq!(
+        range.headers()["content-range"],
+        format!("bytes 2-5/{}", apk.len())
+    );
+    assert_eq!(range.headers()["content-length"], "4");
+    assert_eq!(range.headers()["etag"], "\"safe-public-digest\"");
+    assert_eq!(
+        range.headers()["content-disposition"],
+        "attachment; filename=\"safe-artifact\""
+    );
+    assert_eq!(
+        to_bytes(range.into_body(), 1024).await.unwrap(),
+        &apk[2..=5]
+    );
+
+    let android_get = send(
+        &app,
+        "GET",
+        "/apps/annotations/v1/downloads/android/apk",
+        None,
+        false,
+    )
+    .await;
+    assert_eq!(android_get.status(), StatusCode::OK);
+    assert_eq!(
+        android_get.headers()["content-type"],
+        "application/vnd.android.package-archive"
+    );
+    assert_eq!(android_get.headers()["etag"], "\"safe-public-digest\"");
+    assert!(android_get.headers().get("authorization").is_none());
+    assert!(android_get.headers().get("x-fsm-api-key").is_none());
+    assert_eq!(to_bytes(android_get.into_body(), 1024).await.unwrap(), apk);
+
+    let head = send(
+        &app,
+        "HEAD",
+        "/apps/annotations/v1/downloads/android/apk",
+        None,
+        true,
+    )
+    .await;
+    assert_eq!(head.status(), StatusCode::OK);
+    assert_eq!(head.headers()["content-length"], apk.len().to_string());
+    assert!(head.headers().get("authorization").is_none());
+    assert!(head.headers().get("x-fsm-api-key").is_none());
+    assert_eq!(to_bytes(head.into_body(), 1024).await.unwrap().len(), 0);
+
+    let linux_metadata = send(
+        &app,
+        "GET",
+        "/apps/annotations/v1/downloads/linux-x64",
+        None,
+        false,
+    )
+    .await;
+    assert_eq!(linux_metadata.status(), StatusCode::OK);
+    let linux_json: Value =
+        serde_json::from_slice(&to_bytes(linux_metadata.into_body(), 1024).await.unwrap()).unwrap();
+    assert_eq!(linux_json["download_path"], "/downloads/linux-x64/tar.gz");
+
+    let linux_head = send(
+        &app,
+        "HEAD",
+        "/apps/annotations/v1/downloads/linux-x64/tar.gz",
+        None,
+        false,
+    )
+    .await;
+    assert_eq!(linux_head.status(), StatusCode::OK);
+    assert_eq!(
+        linux_head.headers()["content-length"],
+        archive.len().to_string()
+    );
+    assert_eq!(
+        to_bytes(linux_head.into_body(), 1024).await.unwrap().len(),
+        0
+    );
+
+    let linux_get = send(
+        &app,
+        "GET",
+        "/apps/annotations/v1/downloads/linux-x64/tar.gz",
+        None,
+        false,
+    )
+    .await;
+    assert_eq!(linux_get.status(), StatusCode::OK);
+    assert_eq!(
+        to_bytes(linux_get.into_body(), 1024).await.unwrap(),
+        archive
+    );
+
+    let denied_head_metadata = send(
+        &app,
+        "HEAD",
+        "/apps/annotations/v1/downloads/android",
+        None,
+        false,
+    )
+    .await;
+    assert_eq!(denied_head_metadata.status(), StatusCode::NOT_FOUND);
+    let denied_write = send(
+        &app,
+        "POST",
+        "/apps/annotations/v1/downloads/android/apk",
+        None,
+        false,
+    )
+    .await;
+    assert_eq!(denied_write.status(), StatusCode::NOT_FOUND);
+
+    let observed = seen.lock().unwrap().clone();
+    assert_eq!(observed.len(), 7);
+    assert_eq!(observed[0].1, "/downloads/android");
+    assert_eq!(
+        observed[1],
+        (
+            Method::GET,
+            "/downloads/android/apk".into(),
+            "bytes=2-5".into()
+        )
+    );
+    assert_eq!(
+        observed[2],
+        (Method::GET, "/downloads/android/apk".into(), String::new())
+    );
+    assert_eq!(
+        observed[3],
+        (Method::HEAD, "/downloads/android/apk".into(), String::new())
+    );
+    assert_eq!(observed[4].1, "/downloads/linux-x64");
+    assert_eq!(
+        observed[5],
+        (
+            Method::HEAD,
+            "/downloads/linux-x64/tar.gz".into(),
+            String::new()
+        )
+    );
+    assert_eq!(
+        observed[6],
+        (
+            Method::GET,
+            "/downloads/linux-x64/tar.gz".into(),
+            String::new()
+        )
+    );
+    task.abort();
+}
+
+#[tokio::test]
 async fn certifications_admin_proxy_derives_trusted_access_level_and_preserves_boundaries() {
     use axum::{Router, extract::Request as Incoming, routing::any};
     let upstream = Router::new().fallback(any(|request: Incoming| async move {

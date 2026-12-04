@@ -427,6 +427,33 @@ async fn documentation_assets_support_gzip_and_identity() {
     );
 }
 
+#[test]
+fn annotations_app_distribution_routes_are_public_read_only() {
+    let defaults: Value = serde_json::from_str(include_str!("core/defaults.json")).unwrap();
+    let settings = core::settings::Settings {
+        values: Arc::new(HashMap::new()),
+        defaults: Arc::new(defaults),
+    };
+    for (method, path) in [
+        ("GET", "/downloads/android"),
+        ("GET", "/downloads/android/apk"),
+        ("HEAD", "/downloads/android/apk"),
+        ("GET", "/downloads/linux-x64"),
+        ("GET", "/downloads/linux-x64/tar.gz"),
+        ("HEAD", "/downloads/linux-x64/tar.gz"),
+    ] {
+        assert!(settings.matches("PUBLIC_PROXY_ROUTES", "annotations", method, path));
+        assert!(!settings.matches("FORCE_AUTH_PROXY_ROUTES", "annotations", method, path));
+    }
+    for (method, path) in [
+        ("HEAD", "/downloads/android"),
+        ("POST", "/downloads/android/apk"),
+        ("POST", "/downloads/linux-x64/tar.gz"),
+    ] {
+        assert!(!settings.matches("PUBLIC_PROXY_ROUTES", "annotations", method, path));
+    }
+}
+
 #[tokio::test]
 async fn annotations_boundary_forwards_public_requests_and_rejects_non_admin_writes() {
     use axum::{Router, extract::Request as Incoming, routing::any};

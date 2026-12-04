@@ -279,3 +279,40 @@ Existing consent remains unchanged. No additional banner is required.
 The old `client-error` and `client-reports` routes remain compatible with deployed
 reporters but write to the relational error table. The gateway no longer initializes
 or writes the telemetry CouchDB store. Historical CouchDB data remains untouched.
+
+## Recent service contracts (pending review / unreleased cutover)
+
+- **Annotations v2 (`annotations_api`, accepted source snapshot `7e97d15`)**:
+  - Notes embed references accept the explicit `(project_slug, report_slug, dataset_id)`
+    tuple and owner UUID (`report_id`) for `source: "upload"` (retaining unreleased cutover distinction; no claim deployed).
+  - Scoped note-deletion cascade (`annotations_api` backend integration):
+    `POST /apps/annotations/v1/me/notes/{note_id}/reports`,
+    `GET /apps/annotations/v1/me/notes/{note_id}/reports/delete-preview`,
+    `DELETE /apps/annotations/v1/me/notes/{note_id}?delete_owned_reports=true`, and
+    `POST /apps/annotations/v1/me/notes/{note_id}/reports/retry-cleanup`.
+- **Certifications Rust v2 rewrite (`certifications_api`, accepted source `78e6f489edeed7508c5be5b0889abf79c9d1a17e`)**:
+  - `POST /apps/certifications/v1/studies/{study_id}/sources` (dual request formats: JSON `UploadSourceBody` with reference constraints + `multipart/form-data` with bounded `file`/`filename`/`mime_type` fields, bounded by `max_file_bytes + 64 KiB`, audio magic-byte validation),
+    `GET .../content` (`Range` 200/206/416 bounded by `max_file_bytes`, `Cache-Control: no-store`),
+    `GET .../preview` (`content_url`, `supports_range`, PDF structure `page_count`, WAV `duration_seconds`),
+    `POST /studies/prepared` (`x-service-key` or owned `sources.fsm_ref`), and
+    `GET|POST /studies/{study_id}/analysis/stream` (SSE optional analysis).
+  - Attempt history/overview, public stats, and public question-version reuse
+    are tracked against accepted source (`78e6f489`) while explicitly retaining unreleased cutover distinction (no claim deployed).
+- **Reports v2 (`reports#70` consumer definitions, pending review)**:
+  - Reproducible `aggregate_snapshot` v1 schema, `technical-aggregates` public report, and
+    7 card/dataset IDs (`projects-by-status`, `categories-distribution`,
+    `languages-distribution`, `project-language-bytes`, `skill-frequency`,
+    `issuer-counts`, `certification-type-counts`) in `scripts/catalog/aggregates.py`
+    (activated only with explicit `--project <slug>` / `REPORTS_AGGREGATE_PROJECT`).
+
+### Pinned Accepted Source Revisions (Local Contract Discovery)
+
+The contract generator discovers service routes and data schemas from pinned accepted upstream source trees:
+- `annotations_api`: `c0ed75801a8633ddec4f1adc0d666f026c68b029`
+- `certifications_api`: `78e6f489edeed7508c5be5b0889abf79c9d1a17e`
+- `cortex_api`: `0aefe8e4ec2511739502b20e2ad9c444abc4b8f2`
+- `domain_api`: `3e38c0802c1af0608c6310f08355a7415e3f9bec`
+- `reports`: `e8d9e2a924ee08587646d966d2c4b630770c1b48`
+- `wilson_borba_api`: `10df839d0a7d6b3fbaf066792206e3f68079cf2f`
+
+These contracts remain tracked as unreleased cutovers; no live deployment or database activation is claimed.

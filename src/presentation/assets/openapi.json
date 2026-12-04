@@ -7998,6 +7998,9 @@
       },
       "Cortex_src_domain_models_temporary_TemporaryFile": {
         "properties": {
+          "content_type": {
+            "type": "string"
+          },
           "file_id": {
             "format": "uuid",
             "type": "string"
@@ -18626,7 +18629,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/posts.rs:18",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       }
     },
     "/apps/annotations/v1/admin/files": {
@@ -18698,7 +18701,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/admin.rs:88",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       }
     },
     "/apps/annotations/v1/admin/files/{file_id}": {
@@ -18767,7 +18770,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/admin.rs:89",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       },
       "get": {
         "description": "GET /admin/files/{file_id}. This operation belongs to annotations. Send requests through the Asodya gateway at the path shown here. Administrative access is required before execution. Use the administrative credential or an authorized administrator session. Mutable session requests require CSRF validation.\n\nAnnotations v2 service. Public routes serve published/anonymous-room resources; /me/* and /models* require a signed-in session; /admin/* and /logs/stream require administrator access. Note mutations support study_links and transcription_run_id. Direct trusted LAN calls have no service authentication.",
@@ -18825,7 +18828,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/admin.rs:89",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       }
     },
     "/apps/annotations/v1/admin/files/{file_id}/content": {
@@ -18885,7 +18888,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/admin.rs:93",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       },
       "put": {
         "description": "PUT /admin/files/{file_id}/content. This operation belongs to annotations. Send requests through the Asodya gateway at the path shown here. Administrative access is required before execution. Use the administrative credential or an authorized administrator session. Mutable session requests require CSRF validation.\n\nAnnotations v2 service. Public routes serve published/anonymous-room resources; /me/* and /models* require a signed-in session; /admin/* and /logs/stream require administrator access. Note mutations support study_links and transcription_run_id. Direct trusted LAN calls have no service authentication.",
@@ -18963,7 +18966,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/admin.rs:93",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       }
     },
     "/apps/annotations/v1/admin/notes": {
@@ -19014,7 +19017,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/admin.rs:61",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       },
       "post": {
         "description": "POST /admin/notes. This operation belongs to annotations. Send requests through the Asodya gateway at the path shown here. Administrative access is required before execution. Use the administrative credential or an authorized administrator session. Mutable session requests require CSRF validation.\n\nAnnotations v2 service. Public routes serve published/anonymous-room resources; /me/* and /models* require a signed-in session; /admin/* and /logs/stream require administrator access. Note mutations support study_links and transcription_run_id. Direct trusted LAN calls have no service authentication.",
@@ -19084,7 +19087,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/admin.rs:61",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       }
     },
     "/apps/annotations/v1/admin/notes/{note_id}": {
@@ -19153,7 +19156,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/admin.rs:62",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       },
       "get": {
         "description": "GET /admin/notes/{note_id}. This operation belongs to annotations. Send requests through the Asodya gateway at the path shown here. Administrative access is required before execution. Use the administrative credential or an authorized administrator session. Mutable session requests require CSRF validation.\n\nAnnotations v2 service. Public routes serve published/anonymous-room resources; /me/* and /models* require a signed-in session; /admin/* and /logs/stream require administrator access. Note mutations support study_links and transcription_run_id. Direct trusted LAN calls have no service authentication.",
@@ -19211,7 +19214,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/admin.rs:62",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       },
       "patch": {
         "description": "PATCH /admin/notes/{note_id}. This operation belongs to annotations. Send requests through the Asodya gateway at the path shown here. Administrative access is required before execution. Use the administrative credential or an authorized administrator session. Mutable session requests require CSRF validation.\n\nAnnotations v2 service. Public routes serve published/anonymous-room resources; /me/* and /models* require a signed-in session; /admin/* and /logs/stream require administrator access. Note mutations support study_links and transcription_run_id. Direct trusted LAN calls have no service authentication.",
@@ -19289,7 +19292,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/admin.rs:62",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       },
       "put": {
         "description": "PUT /admin/notes/{note_id}. This operation belongs to annotations. Send requests through the Asodya gateway at the path shown here. Administrative access is required before execution. Use the administrative credential or an authorized administrator session. Mutable session requests require CSRF validation.\n\nAnnotations v2 service. Public routes serve published/anonymous-room resources; /me/* and /models* require a signed-in session; /admin/* and /logs/stream require administrator access. Note mutations support study_links and transcription_run_id. Direct trusted LAN calls have no service authentication.",
@@ -19367,7 +19370,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/admin.rs:62",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       }
     },
     "/apps/annotations/v1/admin/notes/{note_id}/publication": {
@@ -19436,7 +19439,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/admin.rs:69",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       },
       "get": {
         "description": "GET /admin/notes/{note_id}/publication. This operation belongs to annotations. Send requests through the Asodya gateway at the path shown here. Administrative access is required before execution. Use the administrative credential or an authorized administrator session. Mutable session requests require CSRF validation.\n\nAnnotations v2 service. Public routes serve published/anonymous-room resources; /me/* and /models* require a signed-in session; /admin/* and /logs/stream require administrator access. Note mutations support study_links and transcription_run_id. Direct trusted LAN calls have no service authentication.",
@@ -19494,7 +19497,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/admin.rs:69",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       },
       "put": {
         "description": "PUT /admin/notes/{note_id}/publication. This operation belongs to annotations. Send requests through the Asodya gateway at the path shown here. Administrative access is required before execution. Use the administrative credential or an authorized administrator session. Mutable session requests require CSRF validation.\n\nAnnotations v2 service. Public routes serve published/anonymous-room resources; /me/* and /models* require a signed-in session; /admin/* and /logs/stream require administrator access. Note mutations support study_links and transcription_run_id. Direct trusted LAN calls have no service authentication.",
@@ -19572,7 +19575,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/admin.rs:69",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       }
     },
     "/apps/annotations/v1/admin/projects": {
@@ -19638,7 +19641,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/admin.rs:77",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       },
       "post": {
         "description": "POST /admin/projects. This operation belongs to annotations. Send requests through the Asodya gateway at the path shown here. Administrative access is required before execution. Use the administrative credential or an authorized administrator session. Mutable session requests require CSRF validation.\n\nAnnotations v2 service. Public routes serve published/anonymous-room resources; /me/* and /models* require a signed-in session; /admin/* and /logs/stream require administrator access. Note mutations support study_links and transcription_run_id. Direct trusted LAN calls have no service authentication.",
@@ -19722,7 +19725,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/admin.rs:77",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       }
     },
     "/apps/annotations/v1/admin/projects/{project_id}": {
@@ -19791,7 +19794,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/admin.rs:78",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       },
       "get": {
         "description": "GET /admin/projects/{project_id}. This operation belongs to annotations. Send requests through the Asodya gateway at the path shown here. Administrative access is required before execution. Use the administrative credential or an authorized administrator session. Mutable session requests require CSRF validation.\n\nAnnotations v2 service. Public routes serve published/anonymous-room resources; /me/* and /models* require a signed-in session; /admin/* and /logs/stream require administrator access. Note mutations support study_links and transcription_run_id. Direct trusted LAN calls have no service authentication.",
@@ -19849,7 +19852,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/admin.rs:78",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       },
       "patch": {
         "description": "PATCH /admin/projects/{project_id}. This operation belongs to annotations. Send requests through the Asodya gateway at the path shown here. Administrative access is required before execution. Use the administrative credential or an authorized administrator session. Mutable session requests require CSRF validation.\n\nAnnotations v2 service. Public routes serve published/anonymous-room resources; /me/* and /models* require a signed-in session; /admin/* and /logs/stream require administrator access. Note mutations support study_links and transcription_run_id. Direct trusted LAN calls have no service authentication.",
@@ -19927,7 +19930,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/admin.rs:78",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       }
     },
     "/apps/annotations/v1/admin/schemas": {
@@ -19977,8 +19980,8 @@
             "source": "curl --request GET 'https://api.asodya.com/apps/annotations/v1/admin/schemas' \\\n  --cookie \"sid=<session>; csrf=<csrf>\""
           }
         ],
-        "x-source": "annotations_api/lib/presentation/mod.rs:32",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source": "annotations_api/lib/presentation/mod.rs:33",
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       },
       "post": {
         "description": "POST /admin/schemas. This operation belongs to annotations. Send requests through the Asodya gateway at the path shown here. Administrative access is required before execution. Use the administrative credential or an authorized administrator session. Mutable session requests require CSRF validation.\n\nAnnotations v2 service. Public routes serve published/anonymous-room resources; /me/* and /models* require a signed-in session; /admin/* and /logs/stream require administrator access. Note mutations support study_links and transcription_run_id. Direct trusted LAN calls have no service authentication.",
@@ -20046,8 +20049,8 @@
             "source": "curl --request POST 'https://api.asodya.com/apps/annotations/v1/admin/schemas' \\\n  --cookie \"sid=<session>; csrf=<csrf>\" \\\n  --header \"X-CSRF-Token: <csrf>\" \\\n  --header \"Content-Type: application/json\" \\\n  --data '{\"name\": \"example\", \"version\": 1, \"fields\": []}'"
           }
         ],
-        "x-source": "annotations_api/lib/presentation/mod.rs:32",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source": "annotations_api/lib/presentation/mod.rs:33",
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       }
     },
     "/apps/annotations/v1/admin/schemas/{name}/versions/{version}/publish": {
@@ -20123,8 +20126,8 @@
             "source": "curl --request POST 'https://api.asodya.com/apps/annotations/v1/admin/schemas/{name}/versions/{version}/publish' \\\n  --cookie \"sid=<session>; csrf=<csrf>\" \\\n  --header \"X-CSRF-Token: <csrf>\""
           }
         ],
-        "x-source": "annotations_api/lib/presentation/mod.rs:33",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source": "annotations_api/lib/presentation/mod.rs:34",
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       }
     },
     "/apps/annotations/v1/authors/{author_id}": {
@@ -20177,7 +20180,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/discovery.rs:20",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       }
     },
     "/apps/annotations/v1/authors/{author_id}/projects": {
@@ -20244,7 +20247,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/discovery.rs:21",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       }
     },
     "/apps/annotations/v1/catalog": {
@@ -20288,7 +20291,737 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/posts.rs:13",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
+      }
+    },
+    "/apps/annotations/v1/downloads/android": {
+      "get": {
+        "description": "GET /downloads/android. This operation belongs to annotations. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nAnnotations v2 service. Public routes serve published/anonymous-room resources; /me/* and /models* require a signed-in session; /admin/* and /logs/stream require administrator access. Note mutations support study_links and transcription_run_id. Direct trusted LAN calls have no service authentication.",
+        "operationId": "annotations_get__downloads_android",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "available": {
+                      "type": "boolean"
+                    },
+                    "download_path": {
+                      "enum": [
+                        "/downloads/android/apk"
+                      ],
+                      "type": "string"
+                    },
+                    "filename": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "sha256": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "size_bytes": {
+                      "format": "int64",
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "version": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "available",
+                    "version",
+                    "filename",
+                    "size_bytes",
+                    "sha256",
+                    "download_path"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Public app release availability. Unavailable releases have null version, filename, size_bytes, and sha256."
+          },
+          "503": {
+            "description": "Release configuration or verified artifact storage is unavailable."
+          }
+        },
+        "security": [],
+        "summary": "GET /downloads/android",
+        "tags": [
+          "annotations"
+        ],
+        "x-access-level": "public",
+        "x-codeSamples": [
+          {
+            "label": "cURL",
+            "lang": "Shell",
+            "source": "curl --request GET 'https://api.asodya.com/apps/annotations/v1/downloads/android'"
+          }
+        ],
+        "x-source": "annotations_api/lib/presentation/app_downloads.rs:66",
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
+      }
+    },
+    "/apps/annotations/v1/downloads/android/apk": {
+      "get": {
+        "description": "GET /downloads/android/apk. This operation belongs to annotations. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nAnnotations v2 service. Public routes serve published/anonymous-room resources; /me/* and /models* require a signed-in session; /admin/* and /logs/stream require administrator access. Note mutations support study_links and transcription_run_id. Direct trusted LAN calls have no service authentication.",
+        "operationId": "annotations_get__downloads_android_apk",
+        "parameters": [
+          {
+            "description": "Optional byte range. A satisfiable range returns 206; an unsatisfiable range returns 416.",
+            "in": "header",
+            "name": "Range",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.android.package-archive": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Complete verified release artifact. HEAD returns the same headers without a body.",
+            "headers": {
+              "Accept-Ranges": {
+                "description": "Byte range support.",
+                "schema": {
+                  "example": "bytes",
+                  "type": "string"
+                }
+              },
+              "Content-Disposition": {
+                "description": "Attachment filename.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Length": {
+                "description": "Selected representation length in bytes.",
+                "schema": {
+                  "format": "int64",
+                  "type": "integer"
+                }
+              },
+              "Content-Type": {
+                "description": "Artifact media type.",
+                "schema": {
+                  "example": "application/vnd.android.package-archive",
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "description": "SHA-256 entity tag.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "206": {
+            "content": {
+              "application/vnd.android.package-archive": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Verified artifact byte range. HEAD returns the corresponding headers without a body.",
+            "headers": {
+              "Accept-Ranges": {
+                "description": "Byte range support.",
+                "schema": {
+                  "example": "bytes",
+                  "type": "string"
+                }
+              },
+              "Content-Disposition": {
+                "description": "Attachment filename.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Length": {
+                "description": "Selected representation length in bytes.",
+                "schema": {
+                  "format": "int64",
+                  "type": "integer"
+                }
+              },
+              "Content-Range": {
+                "description": "Byte interval and complete artifact size for a partial response.",
+                "schema": {
+                  "example": "bytes 0-0/12345",
+                  "type": "string"
+                }
+              },
+              "Content-Type": {
+                "description": "Artifact media type.",
+                "schema": {
+                  "example": "application/vnd.android.package-archive",
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "description": "SHA-256 entity tag.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Release is not configured or artifact is unavailable."
+          },
+          "416": {
+            "description": "Requested byte range is not satisfiable.",
+            "headers": {
+              "Content-Range": {
+                "description": "Unsatisfied range and complete artifact size.",
+                "schema": {
+                  "example": "bytes */12345",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Release configuration or verified artifact storage is unavailable."
+          }
+        },
+        "security": [],
+        "summary": "GET /downloads/android/apk",
+        "tags": [
+          "annotations"
+        ],
+        "x-access-level": "public",
+        "x-codeSamples": [
+          {
+            "label": "cURL",
+            "lang": "Shell",
+            "source": "curl --request GET 'https://api.asodya.com/apps/annotations/v1/downloads/android/apk'"
+          }
+        ],
+        "x-source": "annotations_api/lib/presentation/app_downloads.rs:67",
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
+      },
+      "head": {
+        "description": "HEAD /downloads/android/apk. This operation belongs to annotations. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nAnnotations v2 service. Public routes serve published/anonymous-room resources; /me/* and /models* require a signed-in session; /admin/* and /logs/stream require administrator access. Note mutations support study_links and transcription_run_id. Direct trusted LAN calls have no service authentication.",
+        "operationId": "annotations_head__downloads_android_apk",
+        "parameters": [
+          {
+            "description": "Optional byte range. A satisfiable range returns 206; an unsatisfiable range returns 416.",
+            "in": "header",
+            "name": "Range",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Complete verified release artifact. HEAD returns the same headers without a body.",
+            "headers": {
+              "Accept-Ranges": {
+                "description": "Byte range support.",
+                "schema": {
+                  "example": "bytes",
+                  "type": "string"
+                }
+              },
+              "Content-Disposition": {
+                "description": "Attachment filename.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Length": {
+                "description": "Selected representation length in bytes.",
+                "schema": {
+                  "format": "int64",
+                  "type": "integer"
+                }
+              },
+              "Content-Type": {
+                "description": "Artifact media type.",
+                "schema": {
+                  "example": "application/vnd.android.package-archive",
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "description": "SHA-256 entity tag.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "206": {
+            "description": "Verified artifact byte range. HEAD returns the corresponding headers without a body.",
+            "headers": {
+              "Accept-Ranges": {
+                "description": "Byte range support.",
+                "schema": {
+                  "example": "bytes",
+                  "type": "string"
+                }
+              },
+              "Content-Disposition": {
+                "description": "Attachment filename.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Length": {
+                "description": "Selected representation length in bytes.",
+                "schema": {
+                  "format": "int64",
+                  "type": "integer"
+                }
+              },
+              "Content-Range": {
+                "description": "Byte interval and complete artifact size for a partial response.",
+                "schema": {
+                  "example": "bytes 0-0/12345",
+                  "type": "string"
+                }
+              },
+              "Content-Type": {
+                "description": "Artifact media type.",
+                "schema": {
+                  "example": "application/vnd.android.package-archive",
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "description": "SHA-256 entity tag.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Release is not configured or artifact is unavailable."
+          },
+          "416": {
+            "description": "Requested byte range is not satisfiable.",
+            "headers": {
+              "Content-Range": {
+                "description": "Unsatisfied range and complete artifact size.",
+                "schema": {
+                  "example": "bytes */12345",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Release configuration or verified artifact storage is unavailable."
+          }
+        },
+        "security": [],
+        "summary": "HEAD /downloads/android/apk",
+        "tags": [
+          "annotations"
+        ],
+        "x-access-level": "public",
+        "x-codeSamples": [
+          {
+            "label": "cURL",
+            "lang": "Shell",
+            "source": "curl --request HEAD 'https://api.asodya.com/apps/annotations/v1/downloads/android/apk'"
+          }
+        ],
+        "x-source": "annotations_api/lib/presentation/app_downloads.rs:67",
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
+      }
+    },
+    "/apps/annotations/v1/downloads/linux-x64": {
+      "get": {
+        "description": "GET /downloads/linux-x64. This operation belongs to annotations. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nAnnotations v2 service. Public routes serve published/anonymous-room resources; /me/* and /models* require a signed-in session; /admin/* and /logs/stream require administrator access. Note mutations support study_links and transcription_run_id. Direct trusted LAN calls have no service authentication.",
+        "operationId": "annotations_get__downloads_linux_x64",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "available": {
+                      "type": "boolean"
+                    },
+                    "download_path": {
+                      "enum": [
+                        "/downloads/linux-x64/tar.gz"
+                      ],
+                      "type": "string"
+                    },
+                    "filename": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "sha256": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "size_bytes": {
+                      "format": "int64",
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "version": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "available",
+                    "version",
+                    "filename",
+                    "size_bytes",
+                    "sha256",
+                    "download_path"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Public app release availability. Unavailable releases have null version, filename, size_bytes, and sha256."
+          },
+          "503": {
+            "description": "Release configuration or verified artifact storage is unavailable."
+          }
+        },
+        "security": [],
+        "summary": "GET /downloads/linux-x64",
+        "tags": [
+          "annotations"
+        ],
+        "x-access-level": "public",
+        "x-codeSamples": [
+          {
+            "label": "cURL",
+            "lang": "Shell",
+            "source": "curl --request GET 'https://api.asodya.com/apps/annotations/v1/downloads/linux-x64'"
+          }
+        ],
+        "x-source": "annotations_api/lib/presentation/app_downloads.rs:71",
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
+      }
+    },
+    "/apps/annotations/v1/downloads/linux-x64/tar.gz": {
+      "get": {
+        "description": "GET /downloads/linux-x64/tar.gz. This operation belongs to annotations. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nAnnotations v2 service. Public routes serve published/anonymous-room resources; /me/* and /models* require a signed-in session; /admin/* and /logs/stream require administrator access. Note mutations support study_links and transcription_run_id. Direct trusted LAN calls have no service authentication.",
+        "operationId": "annotations_get__downloads_linux_x64_tar_gz",
+        "parameters": [
+          {
+            "description": "Optional byte range. A satisfiable range returns 206; an unsatisfiable range returns 416.",
+            "in": "header",
+            "name": "Range",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/gzip": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Complete verified release artifact. HEAD returns the same headers without a body.",
+            "headers": {
+              "Accept-Ranges": {
+                "description": "Byte range support.",
+                "schema": {
+                  "example": "bytes",
+                  "type": "string"
+                }
+              },
+              "Content-Disposition": {
+                "description": "Attachment filename.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Length": {
+                "description": "Selected representation length in bytes.",
+                "schema": {
+                  "format": "int64",
+                  "type": "integer"
+                }
+              },
+              "Content-Type": {
+                "description": "Artifact media type.",
+                "schema": {
+                  "example": "application/gzip",
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "description": "SHA-256 entity tag.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "206": {
+            "content": {
+              "application/gzip": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Verified artifact byte range. HEAD returns the corresponding headers without a body.",
+            "headers": {
+              "Accept-Ranges": {
+                "description": "Byte range support.",
+                "schema": {
+                  "example": "bytes",
+                  "type": "string"
+                }
+              },
+              "Content-Disposition": {
+                "description": "Attachment filename.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Length": {
+                "description": "Selected representation length in bytes.",
+                "schema": {
+                  "format": "int64",
+                  "type": "integer"
+                }
+              },
+              "Content-Range": {
+                "description": "Byte interval and complete artifact size for a partial response.",
+                "schema": {
+                  "example": "bytes 0-0/12345",
+                  "type": "string"
+                }
+              },
+              "Content-Type": {
+                "description": "Artifact media type.",
+                "schema": {
+                  "example": "application/gzip",
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "description": "SHA-256 entity tag.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Release is not configured or artifact is unavailable."
+          },
+          "416": {
+            "description": "Requested byte range is not satisfiable.",
+            "headers": {
+              "Content-Range": {
+                "description": "Unsatisfied range and complete artifact size.",
+                "schema": {
+                  "example": "bytes */12345",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Release configuration or verified artifact storage is unavailable."
+          }
+        },
+        "security": [],
+        "summary": "GET /downloads/linux-x64/tar.gz",
+        "tags": [
+          "annotations"
+        ],
+        "x-access-level": "public",
+        "x-codeSamples": [
+          {
+            "label": "cURL",
+            "lang": "Shell",
+            "source": "curl --request GET 'https://api.asodya.com/apps/annotations/v1/downloads/linux-x64/tar.gz'"
+          }
+        ],
+        "x-source": "annotations_api/lib/presentation/app_downloads.rs:72",
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
+      },
+      "head": {
+        "description": "HEAD /downloads/linux-x64/tar.gz. This operation belongs to annotations. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nAnnotations v2 service. Public routes serve published/anonymous-room resources; /me/* and /models* require a signed-in session; /admin/* and /logs/stream require administrator access. Note mutations support study_links and transcription_run_id. Direct trusted LAN calls have no service authentication.",
+        "operationId": "annotations_head__downloads_linux_x64_tar_gz",
+        "parameters": [
+          {
+            "description": "Optional byte range. A satisfiable range returns 206; an unsatisfiable range returns 416.",
+            "in": "header",
+            "name": "Range",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Complete verified release artifact. HEAD returns the same headers without a body.",
+            "headers": {
+              "Accept-Ranges": {
+                "description": "Byte range support.",
+                "schema": {
+                  "example": "bytes",
+                  "type": "string"
+                }
+              },
+              "Content-Disposition": {
+                "description": "Attachment filename.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Length": {
+                "description": "Selected representation length in bytes.",
+                "schema": {
+                  "format": "int64",
+                  "type": "integer"
+                }
+              },
+              "Content-Type": {
+                "description": "Artifact media type.",
+                "schema": {
+                  "example": "application/gzip",
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "description": "SHA-256 entity tag.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "206": {
+            "description": "Verified artifact byte range. HEAD returns the corresponding headers without a body.",
+            "headers": {
+              "Accept-Ranges": {
+                "description": "Byte range support.",
+                "schema": {
+                  "example": "bytes",
+                  "type": "string"
+                }
+              },
+              "Content-Disposition": {
+                "description": "Attachment filename.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Length": {
+                "description": "Selected representation length in bytes.",
+                "schema": {
+                  "format": "int64",
+                  "type": "integer"
+                }
+              },
+              "Content-Range": {
+                "description": "Byte interval and complete artifact size for a partial response.",
+                "schema": {
+                  "example": "bytes 0-0/12345",
+                  "type": "string"
+                }
+              },
+              "Content-Type": {
+                "description": "Artifact media type.",
+                "schema": {
+                  "example": "application/gzip",
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "description": "SHA-256 entity tag.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Release is not configured or artifact is unavailable."
+          },
+          "416": {
+            "description": "Requested byte range is not satisfiable.",
+            "headers": {
+              "Content-Range": {
+                "description": "Unsatisfied range and complete artifact size.",
+                "schema": {
+                  "example": "bytes */12345",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Release configuration or verified artifact storage is unavailable."
+          }
+        },
+        "security": [],
+        "summary": "HEAD /downloads/linux-x64/tar.gz",
+        "tags": [
+          "annotations"
+        ],
+        "x-access-level": "public",
+        "x-codeSamples": [
+          {
+            "label": "cURL",
+            "lang": "Shell",
+            "source": "curl --request HEAD 'https://api.asodya.com/apps/annotations/v1/downloads/linux-x64/tar.gz'"
+          }
+        ],
+        "x-source": "annotations_api/lib/presentation/app_downloads.rs:72",
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       }
     },
     "/apps/annotations/v1/health": {
@@ -20331,8 +21064,8 @@
             "source": "curl --request GET 'https://api.asodya.com/apps/annotations/v1/health'"
           }
         ],
-        "x-source": "annotations_api/lib/presentation/mod.rs:27",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source": "annotations_api/lib/presentation/mod.rs:28",
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       }
     },
     "/apps/annotations/v1/instant/{code}": {
@@ -20394,7 +21127,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/rooms.rs:13",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       },
       "patch": {
         "description": "PATCH /instant/{code}. This operation belongs to annotations. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nAnnotations v2 service. Public routes serve published/anonymous-room resources; /me/* and /models* require a signed-in session; /admin/* and /logs/stream require administrator access. Note mutations support study_links and transcription_run_id. Direct trusted LAN calls have no service authentication.",
@@ -20464,7 +21197,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/rooms.rs:13",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       },
       "put": {
         "description": "PUT /instant/{code}. This operation belongs to annotations. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nAnnotations v2 service. Public routes serve published/anonymous-room resources; /me/* and /models* require a signed-in session; /admin/* and /logs/stream require administrator access. Note mutations support study_links and transcription_run_id. Direct trusted LAN calls have no service authentication.",
@@ -20534,7 +21267,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/rooms.rs:13",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       }
     },
     "/apps/annotations/v1/instant/{code}/files": {
@@ -20607,7 +21340,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/rooms.rs:22",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       }
     },
     "/apps/annotations/v1/instant/{code}/files/{id}": {
@@ -20677,7 +21410,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/rooms.rs:27",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       }
     },
     "/apps/annotations/v1/instant/{code}/files/{id}/content": {
@@ -20758,7 +21491,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/rooms.rs:23",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       }
     },
     "/apps/annotations/v1/instant/{code}/items": {
@@ -20830,7 +21563,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/rooms.rs:14",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       }
     },
     "/apps/annotations/v1/instant/{code}/items/{id}": {
@@ -20912,7 +21645,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/rooms.rs:15",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       },
       "patch": {
         "description": "PATCH /instant/{code}/items/{id}. This operation belongs to annotations. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nAnnotations v2 service. Public routes serve published/anonymous-room resources; /me/* and /models* require a signed-in session; /admin/* and /logs/stream require administrator access. Note mutations support study_links and transcription_run_id. Direct trusted LAN calls have no service authentication.",
@@ -20990,7 +21723,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/rooms.rs:15",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       },
       "put": {
         "description": "PUT /instant/{code}/items/{id}. This operation belongs to annotations. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nAnnotations v2 service. Public routes serve published/anonymous-room resources; /me/* and /models* require a signed-in session; /admin/* and /logs/stream require administrator access. Note mutations support study_links and transcription_run_id. Direct trusted LAN calls have no service authentication.",
@@ -21068,7 +21801,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/rooms.rs:15",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       }
     },
     "/apps/annotations/v1/links/preview": {
@@ -21122,7 +21855,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/posts.rs:15",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       }
     },
     "/apps/annotations/v1/logs/stream": {
@@ -21230,7 +21963,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/content_jobs.rs:24",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       }
     },
     "/apps/annotations/v1/me/content_jobs/{job_id}": {
@@ -21287,7 +22020,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/content_jobs.rs:25",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       }
     },
     "/apps/annotations/v1/me/content_jobs/{job_id}/events": {
@@ -21348,7 +22081,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/content_jobs.rs:26",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       }
     },
     "/apps/annotations/v1/me/content_jobs/{job_id}/execution": {
@@ -21414,7 +22147,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/content_jobs.rs:27",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       }
     },
     "/apps/annotations/v1/me/files": {
@@ -21483,7 +22216,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/files.rs:32",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       }
     },
     "/apps/annotations/v1/me/files/{file_id}": {
@@ -21549,7 +22282,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/files.rs:33",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       },
       "get": {
         "description": "GET /me/files/{file_id}. This operation belongs to annotations. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nAnnotations v2 service. Public routes serve published/anonymous-room resources; /me/* and /models* require a signed-in session; /admin/* and /logs/stream require administrator access. Note mutations support study_links and transcription_run_id. Direct trusted LAN calls have no service authentication.",
@@ -21604,7 +22337,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/files.rs:33",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       }
     },
     "/apps/annotations/v1/me/files/{file_id}/content": {
@@ -21661,7 +22394,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/files.rs:34",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       },
       "put": {
         "description": "PUT /me/files/{file_id}/content. This operation belongs to annotations. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nAnnotations v2 service. Public routes serve published/anonymous-room resources; /me/* and /models* require a signed-in session; /admin/* and /logs/stream require administrator access. Note mutations support study_links and transcription_run_id. Direct trusted LAN calls have no service authentication.",
@@ -21736,7 +22469,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/files.rs:34",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       }
     },
     "/apps/annotations/v1/me/model_downloads": {
@@ -21805,7 +22538,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/models.rs:24",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       }
     },
     "/apps/annotations/v1/me/model_downloads/{download_id}": {
@@ -21862,7 +22595,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/models.rs:25",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       }
     },
     "/apps/annotations/v1/me/model_downloads/{download_id}/content": {
@@ -21930,7 +22663,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/models.rs:26",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       }
     },
     "/apps/annotations/v1/me/notes": {
@@ -21978,7 +22711,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/notes.rs:29",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       },
       "post": {
         "description": "POST /me/notes. This operation belongs to annotations. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nAnnotations v2 service. Public routes serve published/anonymous-room resources; /me/* and /models* require a signed-in session; /admin/* and /logs/stream require administrator access. Note mutations support study_links and transcription_run_id. Direct trusted LAN calls have no service authentication.",
@@ -22072,7 +22805,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/notes.rs:29",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       }
     },
     "/apps/annotations/v1/me/notes/{note_id}": {
@@ -22176,7 +22909,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/notes.rs:30",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       },
       "get": {
         "description": "GET /me/notes/{note_id}. This operation belongs to annotations. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nAnnotations v2 service. Public routes serve published/anonymous-room resources; /me/* and /models* require a signed-in session; /admin/* and /logs/stream require administrator access. Note mutations support study_links and transcription_run_id. Direct trusted LAN calls have no service authentication.",
@@ -22239,7 +22972,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/notes.rs:30",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       },
       "patch": {
         "description": "PATCH /me/notes/{note_id}. This operation belongs to annotations. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nAnnotations v2 service. Public routes serve published/anonymous-room resources; /me/* and /models* require a signed-in session; /admin/* and /logs/stream require administrator access. Note mutations support study_links and transcription_run_id. Direct trusted LAN calls have no service authentication.",
@@ -22349,7 +23082,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/notes.rs:30",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       },
       "put": {
         "description": "PUT /me/notes/{note_id}. This operation belongs to annotations. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nAnnotations v2 service. Public routes serve published/anonymous-room resources; /me/* and /models* require a signed-in session; /admin/* and /logs/stream require administrator access. Note mutations support study_links and transcription_run_id. Direct trusted LAN calls have no service authentication.",
@@ -22459,7 +23192,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/notes.rs:30",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       }
     },
     "/apps/annotations/v1/me/notes/{note_id}/certifications/prepared": {
@@ -22534,7 +23267,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/notes.rs:47",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       }
     },
     "/apps/annotations/v1/me/notes/{note_id}/publication": {
@@ -22618,7 +23351,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/notes.rs:43",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       },
       "get": {
         "description": "GET /me/notes/{note_id}/publication. This operation belongs to annotations. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nAnnotations v2 service. Public routes serve published/anonymous-room resources; /me/* and /models* require a signed-in session; /admin/* and /logs/stream require administrator access. Note mutations support study_links and transcription_run_id. Direct trusted LAN calls have no service authentication.",
@@ -22681,7 +23414,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/notes.rs:43",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       },
       "put": {
         "description": "PUT /me/notes/{note_id}/publication. This operation belongs to annotations. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nAnnotations v2 service. Public routes serve published/anonymous-room resources; /me/* and /models* require a signed-in session; /admin/* and /logs/stream require administrator access. Note mutations support study_links and transcription_run_id. Direct trusted LAN calls have no service authentication.",
@@ -22782,7 +23515,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/notes.rs:43",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       }
     },
     "/apps/annotations/v1/me/notes/{note_id}/reports": {
@@ -22861,7 +23594,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/notes.rs:34",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       }
     },
     "/apps/annotations/v1/me/notes/{note_id}/reports/delete-preview": {
@@ -22917,7 +23650,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/notes.rs:35",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       }
     },
     "/apps/annotations/v1/me/notes/{note_id}/reports/retry-cleanup": {
@@ -22994,7 +23727,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/notes.rs:39",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       }
     },
     "/apps/annotations/v1/me/projects": {
@@ -23057,7 +23790,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/projects.rs:17",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       },
       "post": {
         "description": "POST /me/projects. This operation belongs to annotations. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nAnnotations v2 service. Public routes serve published/anonymous-room resources; /me/* and /models* require a signed-in session; /admin/* and /logs/stream require administrator access. Note mutations support study_links and transcription_run_id. Direct trusted LAN calls have no service authentication.",
@@ -23138,7 +23871,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/projects.rs:17",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       }
     },
     "/apps/annotations/v1/me/projects/{project_id}": {
@@ -23204,7 +23937,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/projects.rs:18",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       },
       "get": {
         "description": "GET /me/projects/{project_id}. This operation belongs to annotations. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nAnnotations v2 service. Public routes serve published/anonymous-room resources; /me/* and /models* require a signed-in session; /admin/* and /logs/stream require administrator access. Note mutations support study_links and transcription_run_id. Direct trusted LAN calls have no service authentication.",
@@ -23259,7 +23992,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/projects.rs:18",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       },
       "patch": {
         "description": "PATCH /me/projects/{project_id}. This operation belongs to annotations. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nAnnotations v2 service. Public routes serve published/anonymous-room resources; /me/* and /models* require a signed-in session; /admin/* and /logs/stream require administrator access. Note mutations support study_links and transcription_run_id. Direct trusted LAN calls have no service authentication.",
@@ -23334,7 +24067,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/projects.rs:18",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       }
     },
     "/apps/annotations/v1/me/projects/{project_id}/notes/{note_id}": {
@@ -23408,7 +24141,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/projects.rs:22",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       },
       "put": {
         "description": "PUT /me/projects/{project_id}/notes/{note_id}. This operation belongs to annotations. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nAnnotations v2 service. Public routes serve published/anonymous-room resources; /me/* and /models* require a signed-in session; /admin/* and /logs/stream require administrator access. Note mutations support study_links and transcription_run_id. Direct trusted LAN calls have no service authentication.",
@@ -23491,7 +24224,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/projects.rs:22",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       }
     },
     "/apps/annotations/v1/me/tasks": {
@@ -23554,7 +24287,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/plane_tasks.rs:18",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       },
       "post": {
         "description": "POST /me/tasks. This operation belongs to annotations. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nAnnotations v2 service. Public routes serve published/anonymous-room resources; /me/* and /models* require a signed-in session; /admin/* and /logs/stream require administrator access. Note mutations support study_links and transcription_run_id. Direct trusted LAN calls have no service authentication.",
@@ -23635,7 +24368,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/plane_tasks.rs:18",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       }
     },
     "/apps/annotations/v1/me/tasks/{task_id}": {
@@ -23701,7 +24434,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/plane_tasks.rs:19",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       },
       "get": {
         "description": "GET /me/tasks/{task_id}. This operation belongs to annotations. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nAnnotations v2 service. Public routes serve published/anonymous-room resources; /me/* and /models* require a signed-in session; /admin/* and /logs/stream require administrator access. Note mutations support study_links and transcription_run_id. Direct trusted LAN calls have no service authentication.",
@@ -23756,7 +24489,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/plane_tasks.rs:19",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       },
       "patch": {
         "description": "PATCH /me/tasks/{task_id}. This operation belongs to annotations. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nAnnotations v2 service. Public routes serve published/anonymous-room resources; /me/* and /models* require a signed-in session; /admin/* and /logs/stream require administrator access. Note mutations support study_links and transcription_run_id. Direct trusted LAN calls have no service authentication.",
@@ -23831,7 +24564,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/plane_tasks.rs:19",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       }
     },
     "/apps/annotations/v1/me/transcriptions": {
@@ -23900,7 +24633,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/transcriptions.rs:30",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       }
     },
     "/apps/annotations/v1/me/transcriptions/{run_id}": {
@@ -23957,7 +24690,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/transcriptions.rs:31",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       }
     },
     "/apps/annotations/v1/me/transcriptions/{run_id}/events": {
@@ -24018,7 +24751,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/transcriptions.rs:32",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       }
     },
     "/apps/annotations/v1/me/transcriptions/{run_id}/execution": {
@@ -24084,7 +24817,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/transcriptions.rs:34",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       }
     },
     "/apps/annotations/v1/me/transcriptions/{run_id}/feedback": {
@@ -24167,7 +24900,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/transcriptions.rs:35",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       }
     },
     "/apps/annotations/v1/me/transcriptions/{run_id}/result": {
@@ -24244,7 +24977,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/transcriptions.rs:33",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       }
     },
     "/apps/annotations/v1/media/{key}": {
@@ -24297,7 +25030,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/media.rs:26",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       }
     },
     "/apps/annotations/v1/models": {
@@ -24360,7 +25093,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/models.rs:22",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       }
     },
     "/apps/annotations/v1/models/{model_version}": {
@@ -24417,7 +25150,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/models.rs:23",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       }
     },
     "/apps/annotations/v1/notes": {
@@ -24526,7 +25259,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/discovery.rs:18",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       }
     },
     "/apps/annotations/v1/notes/{note_id}": {
@@ -24593,7 +25326,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/discovery.rs:19",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       }
     },
     "/apps/annotations/v1/projects/{project_id}": {
@@ -24646,7 +25379,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/discovery.rs:22",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       }
     },
     "/apps/annotations/v1/ready": {
@@ -24689,8 +25422,8 @@
             "source": "curl --request GET 'https://api.asodya.com/apps/annotations/v1/ready'"
           }
         ],
-        "x-source": "annotations_api/lib/presentation/mod.rs:31",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source": "annotations_api/lib/presentation/mod.rs:32",
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       }
     },
     "/apps/annotations/v1/waitlist": {
@@ -24757,7 +25490,7 @@
           }
         ],
         "x-source": "annotations_api/lib/presentation/posts.rs:14",
-        "x-source-tree-sha256": "9db4bdb797c65039014035bab6f0a13b1294f2b5b1612c50fe9584ea9ad39476"
+        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       }
     },
     "/apps/api/v1/admin/features": {
@@ -32002,7 +32735,7 @@
         ],
         "x-discovery-gaps": [],
         "x-source": "cortex_api/src/presentation/chats.rs:33",
-        "x-source-tree-sha256": "a840703b207f45f3350e557b68236ec78574d223877e1f1cbb6476a20fac2a3d"
+        "x-source-tree-sha256": "e6b76decaefe326580b46ab924b875a1b2d89b22d73fe9db4a1bc46362958964"
       },
       "post": {
         "description": "POST /chats. This operation belongs to cortex. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nCortex Rust v2. The gateway owns authentication and supplies identity. Requests stay JSON except multipart file uploads. Model context format does not change the HTTP contract.",
@@ -32180,7 +32913,7 @@
         ],
         "x-discovery-gaps": [],
         "x-source": "cortex_api/src/presentation/chat_inputs.rs:33",
-        "x-source-tree-sha256": "a840703b207f45f3350e557b68236ec78574d223877e1f1cbb6476a20fac2a3d"
+        "x-source-tree-sha256": "e6b76decaefe326580b46ab924b875a1b2d89b22d73fe9db4a1bc46362958964"
       }
     },
     "/apps/cortex/v1/chats/{session_id}": {
@@ -32271,7 +33004,7 @@
         ],
         "x-discovery-gaps": [],
         "x-source": "cortex_api/src/presentation/chat_delete.rs:20",
-        "x-source-tree-sha256": "a840703b207f45f3350e557b68236ec78574d223877e1f1cbb6476a20fac2a3d"
+        "x-source-tree-sha256": "e6b76decaefe326580b46ab924b875a1b2d89b22d73fe9db4a1bc46362958964"
       },
       "get": {
         "description": "GET /chats/{session_id}. This operation belongs to cortex. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nCortex Rust v2. The gateway owns authentication and supplies identity. Requests stay JSON except multipart file uploads. Model context format does not change the HTTP contract.",
@@ -32609,7 +33342,7 @@
         ],
         "x-discovery-gaps": [],
         "x-source": "cortex_api/src/presentation/chats.rs:34",
-        "x-source-tree-sha256": "a840703b207f45f3350e557b68236ec78574d223877e1f1cbb6476a20fac2a3d"
+        "x-source-tree-sha256": "e6b76decaefe326580b46ab924b875a1b2d89b22d73fe9db4a1bc46362958964"
       },
       "patch": {
         "description": "PATCH /chats/{session_id}. This operation belongs to cortex. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nCortex Rust v2. The gateway owns authentication and supplies identity. Requests stay JSON except multipart file uploads. Model context format does not change the HTTP contract.",
@@ -32745,7 +33478,7 @@
         ],
         "x-discovery-gaps": [],
         "x-source": "cortex_api/src/presentation/chats.rs:34",
-        "x-source-tree-sha256": "a840703b207f45f3350e557b68236ec78574d223877e1f1cbb6476a20fac2a3d"
+        "x-source-tree-sha256": "e6b76decaefe326580b46ab924b875a1b2d89b22d73fe9db4a1bc46362958964"
       }
     },
     "/apps/cortex/v1/chats/{session_id}/inputs": {
@@ -32934,7 +33667,7 @@
         ],
         "x-discovery-gaps": [],
         "x-source": "cortex_api/src/presentation/chat_inputs.rs:34",
-        "x-source-tree-sha256": "a840703b207f45f3350e557b68236ec78574d223877e1f1cbb6476a20fac2a3d"
+        "x-source-tree-sha256": "e6b76decaefe326580b46ab924b875a1b2d89b22d73fe9db4a1bc46362958964"
       }
     },
     "/apps/cortex/v1/chats/{session_id}/outputs/{output_id}": {
@@ -33123,7 +33856,7 @@
         ],
         "x-discovery-gaps": [],
         "x-source": "cortex_api/src/presentation/chats.rs:35",
-        "x-source-tree-sha256": "a840703b207f45f3350e557b68236ec78574d223877e1f1cbb6476a20fac2a3d"
+        "x-source-tree-sha256": "e6b76decaefe326580b46ab924b875a1b2d89b22d73fe9db4a1bc46362958964"
       },
       "patch": {
         "description": "PATCH /chats/{session_id}/outputs/{output_id}. This operation belongs to cortex. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nCortex Rust v2. The gateway owns authentication and supplies identity. Requests stay JSON except multipart file uploads. Model context format does not change the HTTP contract.",
@@ -33233,7 +33966,7 @@
         ],
         "x-discovery-gaps": [],
         "x-source": "cortex_api/src/presentation/chat_inputs.rs:39",
-        "x-source-tree-sha256": "a840703b207f45f3350e557b68236ec78574d223877e1f1cbb6476a20fac2a3d"
+        "x-source-tree-sha256": "e6b76decaefe326580b46ab924b875a1b2d89b22d73fe9db4a1bc46362958964"
       }
     },
     "/apps/cortex/v1/chats/{session_id}/outputs/{output_id}/events": {
@@ -33314,7 +34047,7 @@
           }
         ],
         "x-source": "cortex_api/src/presentation/chat_inputs.rs:35",
-        "x-source-tree-sha256": "a840703b207f45f3350e557b68236ec78574d223877e1f1cbb6476a20fac2a3d"
+        "x-source-tree-sha256": "e6b76decaefe326580b46ab924b875a1b2d89b22d73fe9db4a1bc46362958964"
       }
     },
     "/apps/cortex/v1/chats/{session_id}/outputs/{output_id}/inspection": {
@@ -33467,7 +34200,7 @@
         ],
         "x-discovery-gaps": [],
         "x-source": "cortex_api/src/presentation/chats.rs:36",
-        "x-source-tree-sha256": "a840703b207f45f3350e557b68236ec78574d223877e1f1cbb6476a20fac2a3d"
+        "x-source-tree-sha256": "e6b76decaefe326580b46ab924b875a1b2d89b22d73fe9db4a1bc46362958964"
       }
     },
     "/apps/cortex/v1/chats/{session_id}/outputs/{output_id}/tool-results": {
@@ -33586,7 +34319,7 @@
           }
         ],
         "x-source": "cortex_api/src/presentation/chat_inputs.rs:43",
-        "x-source-tree-sha256": "a840703b207f45f3350e557b68236ec78574d223877e1f1cbb6476a20fac2a3d"
+        "x-source-tree-sha256": "e6b76decaefe326580b46ab924b875a1b2d89b22d73fe9db4a1bc46362958964"
       }
     },
     "/apps/cortex/v1/downloads/android": {
@@ -33655,7 +34388,7 @@
         ],
         "x-discovery-gaps": [],
         "x-source": "cortex_api/src/presentation/android_downloads.rs:63",
-        "x-source-tree-sha256": "a840703b207f45f3350e557b68236ec78574d223877e1f1cbb6476a20fac2a3d"
+        "x-source-tree-sha256": "e6b76decaefe326580b46ab924b875a1b2d89b22d73fe9db4a1bc46362958964"
       },
       "head": {
         "description": "Performs the availability probe without returning a response body. It follows the GET route status behavior: 200 for configured availability or an unavailable release pointer; 503 for invalid configuration or a blocked FSM probe.",
@@ -33684,7 +34417,7 @@
         ],
         "x-discovery-gaps": [],
         "x-source": "cortex_api/src/presentation/android_downloads.rs:63",
-        "x-source-tree-sha256": "a840703b207f45f3350e557b68236ec78574d223877e1f1cbb6476a20fac2a3d"
+        "x-source-tree-sha256": "e6b76decaefe326580b46ab924b875a1b2d89b22d73fe9db4a1bc46362958964"
       }
     },
     "/apps/cortex/v1/downloads/android/apk": {
@@ -33809,7 +34542,7 @@
         ],
         "x-discovery-gaps": [],
         "x-source": "cortex_api/src/presentation/android_downloads.rs:64",
-        "x-source-tree-sha256": "a840703b207f45f3350e557b68236ec78574d223877e1f1cbb6476a20fac2a3d"
+        "x-source-tree-sha256": "e6b76decaefe326580b46ab924b875a1b2d89b22d73fe9db4a1bc46362958964"
       },
       "head": {
         "description": "Probes the configured FSM artifact and returns the GET download status and metadata/security headers without a response body. No Range/206 behavior is promised.",
@@ -33886,7 +34619,7 @@
         ],
         "x-discovery-gaps": [],
         "x-source": "cortex_api/src/presentation/android_downloads.rs:64",
-        "x-source-tree-sha256": "a840703b207f45f3350e557b68236ec78574d223877e1f1cbb6476a20fac2a3d"
+        "x-source-tree-sha256": "e6b76decaefe326580b46ab924b875a1b2d89b22d73fe9db4a1bc46362958964"
       }
     },
     "/apps/cortex/v1/files": {
@@ -34019,7 +34752,7 @@
         ],
         "x-discovery-gaps": [],
         "x-source": "cortex_api/src/presentation/files.rs:25",
-        "x-source-tree-sha256": "a840703b207f45f3350e557b68236ec78574d223877e1f1cbb6476a20fac2a3d"
+        "x-source-tree-sha256": "e6b76decaefe326580b46ab924b875a1b2d89b22d73fe9db4a1bc46362958964"
       }
     },
     "/apps/cortex/v1/files/{file_id}/content": {
@@ -34084,7 +34817,7 @@
           }
         ],
         "x-source": "cortex_api/src/presentation/files.rs:26",
-        "x-source-tree-sha256": "a840703b207f45f3350e557b68236ec78574d223877e1f1cbb6476a20fac2a3d"
+        "x-source-tree-sha256": "e6b76decaefe326580b46ab924b875a1b2d89b22d73fe9db4a1bc46362958964"
       }
     },
     "/apps/cortex/v1/logs/stream": {
@@ -34134,7 +34867,7 @@
           }
         ],
         "x-source": "cortex_api/src/presentation/logs.rs:14",
-        "x-source-tree-sha256": "a840703b207f45f3350e557b68236ec78574d223877e1f1cbb6476a20fac2a3d"
+        "x-source-tree-sha256": "e6b76decaefe326580b46ab924b875a1b2d89b22d73fe9db4a1bc46362958964"
       }
     },
     "/apps/cortex/v1/memory-graph": {
@@ -34257,7 +34990,7 @@
           "Upstream Hippocampus node/edge metadata fields vary by memory type and are passed through."
         ],
         "x-source": "cortex_api/src/presentation/memory_graph.rs:26",
-        "x-source-tree-sha256": "a840703b207f45f3350e557b68236ec78574d223877e1f1cbb6476a20fac2a3d"
+        "x-source-tree-sha256": "e6b76decaefe326580b46ab924b875a1b2d89b22d73fe9db4a1bc46362958964"
       }
     },
     "/apps/cortex/v1/memory-graph/items": {
@@ -34474,7 +35207,7 @@
         ],
         "x-discovery-gaps": [],
         "x-source": "cortex_api/src/presentation/memory_graph.rs:28",
-        "x-source-tree-sha256": "a840703b207f45f3350e557b68236ec78574d223877e1f1cbb6476a20fac2a3d"
+        "x-source-tree-sha256": "e6b76decaefe326580b46ab924b875a1b2d89b22d73fe9db4a1bc46362958964"
       }
     },
     "/apps/cortex/v1/memory-graph/nodes/{node_id}": {
@@ -34571,7 +35304,7 @@
         ],
         "x-discovery-gaps": [],
         "x-source": "cortex_api/src/presentation/memory_graph.rs:29",
-        "x-source-tree-sha256": "a840703b207f45f3350e557b68236ec78574d223877e1f1cbb6476a20fac2a3d"
+        "x-source-tree-sha256": "e6b76decaefe326580b46ab924b875a1b2d89b22d73fe9db4a1bc46362958964"
       },
       "get": {
         "description": "GET /memory-graph/nodes/{node_id}. This operation belongs to cortex. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nCortex Rust v2. The gateway owns authentication and supplies identity. Requests stay JSON except multipart file uploads. Model context format does not change the HTTP contract.",
@@ -34704,7 +35437,7 @@
           "Upstream Hippocampus node/edge metadata fields vary by memory type and are passed through."
         ],
         "x-source": "cortex_api/src/presentation/memory_graph.rs:29",
-        "x-source-tree-sha256": "a840703b207f45f3350e557b68236ec78574d223877e1f1cbb6476a20fac2a3d"
+        "x-source-tree-sha256": "e6b76decaefe326580b46ab924b875a1b2d89b22d73fe9db4a1bc46362958964"
       }
     },
     "/apps/cortex/v1/memory-graph/overview": {
@@ -34916,7 +35649,7 @@
         ],
         "x-discovery-gaps": [],
         "x-source": "cortex_api/src/presentation/memory_graph.rs:27",
-        "x-source-tree-sha256": "a840703b207f45f3350e557b68236ec78574d223877e1f1cbb6476a20fac2a3d"
+        "x-source-tree-sha256": "e6b76decaefe326580b46ab924b875a1b2d89b22d73fe9db4a1bc46362958964"
       }
     },
     "/apps/cortex/v1/models": {
@@ -34975,7 +35708,7 @@
           }
         ],
         "x-source": "cortex_api/src/presentation/models.rs:15",
-        "x-source-tree-sha256": "a840703b207f45f3350e557b68236ec78574d223877e1f1cbb6476a20fac2a3d"
+        "x-source-tree-sha256": "e6b76decaefe326580b46ab924b875a1b2d89b22d73fe9db4a1bc46362958964"
       }
     },
     "/apps/cortex/v1/personas": {
@@ -35076,7 +35809,7 @@
           }
         ],
         "x-source": "cortex_api/src/presentation/personas.rs:19",
-        "x-source-tree-sha256": "a840703b207f45f3350e557b68236ec78574d223877e1f1cbb6476a20fac2a3d"
+        "x-source-tree-sha256": "e6b76decaefe326580b46ab924b875a1b2d89b22d73fe9db4a1bc46362958964"
       },
       "post": {
         "description": "POST /personas. This operation belongs to cortex. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nCortex Rust v2. The gateway owns authentication and supplies identity. Requests stay JSON except multipart file uploads. Model context format does not change the HTTP contract.",
@@ -35186,7 +35919,7 @@
         ],
         "x-discovery-gaps": [],
         "x-source": "cortex_api/src/presentation/personas.rs:19",
-        "x-source-tree-sha256": "a840703b207f45f3350e557b68236ec78574d223877e1f1cbb6476a20fac2a3d"
+        "x-source-tree-sha256": "e6b76decaefe326580b46ab924b875a1b2d89b22d73fe9db4a1bc46362958964"
       }
     },
     "/apps/cortex/v1/personas/schemas/{type}": {
@@ -35300,7 +36033,7 @@
         ],
         "x-discovery-gaps": [],
         "x-source": "cortex_api/src/presentation/personas.rs:20",
-        "x-source-tree-sha256": "a840703b207f45f3350e557b68236ec78574d223877e1f1cbb6476a20fac2a3d"
+        "x-source-tree-sha256": "e6b76decaefe326580b46ab924b875a1b2d89b22d73fe9db4a1bc46362958964"
       }
     },
     "/apps/cortex/v1/personas/{persona_id}": {
@@ -35397,7 +36130,7 @@
         ],
         "x-discovery-gaps": [],
         "x-source": "cortex_api/src/presentation/personas.rs:21",
-        "x-source-tree-sha256": "a840703b207f45f3350e557b68236ec78574d223877e1f1cbb6476a20fac2a3d"
+        "x-source-tree-sha256": "e6b76decaefe326580b46ab924b875a1b2d89b22d73fe9db4a1bc46362958964"
       },
       "get": {
         "description": "GET /personas/{persona_id}. This operation belongs to cortex. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nCortex Rust v2. The gateway owns authentication and supplies identity. Requests stay JSON except multipart file uploads. Model context format does not change the HTTP contract.",
@@ -35471,7 +36204,7 @@
           }
         ],
         "x-source": "cortex_api/src/presentation/personas.rs:21",
-        "x-source-tree-sha256": "a840703b207f45f3350e557b68236ec78574d223877e1f1cbb6476a20fac2a3d"
+        "x-source-tree-sha256": "e6b76decaefe326580b46ab924b875a1b2d89b22d73fe9db4a1bc46362958964"
       },
       "patch": {
         "description": "PATCH /personas/{persona_id}. This operation belongs to cortex. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nCortex Rust v2. The gateway owns authentication and supplies identity. Requests stay JSON except multipart file uploads. Model context format does not change the HTTP contract.",
@@ -35564,7 +36297,7 @@
           }
         ],
         "x-source": "cortex_api/src/presentation/personas.rs:21",
-        "x-source-tree-sha256": "a840703b207f45f3350e557b68236ec78574d223877e1f1cbb6476a20fac2a3d"
+        "x-source-tree-sha256": "e6b76decaefe326580b46ab924b875a1b2d89b22d73fe9db4a1bc46362958964"
       }
     },
     "/apps/cortex/v1/remote/sessions": {
@@ -35662,7 +36395,7 @@
         ],
         "x-discovery-gaps": [],
         "x-source": "cortex_api/src/presentation/remote_cli.rs:105",
-        "x-source-tree-sha256": "a840703b207f45f3350e557b68236ec78574d223877e1f1cbb6476a20fac2a3d"
+        "x-source-tree-sha256": "e6b76decaefe326580b46ab924b875a1b2d89b22d73fe9db4a1bc46362958964"
       },
       "post": {
         "description": "POST /remote/sessions. This operation belongs to cortex. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nCortex Rust v2. The gateway owns authentication and supplies identity. Requests stay JSON except multipart file uploads. Model context format does not change the HTTP contract.",
@@ -35767,7 +36500,7 @@
         ],
         "x-discovery-gaps": [],
         "x-source": "cortex_api/src/presentation/remote_cli.rs:105",
-        "x-source-tree-sha256": "a840703b207f45f3350e557b68236ec78574d223877e1f1cbb6476a20fac2a3d"
+        "x-source-tree-sha256": "e6b76decaefe326580b46ab924b875a1b2d89b22d73fe9db4a1bc46362958964"
       }
     },
     "/apps/cortex/v1/remote/sessions/{id}": {
@@ -35856,7 +36589,7 @@
         ],
         "x-discovery-gaps": [],
         "x-source": "cortex_api/src/presentation/remote_cli.rs:109",
-        "x-source-tree-sha256": "a840703b207f45f3350e557b68236ec78574d223877e1f1cbb6476a20fac2a3d"
+        "x-source-tree-sha256": "e6b76decaefe326580b46ab924b875a1b2d89b22d73fe9db4a1bc46362958964"
       }
     },
     "/apps/cortex/v1/remote/sessions/{id}/approvals/{approval_id}": {
@@ -35990,7 +36723,7 @@
         ],
         "x-discovery-gaps": [],
         "x-source": "cortex_api/src/presentation/remote_cli.rs:116",
-        "x-source-tree-sha256": "a840703b207f45f3350e557b68236ec78574d223877e1f1cbb6476a20fac2a3d"
+        "x-source-tree-sha256": "e6b76decaefe326580b46ab924b875a1b2d89b22d73fe9db4a1bc46362958964"
       }
     },
     "/apps/cortex/v1/remote/sessions/{id}/cancel": {
@@ -36113,7 +36846,7 @@
         ],
         "x-discovery-gaps": [],
         "x-source": "cortex_api/src/presentation/remote_cli.rs:120",
-        "x-source-tree-sha256": "a840703b207f45f3350e557b68236ec78574d223877e1f1cbb6476a20fac2a3d"
+        "x-source-tree-sha256": "e6b76decaefe326580b46ab924b875a1b2d89b22d73fe9db4a1bc46362958964"
       }
     },
     "/apps/cortex/v1/remote/sessions/{id}/commands": {
@@ -36199,7 +36932,7 @@
           }
         ],
         "x-source": "cortex_api/src/presentation/remote_cli.rs:110",
-        "x-source-tree-sha256": "a840703b207f45f3350e557b68236ec78574d223877e1f1cbb6476a20fac2a3d"
+        "x-source-tree-sha256": "e6b76decaefe326580b46ab924b875a1b2d89b22d73fe9db4a1bc46362958964"
       }
     },
     "/apps/cortex/v1/remote/sessions/{id}/events": {
@@ -36285,7 +37018,7 @@
           }
         ],
         "x-source": "cortex_api/src/presentation/remote_cli.rs:111",
-        "x-source-tree-sha256": "a840703b207f45f3350e557b68236ec78574d223877e1f1cbb6476a20fac2a3d"
+        "x-source-tree-sha256": "e6b76decaefe326580b46ab924b875a1b2d89b22d73fe9db4a1bc46362958964"
       },
       "post": {
         "description": "POST /remote/sessions/{id}/events. This operation belongs to cortex. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nCortex Rust v2. The gateway owns authentication and supplies identity. Requests stay JSON except multipart file uploads. Model context format does not change the HTTP contract.",
@@ -36406,7 +37139,7 @@
         ],
         "x-discovery-gaps": [],
         "x-source": "cortex_api/src/presentation/remote_cli.rs:111",
-        "x-source-tree-sha256": "a840703b207f45f3350e557b68236ec78574d223877e1f1cbb6476a20fac2a3d"
+        "x-source-tree-sha256": "e6b76decaefe326580b46ab924b875a1b2d89b22d73fe9db4a1bc46362958964"
       }
     },
     "/apps/cortex/v1/remote/sessions/{id}/prompts": {
@@ -36529,7 +37262,7 @@
         ],
         "x-discovery-gaps": [],
         "x-source": "cortex_api/src/presentation/remote_cli.rs:115",
-        "x-source-tree-sha256": "a840703b207f45f3350e557b68236ec78574d223877e1f1cbb6476a20fac2a3d"
+        "x-source-tree-sha256": "e6b76decaefe326580b46ab924b875a1b2d89b22d73fe9db4a1bc46362958964"
       }
     },
     "/apps/cortex/v1/remote/sessions/{remote_session_id}/outputs/{chat_session_id}/{output_id}/actions": {
@@ -36663,7 +37396,7 @@
           }
         ],
         "x-source": "cortex_api/src/presentation/agent_runs.rs:255",
-        "x-source-tree-sha256": "a840703b207f45f3350e557b68236ec78574d223877e1f1cbb6476a20fac2a3d"
+        "x-source-tree-sha256": "e6b76decaefe326580b46ab924b875a1b2d89b22d73fe9db4a1bc46362958964"
       }
     },
     "/apps/cortex/v1/remote/sessions/{remote_session_id}/outputs/{chat_session_id}/{output_id}/actions/{action_id}": {
@@ -36759,7 +37492,7 @@
           }
         ],
         "x-source": "cortex_api/src/presentation/agent_runs.rs:259",
-        "x-source-tree-sha256": "a840703b207f45f3350e557b68236ec78574d223877e1f1cbb6476a20fac2a3d"
+        "x-source-tree-sha256": "e6b76decaefe326580b46ab924b875a1b2d89b22d73fe9db4a1bc46362958964"
       }
     },
     "/apps/cortex/v1/remote/sessions/{remote_session_id}/outputs/{chat_session_id}/{output_id}/actions/{action_id}/answer": {
@@ -36880,7 +37613,7 @@
           }
         ],
         "x-source": "cortex_api/src/presentation/agent_runs.rs:263",
-        "x-source-tree-sha256": "a840703b207f45f3350e557b68236ec78574d223877e1f1cbb6476a20fac2a3d"
+        "x-source-tree-sha256": "e6b76decaefe326580b46ab924b875a1b2d89b22d73fe9db4a1bc46362958964"
       }
     },
     "/apps/cortex/v1/remote/sessions/{remote_session_id}/outputs/{chat_session_id}/{output_id}/actions/{action_id}/claim": {
@@ -37001,7 +37734,7 @@
           }
         ],
         "x-source": "cortex_api/src/presentation/agent_runs.rs:267",
-        "x-source-tree-sha256": "a840703b207f45f3350e557b68236ec78574d223877e1f1cbb6476a20fac2a3d"
+        "x-source-tree-sha256": "e6b76decaefe326580b46ab924b875a1b2d89b22d73fe9db4a1bc46362958964"
       }
     },
     "/apps/cortex/v1/remote/sessions/{remote_session_id}/outputs/{chat_session_id}/{output_id}/children": {
@@ -37135,7 +37868,7 @@
           }
         ],
         "x-source": "cortex_api/src/presentation/agent_runs.rs:251",
-        "x-source-tree-sha256": "a840703b207f45f3350e557b68236ec78574d223877e1f1cbb6476a20fac2a3d"
+        "x-source-tree-sha256": "e6b76decaefe326580b46ab924b875a1b2d89b22d73fe9db4a1bc46362958964"
       }
     },
     "/apps/cortex/v1/remote/sessions/{session_id}/children": {
@@ -37229,7 +37962,7 @@
           }
         ],
         "x-source": "cortex_api/src/presentation/agent_runs.rs:137",
-        "x-source-tree-sha256": "a840703b207f45f3350e557b68236ec78574d223877e1f1cbb6476a20fac2a3d"
+        "x-source-tree-sha256": "e6b76decaefe326580b46ab924b875a1b2d89b22d73fe9db4a1bc46362958964"
       }
     },
     "/apps/cortex/v1/remote/sessions/{session_id}/children/{child_id}": {
@@ -37307,7 +38040,7 @@
           }
         ],
         "x-source": "cortex_api/src/presentation/agent_runs.rs:138",
-        "x-source-tree-sha256": "a840703b207f45f3350e557b68236ec78574d223877e1f1cbb6476a20fac2a3d"
+        "x-source-tree-sha256": "e6b76decaefe326580b46ab924b875a1b2d89b22d73fe9db4a1bc46362958964"
       }
     },
     "/apps/cortex/v1/remote/sessions/{session_id}/children/{child_id}/actions": {
@@ -37410,7 +38143,7 @@
           }
         ],
         "x-source": "cortex_api/src/presentation/agent_runs.rs:150",
-        "x-source-tree-sha256": "a840703b207f45f3350e557b68236ec78574d223877e1f1cbb6476a20fac2a3d"
+        "x-source-tree-sha256": "e6b76decaefe326580b46ab924b875a1b2d89b22d73fe9db4a1bc46362958964"
       }
     },
     "/apps/cortex/v1/remote/sessions/{session_id}/children/{child_id}/actions/{action_id}/answer": {
@@ -37522,7 +38255,7 @@
           }
         ],
         "x-source": "cortex_api/src/presentation/agent_runs.rs:154",
-        "x-source-tree-sha256": "a840703b207f45f3350e557b68236ec78574d223877e1f1cbb6476a20fac2a3d"
+        "x-source-tree-sha256": "e6b76decaefe326580b46ab924b875a1b2d89b22d73fe9db4a1bc46362958964"
       }
     },
     "/apps/cortex/v1/remote/sessions/{session_id}/children/{child_id}/cancel": {
@@ -37612,7 +38345,7 @@
           }
         ],
         "x-source": "cortex_api/src/presentation/agent_runs.rs:146",
-        "x-source-tree-sha256": "a840703b207f45f3350e557b68236ec78574d223877e1f1cbb6476a20fac2a3d"
+        "x-source-tree-sha256": "e6b76decaefe326580b46ab924b875a1b2d89b22d73fe9db4a1bc46362958964"
       }
     },
     "/apps/cortex/v1/remote/sessions/{session_id}/children/{child_id}/events": {
@@ -37696,7 +38429,7 @@
           }
         ],
         "x-source": "cortex_api/src/presentation/agent_runs.rs:142",
-        "x-source-tree-sha256": "a840703b207f45f3350e557b68236ec78574d223877e1f1cbb6476a20fac2a3d"
+        "x-source-tree-sha256": "e6b76decaefe326580b46ab924b875a1b2d89b22d73fe9db4a1bc46362958964"
       },
       "post": {
         "description": "POST /remote/sessions/{session_id}/children/{child_id}/events. This operation belongs to cortex. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nCortex Rust v2. The gateway owns authentication and supplies identity. Requests stay JSON except multipart file uploads. Model context format does not change the HTTP contract.",
@@ -37797,7 +38530,7 @@
           }
         ],
         "x-source": "cortex_api/src/presentation/agent_runs.rs:142",
-        "x-source-tree-sha256": "a840703b207f45f3350e557b68236ec78574d223877e1f1cbb6476a20fac2a3d"
+        "x-source-tree-sha256": "e6b76decaefe326580b46ab924b875a1b2d89b22d73fe9db4a1bc46362958964"
       }
     },
     "/apps/cortex/v1/telemetry/events": {
@@ -37875,7 +38608,7 @@
           }
         ],
         "x-source": "cortex_api/src/presentation/telemetry_reads.rs:20",
-        "x-source-tree-sha256": "a840703b207f45f3350e557b68236ec78574d223877e1f1cbb6476a20fac2a3d"
+        "x-source-tree-sha256": "e6b76decaefe326580b46ab924b875a1b2d89b22d73fe9db4a1bc46362958964"
       }
     },
     "/apps/cortex/v1/telemetry/stats": {
@@ -37937,7 +38670,7 @@
           }
         ],
         "x-source": "cortex_api/src/presentation/telemetry_reads.rs:19",
-        "x-source-tree-sha256": "a840703b207f45f3350e557b68236ec78574d223877e1f1cbb6476a20fac2a3d"
+        "x-source-tree-sha256": "e6b76decaefe326580b46ab924b875a1b2d89b22d73fe9db4a1bc46362958964"
       }
     },
     "/apps/cortex/v1/telemetry/timing": {
@@ -37999,7 +38732,7 @@
           }
         ],
         "x-source": "cortex_api/src/presentation/telemetry_reads.rs:18",
-        "x-source-tree-sha256": "a840703b207f45f3350e557b68236ec78574d223877e1f1cbb6476a20fac2a3d"
+        "x-source-tree-sha256": "e6b76decaefe326580b46ab924b875a1b2d89b22d73fe9db4a1bc46362958964"
       }
     },
     "/apps/cortex/v1/telemetry/usage": {
@@ -38058,7 +38791,7 @@
           }
         ],
         "x-source": "cortex_api/src/presentation/telemetry.rs:27",
-        "x-source-tree-sha256": "a840703b207f45f3350e557b68236ec78574d223877e1f1cbb6476a20fac2a3d"
+        "x-source-tree-sha256": "e6b76decaefe326580b46ab924b875a1b2d89b22d73fe9db4a1bc46362958964"
       }
     },
     "/apps/domain/v1/categories": {

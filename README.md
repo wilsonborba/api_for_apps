@@ -308,11 +308,11 @@ or writes the telemetry CouchDB store. Historical CouchDB data remains untouched
 ### Pinned Accepted Source Revisions (Local Contract Discovery)
 
 The contract generator discovers service routes and data schemas from pinned accepted upstream source trees:
-- `annotations_api`: `7e97d154404b77764fab36c71fb42b5536ba0281`
+- `annotations_api`: `c0ed75801a8633ddec4f1adc0d666f026c68b029`
 - `certifications_api`: `78e6f489edeed7508c5be5b0889abf79c9d1a17e`
-- `cortex_api`: `f85757069bf25b54e9d558306d90f2b6eca3cac6`
+- `cortex_api`: `0aefe8e4ec2511739502b20e2ad9c444abc4b8f2`
 - `domain_api`: `3e38c0802c1af0608c6310f08355a7415e3f9bec`
-- `reports`: `7f1d4c5066bd4b067545bf83d7eab56931ce60f0`
+- `reports`: `e8d9e2a924ee08587646d966d2c4b630770c1b48`
 - `wilson_borba_api`: `10df839d0a7d6b3fbaf066792206e3f68079cf2f`
 
 These contracts remain tracked as unreleased cutovers; no live deployment or database activation is claimed.

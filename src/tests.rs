@@ -2276,7 +2276,10 @@ mod native_handoff {
     async fn cortex_default_native_platforms_are_scoped_to_requested_targets() {
         let s = state().await;
         let platforms = s.settings.value("NATIVE_APP_PLATFORMS");
-        assert_eq!(platforms["cortex"], json!(["android", "cli", "linux", "macos", "ios"]));
+        assert_eq!(
+            platforms["cortex"],
+            json!(["android", "cli", "linux", "macos", "ios"])
+        );
         assert_eq!(
             platforms["annotations"],
             json!(["linux", "macos", "android", "ios", "ipados"])
@@ -2294,12 +2297,14 @@ mod native_handoff {
         }
         for platform in ["windows", "ipados"] {
             let (id, _secret, challenge) = device();
-            assert!(auth::handoff_request(
-                &s,
-                "cortex",
-                &json!({"handoff_id":id,"challenge":challenge,"platform":platform}),
-            )
-            .is_err());
+            assert!(
+                auth::handoff_request(
+                    &s,
+                    "cortex",
+                    &json!({"handoff_id":id,"challenge":challenge,"platform":platform}),
+                )
+                .is_err()
+            );
         }
     }
 
@@ -5115,7 +5120,7 @@ async fn cortex_apk_public_routes_proxy_availability_and_binary_contract() {
             async move {
                 assert!(!request.headers().contains_key("authorization"));
                 assert!(!request.headers().contains_key("cookie"));
-                assert!(request.method() == &Method::GET || request.method() == &Method::HEAD);
+                assert!(request.method() == Method::GET || request.method() == Method::HEAD);
                 if probe_blocked.load(Ordering::SeqCst) {
                     return (
                         StatusCode::SERVICE_UNAVAILABLE,
@@ -5149,8 +5154,8 @@ async fn cortex_apk_public_routes_proxy_availability_and_binary_contract() {
             async move {
                 assert!(!request.headers().contains_key("authorization"));
                 assert!(!request.headers().contains_key("cookie"));
-                let is_head = request.method() == &Method::HEAD;
-                assert!(is_head || request.method() == &Method::GET);
+                let is_head = request.method() == Method::HEAD;
+                assert!(is_head || request.method() == Method::GET);
                 if is_head {
                     cortex_head_seen.store(true, Ordering::SeqCst);
                 }
@@ -5182,10 +5187,9 @@ async fn cortex_apk_public_routes_proxy_availability_and_binary_contract() {
                 let mut response = Response::new(body);
                 *response.status_mut() = status;
                 *response.headers_mut() = headers;
-                response.headers_mut().insert(
-                    "x-content-type-options",
-                    "nosniff".parse().unwrap(),
-                );
+                response
+                    .headers_mut()
+                    .insert("x-content-type-options", "nosniff".parse().unwrap());
                 response.headers_mut().insert(
                     "content-security-policy",
                     "sandbox; default-src 'none'".parse().unwrap(),
@@ -5213,10 +5217,8 @@ async fn cortex_apk_public_routes_proxy_availability_and_binary_contract() {
     });
 
     let mut s = state().await;
-    Arc::make_mut(&mut s.settings.values).insert(
-        "CORTEX_UPSTREAM".into(),
-        format!("http://{cortex_address}"),
-    );
+    Arc::make_mut(&mut s.settings.values)
+        .insert("CORTEX_UPSTREAM".into(), format!("http://{cortex_address}"));
     let app = presentation::router(s);
     let mut availability_request = Request::builder()
         .method("GET")
@@ -5226,14 +5228,9 @@ async fn cortex_apk_public_routes_proxy_availability_and_binary_contract() {
     availability_request.extensions_mut().insert(ConnectInfo(
         "127.0.0.1:5000".parse::<std::net::SocketAddr>().unwrap(),
     ));
-    let availability = app
-        .clone()
-        .oneshot(availability_request)
-        .await
-        .unwrap();
+    let availability = app.clone().oneshot(availability_request).await.unwrap();
     assert_eq!(availability.status(), StatusCode::OK);
-    let availability_body =
-        to_bytes(availability.into_body(), 1024).await.unwrap();
+    let availability_body = to_bytes(availability.into_body(), 1024).await.unwrap();
     let availability_json: Value = serde_json::from_slice(&availability_body).unwrap();
     assert_eq!(availability_json["data"]["available"], true);
     assert_eq!(
@@ -5284,11 +5281,7 @@ async fn cortex_apk_public_routes_proxy_availability_and_binary_contract() {
     credentialed_request.extensions_mut().insert(ConnectInfo(
         "127.0.0.1:5000".parse::<std::net::SocketAddr>().unwrap(),
     ));
-    let credentialed_response = app
-        .clone()
-        .oneshot(credentialed_request)
-        .await
-        .unwrap();
+    let credentialed_response = app.clone().oneshot(credentialed_request).await.unwrap();
     assert_eq!(credentialed_response.status(), StatusCode::OK);
     assert_eq!(
         to_bytes(credentialed_response.into_body(), 1024)
@@ -5321,7 +5314,10 @@ async fn cortex_apk_public_routes_proxy_availability_and_binary_contract() {
         "\"d36ca291f8247b63404ce462f80ff04c6b650906605483370ddd02cd53e3aebd\""
     );
     assert_eq!(
-        to_bytes(head_response.into_body(), 1024).await.unwrap().len(),
+        to_bytes(head_response.into_body(), 1024)
+            .await
+            .unwrap()
+            .len(),
         0
     );
     assert!(cortex_head_seen.load(Ordering::SeqCst));
@@ -5665,8 +5661,10 @@ async fn certifications_admin_proxy_derives_trusted_access_level_and_preserves_b
         axum::serve(listener, upstream).await.unwrap();
     });
     let mut s = state().await;
-    Arc::make_mut(&mut s.settings.values)
-        .insert("CERTIFICATIONS_UPSTREAM".into(), format!("http://{address}"));
+    Arc::make_mut(&mut s.settings.values).insert(
+        "CERTIFICATIONS_UPSTREAM".into(),
+        format!("http://{address}"),
+    );
 
     // 1. Key-only admin reaches upstream with derived x-access-level: 1, no uuid, no caller Authorization
     let (status, value) = call(

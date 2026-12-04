@@ -37,7 +37,10 @@
     ],
     "cortex": [
       "android",
-      "cli"
+      "cli",
+      "linux",
+      "macos",
+      "ios"
     ]
   },
   "EXCHANGE_ARTIFACT_TTL_SECONDS": 60,
@@ -100,15 +103,42 @@
   "AUTH_APP_PROD_URL": "https://auth.asodya.com",
   "COOKIE_DOMAIN_PROD": ".asodya.com",
   "PUBLIC_PROXY_ROUTES": {
-    "certifications": {
+    "cortex": {
       "GET": [
-        "/quiz/certifications/*"
+        "/downloads/android",
+        "/downloads/android/apk"
       ],
       "HEAD": [
-        "/quiz/certifications/*"
+        "/downloads/android",
+        "/downloads/android/apk"
       ],
       "OPTIONS": [
-        "/quiz/certifications/*"
+        "/downloads/android",
+        "/downloads/android/apk"
+      ]
+    },
+    "certifications": {
+      "GET": [
+        "/quiz/certifications/*",
+        "/health",
+        "/ready",
+        "/catalog",
+        "/catalog/*",
+        "/quizzes/*",
+        "/certificates/*"
+      ],
+      "HEAD": [
+        "/quiz/certifications/*",
+        "/health",
+        "/ready",
+        "/catalog",
+        "/catalog/*",
+        "/quizzes/*",
+        "/certificates/*"
+      ],
+      "OPTIONS": [
+        "/quiz/certifications/*",
+        "/*"
       ],
       "POST": [
         "/waitlist"
@@ -197,7 +227,15 @@
         "/projects/*",
         "/links/preview",
         "/media/*",
-        "/instant/*"
+        "/instant/*",
+        "/downloads/android",
+        "/downloads/android/apk",
+        "/downloads/linux-x64",
+        "/downloads/linux-x64/tar.gz"
+      ],
+      "HEAD": [
+        "/downloads/android/apk",
+        "/downloads/linux-x64/tar.gz"
       ],
       "POST": [
         "/waitlist",
@@ -216,6 +254,35 @@
     }
   },
   "FORCE_AUTH_PROXY_ROUTES": {
+    "certifications": {
+      "GET": [
+        "/studies",
+        "/studies/*",
+        "/generations/*",
+        "/attempts",
+        "/attempts/*",
+        "/me/*",
+        "/reports/picker"
+      ],
+      "POST": [
+        "/studies",
+        "/studies/*",
+        "/generations/*",
+        "/attempts/*",
+        "/quizzes/*/attempts"
+      ],
+      "PUT": [
+        "/attempts/*",
+        "/me/*"
+      ],
+      "PATCH": [
+        "/studies/*"
+      ],
+      "DELETE": [
+        "/studies/*",
+        "/quizzes/*"
+      ]
+    },
     "domain": {
       "GET": [
         "/projects/*/files",
@@ -280,10 +347,29 @@
   ],
   "CORTEX_API_HOST": "localhost",
   "CORTEX_API_PORT": 8003,
+  "CERTIFICATIONS_API_PORT": 8103,
   "DOMAIN_API_PORT": 8104,
   "WILSON_BORBA_API_PORT": 8107,
   "REPORTS_API_PORT": 8109,
   "ADMIN_PROTECTED_PROXY_ROUTES": {
+    "certifications": {
+      "GET": [
+        "/logs/stream",
+        "/admin/*"
+      ],
+      "POST": [
+        "/admin/*"
+      ],
+      "PUT": [
+        "/admin/*"
+      ],
+      "PATCH": [
+        "/admin/*"
+      ],
+      "DELETE": [
+        "/admin/*"
+      ]
+    },
     "domain": {
       "POST": [
         "/projects",

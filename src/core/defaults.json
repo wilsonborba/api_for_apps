@@ -227,7 +227,15 @@
         "/projects/*",
         "/links/preview",
         "/media/*",
-        "/instant/*"
+        "/instant/*",
+        "/downloads/android",
+        "/downloads/android/apk",
+        "/downloads/linux-x64",
+        "/downloads/linux-x64/tar.gz"
+      ],
+      "HEAD": [
+        "/downloads/android/apk",
+        "/downloads/linux-x64/tar.gz"
       ],
       "POST": [
         "/waitlist",
@@ -310,15 +318,7 @@
       "GET": [
         "/models",
         "/models/*",
-        "/downloads/android",
-        "/downloads/android/apk",
-        "/downloads/linux-x64",
-        "/downloads/linux-x64/tar.gz",
         "/me/*"
-      ],
-      "HEAD": [
-        "/downloads/android/apk",
-        "/downloads/linux-x64/tar.gz"
       ],
       "POST": [
         "/me/*"

@@ -1402,4 +1402,43 @@ pub struct CliCommandResult {
    self.assertIn({'type':'object','required':['command_result']},event_contract['else']['properties']['payload']['not']['anyOf'])
    self.assertIn('cli_command_result_v1',event_get['description'])
 
+class CortexRemoteChatBindingDocsTests(unittest.TestCase):
+ def test_required_nullable_cas_and_session_binding_docs(self):
+  descriptions=json.loads((ROOT/'src/presentation/assets/descriptions.json').read_text())
+  operation=descriptions['PUT /apps/cortex/v1/remote/sessions/{id}/chat']
+  request=operation['requestBody']['content']['application/json']['schema']
+  self.assertEqual(request['required'],['chat_session_id','expected_chat_session_id'])
+  self.assertFalse(request['additionalProperties'])
+  self.assertEqual(request['properties']['chat_session_id']['format'],'uuid')
+  expected=request['properties']['expected_chat_session_id']
+  self.assertEqual(expected['anyOf'],[{'type':'string','format':'uuid'},{'type':'null'}])
+  self.assertIn('1064',operation['responses']['409']['description'])
+  self.assertEqual(operation['x-discovery-gaps'],[])
+  self.assertIn('nullable `chat_session_id`',descriptions['GET /apps/cortex/v1/remote/sessions']['description'])
+  spec=json.loads((ROOT/'src/presentation/assets/openapi.json').read_text())
+  path='/apps/cortex/v1/remote/sessions/{id}/chat'
+  generated=spec['paths'][path]['put']
+  generated_body=generated['requestBody']['content']['application/json']['schema']
+  self.assertEqual(generated_body['properties']['expected_chat_session_id']['anyOf'],expected['anyOf'])
+  self.assertEqual(generated_body['required'],request['required'])
+  self.assertIn('409',generated['responses'])
+  child_path='/apps/cortex/v1/remote/sessions/{remote_session_id}/outputs/{chat_session_id}/{output_id}/children/{child_id}'
+  child=spec['paths'][child_path]['get']
+  child_schema=child['responses']['200']['content']['application/json']['schema']['properties']['data']
+  self.assertEqual(child_schema['$ref'],'#/components/schemas/Cortex_src_domain_services_agent_runs_ChildRun')
+  self.assertEqual(child['x-discovery-gaps'],[])
+  session=spec['paths']['/apps/cortex/v1/remote/sessions']['get']['responses']['200']['content']['application/json']['schema']['properties']['data']['properties']['sessions']['items']['properties']
+  self.assertEqual(session['chat_session_id']['anyOf'],expected['anyOf'])
+  session_item=spec['paths']['/apps/cortex/v1/remote/sessions']['get']['responses']['200']['content']['application/json']['schema']['properties']['data']['properties']['sessions']['items']
+  self.assertIn('chat_session_id',session_item['required'])
+  list_params={p['name']:p for p in spec['paths']['/apps/cortex/v1/chats']['get']['parameters']}
+  for name in ('top_level_only','remote_controlled_only'):
+   self.assertEqual(list_params[name]['schema']['default'],False)
+  child=spec['paths']['/apps/cortex/v1/remote/sessions/{session_id}/children']['post']
+  self.assertFalse(any(p['name']=='chat_origin' for p in child.get('parameters',[])))
+  events=spec['paths']['/apps/cortex/v1/remote/sessions/{id}/events']
+  self.assertIn('cli_command_result_v1',events['get']['description'])
+  for field in ('command_id','turn_id','child_running','child_complete','elapsed_ms','expected_ms','notice_number'):
+   self.assertIn(field,events['post']['description'])
+
 if __name__=='__main__':unittest.main()

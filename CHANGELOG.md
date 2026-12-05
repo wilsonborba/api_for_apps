@@ -5,16 +5,36 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.6] - 2026-12-05
+
+### 📚 Documentation
+
+- *(cortex)* Document CLI chat origin ([`b6655b1`](https://github.com/wilsonborba/api_for_apps/commit/b6655b1ed531697f9fbac76f7224ab2fe0d8206c))
+
+### ⚙️ Miscellaneous Tasks
+
+- *(release)* Synchronize api_for_apps 1.4.5 release ([`e8dc5a4`](https://github.com/wilsonborba/api_for_apps/commit/e8dc5a4f467867b3da00d9d1311844f1b1595957))
 ## [1.4.5] - 2026-12-05
+
+### 🐛 Bug Fixes
+
+- *(release)* Integrate api_for_apps 1.4.5 ([`af90290`](https://github.com/wilsonborba/api_for_apps/commit/af90290c84782bf7a231b78696b36d35c515ec62))
 
 ### 📚 Documentation
 
 - *(cortex)* Describe voice and remote CLI payloads ([`2881b77`](https://github.com/wilsonborba/api_for_apps/commit/2881b7772571247f76ed3ed646b3dcc1034df975))
 - *(cortex)* Preserve remote event payload contracts ([`425fb0d`](https://github.com/wilsonborba/api_for_apps/commit/425fb0d1524dd5cf5e4b523d14db6065e5a94859))
+- *(release)* Update gateway OpenAPI version ([`c96e117`](https://github.com/wilsonborba/api_for_apps/commit/c96e11780de63a29de9ff9e7a07e99f37994a3b7))
 
 ### ⚙️ Miscellaneous Tasks
 
+- *(release)* Synchronize gateway 1.4.4 release ([`85b81fb`](https://github.com/wilsonborba/api_for_apps/commit/85b81fbabcfc1ac7eb1233397d393926c7604fca))
 - *(release)* Synchronize gateway 1.4.4 release ([`2614925`](https://github.com/wilsonborba/api_for_apps/commit/26149257abf82361ecea474914717aa9d34fa5b0))
+- *(release)* Prepare gateway 1.4.5 ([`8590342`](https://github.com/wilsonborba/api_for_apps/commit/8590342901a166a9f00a65b64a953f5a1eba4f0d))
+- *(release)* Validate api_for_apps 1.4.5 ([`110f7d2`](https://github.com/wilsonborba/api_for_apps/commit/110f7d22e6193eb45c5aa3361d4a9309ae1d431a))
+- *(release)* Stage api_for_apps 1.4.5 ([`62cccb7`](https://github.com/wilsonborba/api_for_apps/commit/62cccb7609b17133ec295949861bf529d79800bf))
+- *(release)* Prepare api_for_apps 1.4.5 stable release ([`f797def`](https://github.com/wilsonborba/api_for_apps/commit/f797defd1a9508de8ad20c09429c3361e862a72c))
+- *(release)* Release api_for_apps v1.4.5 ([`a7bc050`](https://github.com/wilsonborba/api_for_apps/commit/a7bc0503b281fdd457ef13e04f63e303c900e0ec))
 ## [1.4.4] - 2026-12-05
 
 ### 🐛 Bug Fixes

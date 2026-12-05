@@ -1298,7 +1298,13 @@ def rust_cortex(repo):
    if re.fullmatch(r'[\w\s,]+',clean):
     values=[v.strip() for v in clean.split(',') if v.strip()]
     if 'rename_all = "snake_case"' in attrs:values=[re.sub(r'(?<!^)(?=[A-Z])','_',v).lower() for v in values]
-    components[key]={'type':'string','enum':values}
+    model={'type':'string','enum':values}
+    default_variant=re.search(r'#\[\s*default\s*\]\s*(\w+)',body)
+    if default_variant:
+     default=default_variant[1]
+     if 'rename_all = "snake_case"' in attrs:default=re.sub(r'(?<!^)(?=[A-Z])','_',default).lower()
+     if default in values:model['default']=default
+    components[key]=model
    continue
   props={};required=[];field_attrs=''
   for line in body.splitlines():

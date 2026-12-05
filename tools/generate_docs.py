@@ -1362,7 +1362,11 @@ def rust_cortex(repo):
     data=re.search(r'Json<([^>]+)>',signature)
     if data:body={'required':True,'content':{'application/json':{'schema':typ(data[1],f)}}}
     if 'Multipart' in signature:
-     body={'required':True,'content':{'multipart/form-data':{'schema':{'type':'object','required':['file','app_id'],'additionalProperties':False,'properties':{'file':{'type':'string','format':'binary'},'app_id':{'type':'string','example':'cortex'},'temporary':{'type':'boolean','default':False}}}}}}
+     multipart_properties={'file':{'type':'string','format':'binary'},'app_id':{'type':'string','example':'cortex'}}
+     # Dictation is transient and intentionally has no upload-mode flags.
+     # The regular /files endpoint retains its optional upload controls.
+     if path != '/voice/transcriptions':multipart_properties['temporary']={'type':'boolean','default':False}
+     body={'required':True,'content':{'multipart/form-data':{'schema':{'type':'object','required':['file','app_id'],'additionalProperties':False,'properties':multipart_properties}}}}
     hname=handler_match[1] if handler_match else ''
     if hname=='create_child':
      responses={'201':{'description':'Child run created.','content':{'application/json':{'schema':{'type':'object','required':['message','data'],'properties':{'message':{'type':'string'},'data':typ('ChildRun',f)}}}}},'400':{'description':'Cortex validation or business error.'},'404':{'description':'Parent session or child run not found.'},'409':{'description':'Child run state conflict.'},'403':{'description':'Gateway session or administrator authorization failed.'},'503':{'description':'A required service is unavailable.'}}
@@ -1396,6 +1400,16 @@ def rust_cortex(repo):
      unknown=[]
     elif hname=='claim_output_action':
      responses={'200':{'description':'Output action claimed.','content':{'application/json':{'schema':{'type':'object','required':['message','data'],'properties':{'message':{'type':'string'},'data':typ('OutputActionView',f)}}}}},'400':{'description':'Cortex validation or business error.'},'404':{'description':'Output action not found.'},'409':{'description':'Output action conflict or already claimed.'},'403':{'description':'Gateway session or administrator authorization failed.'},'503':{'description':'A required service is unavailable.'}}
+     unknown=[]
+    elif hname=='transcribe':
+     responses={
+      '200':{'description':'Audio was transcribed. No file or memory record is created.','content':{'application/json':{'schema':{'type':'object','required':['message','data'],'properties':{'message':{'type':'string'},'data':{'type':'object','required':['text'],'properties':{'text':{'type':'string'}}}}}}}},
+      '400':{'description':'Malformed multipart data, missing fields, or invalid app identity.'},
+      '403':{'description':'Gateway session or app authorization failed.'},
+      '413':{'description':'Uploaded audio exceeds the configured request or audio duration limit.'},
+      '415':{'description':'The uploaded file is not a supported audio type.'},
+      '422':{'description':'Audio contained no recognizable speech (process 1063).'},
+      '503':{'description':'The transcription worker or required service is unavailable.'}}
      unknown=[]
     elif hname=='heartbeat_session':
      responses={'200':{'description':'Remote session heartbeat accepted.','content':{'application/json':{'schema':{'type':'object','required':['message','data'],'properties':{'message':{'type':'string'},'data':typ('RemoteCliHeartbeatView',f)}}}}},'400':{'description':'Invalid remote session identifier.'},'403':{'description':'Gateway session or administrator authorization failed.'},'404':{'description':'Remote session not found.'},'503':{'description':'A required service is unavailable.'}}
@@ -1491,6 +1505,65 @@ rust_reports(a.workspace/'reports')
 rust_annotations(a.workspace/'annotations_api')
 rust_certifications(a.workspace/'certifications_api')
 cortex_new,cortex_old=rust_cortex(a.workspace/'cortex_api')
+# The remote event request/stream intentionally carries an open-ended payload
+# for several event kinds. Attach the two versioned progress payloads whose
+# exact wire shapes are now part of the public API contract.
+cli_prefix='Cortex_src_domain_services_remote_cli_'
+cli_catalog_key=cli_prefix+'CliCommandCatalog'
+cli_descriptor_key=cli_prefix+'CliCommandDescriptor'
+cli_result_key=cli_prefix+'CliCommandResult'
+cli_catalog_ref={'$ref':'#/components/schemas/'+cli_catalog_key}
+cli_result_ref={'$ref':'#/components/schemas/'+cli_result_key}
+if cli_catalog_key in components:
+ components[cli_catalog_key]['properties']['version']={'type':'integer','const':1}
+ components[cli_catalog_key]['x-maxSerializedBytes']=8192
+ commands=components[cli_catalog_key]['properties'].get('commands',{})
+ commands['maxItems']=16
+if cli_descriptor_key in components:
+ descriptor=components[cli_descriptor_key]['properties']
+ descriptor['name']={'type':'string','pattern':'^/[a-z][a-z0-9_-]{0,31}$','maxLength':33}
+ descriptor['description']={'type':'string','minLength':1,'maxLength':256,'x-maxUtf8Bytes':256,'x-trimmed':True,'description':'Trimmed nonempty text; control characters are rejected.'}
+if cli_result_key in components:
+ components[cli_result_key]['properties']['version']={'type':'integer','const':1}
+ components[cli_result_key]['properties']['text']={'type':'string','minLength':1,'maxLength':16384,'x-maxUtf8Bytes':16384,'description':'Multiline output permits line-feed and tab; other control characters are rejected.'}
+optional_turn_id={'anyOf':[{'type':'string'},{'type':'null'}],'description':'Optional turn identifier associated with this event.'}
+cli_event_schema={'type':'object','required':['stage','message','command_catalog'],'additionalProperties':False,'properties':{
+ 'stage':{'type':'string','const':'cli_commands_v1'},
+ 'message':{'type':'string','const':'CLI commands available'},
+ 'turn_id':optional_turn_id,
+ 'command_catalog':cli_catalog_ref}}
+cli_result_event_schema={'type':'object','required':['stage','message','command_id','status'],'additionalProperties':False,'properties':{
+ 'stage':{'type':'string','const':'cli_command_result_v1'},
+ 'message':{'type':'string','maxLength':256,'x-maxUtf8Bytes':256,'x-singleLine':True,'description':'Short single-line status label.'},
+ 'turn_id':optional_turn_id,
+ 'command_id':{'type':'integer','minimum':1,'maximum':9223372036854775807},
+ 'status':{'type':'string','enum':['completed','failed','unsupported']},
+ 'command_result':cli_result_ref}}
+reserved_cli_payload={'anyOf':[
+ {'type':'object','required':['stage'],'properties':{'stage':{'const':'cli_commands_v1'}}},
+ {'type':'object','required':['stage'],'properties':{'stage':{'const':'cli_command_result_v1'}}},
+ {'type':'object','required':['command_catalog']},
+ {'type':'object','required':['command_result']}]}
+other_progress_payload={'description':'Any JSON payload for ordinary progress events, excluding fields and stage names reserved for the typed CLI payloads.','not':reserved_cli_payload}
+cli_progress_payload={'oneOf':[cli_event_schema,cli_result_event_schema,other_progress_payload]}
+post_cli_req='Cortex_src_presentation_remote_cli_PostCliEventReq'
+remote_cli_event='Cortex_src_domain_services_remote_cli_RemoteCliEvent'
+for event_schema in (post_cli_req,remote_cli_event):
+ if event_schema not in components or 'payload' not in components[event_schema].get('properties',{}):continue
+ # Keep ordinary RemoteEventKind payloads wire-compatible with serde_json::Value.
+ # Only Progress opts into the two strict typed contracts; reserved stage/data
+ # markers are rejected for every other event kind by the producer validator.
+ components[event_schema].setdefault('allOf',[]).append({
+  'if':{'required':['kind'],'properties':{'kind':{'const':'progress'}}},
+  'then':{'properties':{'payload':cli_progress_payload}},
+  'else':{'properties':{'payload':{'not':reserved_cli_payload}}}})
+for method in ('post','get'):
+ path='/apps/cortex/v1/remote/sessions/{id}/events'
+ if path in operations and method in operations[path]:
+  operations[path][method]['x-remote-cli-progress-payloads']=[cli_event_schema,cli_result_event_schema]
+  if method=='get':
+   operations[path][method]['x-event-data-schema']={'$ref':'#/components/schemas/'+remote_cli_event}
+  if method=='post':operations[path][method]['x-discovery-gaps']=[]
 operation('gateway','/apps/api/v1/logs/stream','get','Stream gateway logs','Server-sent events from the running gateway. Only administrators can connect. Events are transient and bounded; slow consumers receive gap events. Authorization is rechecked during the connection.',[],None,{'200':{'description':'Live SSE log stream.','content':{'text/event-stream':{'schema':{'type':'string'},'example':'event: log\ndata: gateway ready\n\n'}}},'403':{'description':'Administrator authorization required.'}},'src/presentation/logs.rs')
 if OVERRIDE.exists():
  for key,override in json.loads(OVERRIDE.read_text()).items():

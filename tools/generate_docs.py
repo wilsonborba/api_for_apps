@@ -1220,7 +1220,7 @@ def rust_cortex(repo):
   gaps.append({'app':'cortex','gaps':['Cortex router composition is unresolved; source review is required.']})
   return set(),set()
  # Only the public API/model source tree is inspected. DAL credentials are not models.
- texts={f:f.read_text().split('#[cfg(test)]',1)[0] for base in [source,repo/'src/domain/models',repo/'src/domain/services'] for f in base.rglob('*.rs')}
+ texts={f:f.read_text() for base in [source,repo/'src/domain/models',repo/'src/domain/services'] for f in base.rglob('*.rs')}
  declarations={};names={};local={};new=set()
  def block(text,start,left='{',right='}'):
   depth=1;i=start;quoted=False
@@ -1231,6 +1231,47 @@ def rust_cortex(repo):
     elif text[i]==right:depth-=1
    i+=1
   return text[start:i-1],i
+ def without_test_modules(text):
+  marker=re.compile(r'(?m)^[ \t]*#\[\s*cfg\s*\(\s*test\s*\)\s*\][ \t]*\r?\n[ \t]*(?:pub\s+)?mod\s+\w+\s*\{')
+  while match:=marker.search(text):
+   opening=text.find('{',match.start(),match.end())
+   depth=1;i=opening+1;line_comment=False;block_comment=0;string=False;escape=False;raw_end=None
+   while i<len(text) and depth:
+    if raw_end is not None:
+     end=text.find(raw_end,i)
+     if end<0:break
+     i=end+len(raw_end);raw_end=None;continue
+    if line_comment:
+     if text[i]=='\n':line_comment=False
+     i+=1;continue
+    if block_comment:
+     if text.startswith('/*',i):block_comment+=1;i+=2;continue
+     if text.startswith('*/',i):block_comment-=1;i+=2;continue
+     i+=1;continue
+    if string:
+     if escape:escape=False
+     elif text[i]=='\\':escape=True
+     elif text[i]=='"':string=False
+     i+=1;continue
+    if text.startswith('//',i):line_comment=True;i+=2;continue
+    if text.startswith('/*',i):block_comment=1;i+=2;continue
+    prefix=i+1 if text.startswith('br',i) else i
+    if text[prefix]=='r':
+     end=prefix+1
+     while end<len(text) and text[end]=='#':end+=1
+     if end<len(text) and text[end]=='"':
+      raw_end='"'+text[prefix+1:end];i=end+1;continue
+    if text[i]=='"':string=True;i+=1;continue
+    if text[i]=="'":
+     character=re.match(r"'(?:\\.|[^'\\])'",text[i:])
+     if character:i+=len(character.group(0));continue
+    if text[i]=='{':depth+=1
+    elif text[i]=='}':depth-=1
+    i+=1
+   if depth:break
+   text=text[:match.start()]+text[i:]
+  return text
+ texts={f:without_test_modules(text) for f,text in texts.items()}
  for f,text in texts.items():
   for m in re.finditer(r'(?P<attrs>(?:(?:#\[[^\]]*\]|///[^\n]*)\s*)*)(?:pub\s+)?(?P<kind>struct|enum)\s+(?P<name>\w+)(?:<[^>]*>)?\s*\{',text):
    attrs=m['attrs']
@@ -1356,8 +1397,40 @@ def rust_cortex(repo):
     elif hname=='claim_output_action':
      responses={'200':{'description':'Output action claimed.','content':{'application/json':{'schema':{'type':'object','required':['message','data'],'properties':{'message':{'type':'string'},'data':typ('OutputActionView',f)}}}}},'400':{'description':'Cortex validation or business error.'},'404':{'description':'Output action not found.'},'409':{'description':'Output action conflict or already claimed.'},'403':{'description':'Gateway session or administrator authorization failed.'},'503':{'description':'A required service is unavailable.'}}
      unknown=[]
+    elif hname=='heartbeat_session':
+     responses={'200':{'description':'Remote session heartbeat accepted.','content':{'application/json':{'schema':{'type':'object','required':['message','data'],'properties':{'message':{'type':'string'},'data':typ('RemoteCliSessionView',f)}}}}},'400':{'description':'Invalid remote session identifier.'},'403':{'description':'Gateway session or administrator authorization failed.'},'404':{'description':'Remote session not found.'},'503':{'description':'A required service is unavailable.'}}
+     unknown=[]
     elif hname=='tool_result':
      responses={'202':{'description':'Tool result accepted.','content':{'application/json':{'schema':{'type':'object','required':['message','data'],'properties':{'message':{'type':'string'},'data':{'type':'object','required':['session_id','output_id','call_id'],'properties':{'session_id':{'type':'string','format':'uuid'},'output_id':{'type':'string','format':'uuid'},'call_id':{'type':'string','format':'uuid'}}}}}}}},'400':{'description':'Cortex validation or business error.'},'404':{'description':'Chat session or output not found.'},'403':{'description':'Gateway session or administrator authorization failed.'},'503':{'description':'A required service is unavailable.'}}
+     unknown=[]
+    elif hname=='tool_progress':
+     progress_data={
+      'type':'object',
+      'required':['protocol_version','session_id','output_id','call_id','name','state','remaining_ms'],
+      'additionalProperties':False,
+      'properties':{
+       'protocol_version':{'type':'integer','enum':[1]},
+       'session_id':{'type':'string','format':'uuid'},
+       'output_id':{'type':'string','format':'uuid'},
+       'call_id':{'type':'string','format':'uuid'},
+       'name':{'$ref':'#/components/schemas/Cortex_src_domain_models_tools_ToolName'},
+       'state':{'type':'string','enum':['awaiting_approval','running']},
+       'remaining_ms':{'type':'integer','minimum':1},
+      },
+     }
+     progress_envelope={
+      'type':'object','required':['message','data'],
+      'properties':{'message':{'type':'string'},'data':progress_data},
+     }
+     responses={
+      '200':{'description':'Tool progress accepted.','content':{'application/json':{'schema':progress_envelope}}},
+      '400':{'description':'Invalid tool-progress data or the turn deadline expired.'},
+      '403':{'description':'Gateway session or administrator authorization failed.'},
+      '404':{'description':'Chat session or output not found.'},
+      '409':{'description':'The output is no longer running or the bound tool call changed.'},
+      '503':{'description':'A required service is unavailable.'},
+      '422':{'description':'Request validation failed.'},
+     }
      unknown=[]
     elif hname=='graph':
      responses={'200':{'description':'Memory graph loaded.','content':{'application/json':{'schema':{'type':'object','required':['message','data'],'properties':{'message':{'type':'string'},'data':{'type':'object','required':['nodes','edges'],'properties':{'nodes':{'type':'array','items':{'type':'object'}},'edges':{'type':'array','items':{'type':'object'}}},'additionalProperties':True}}}}}},'400':{'description':'Invalid query parameters.'},'403':{'description':'Gateway session or administrator authorization failed.'},'503':{'description':'Upstream memory service unavailable.'}}

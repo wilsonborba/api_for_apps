@@ -18617,7 +18617,7 @@
   "info": {
     "description": "Central English documentation for authentication, support, telemetry and every registered application. Documentation is public. Operation permissions remain enforced. All contracts and explanatory content are owned by api_for_apps. Source discovery never fetches downstream OpenAPI documents. Backends receive x-display-name only when account identity is attached and a first or last name exists. The value joins nonblank stored first and last names with one space and percent-encodes their UTF-8 bytes. Decode once with a UTF-8 percent decoder, not a form decoder. Client-sent copies are removed on all proxy routes. No route or setting is added.",
     "title": "Asodya Application Gateway API",
-    "version": "1.4.2"
+    "version": "1.4.3"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -40890,7 +40890,7 @@
         ],
         "x-discovery-gaps": [],
         "x-source": "reports/engine/src/presentation/api/server.rs:232",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       }
     },
     "/apps/reports/v1/admin/fixtures/{manifest}": {
@@ -40961,7 +40961,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:285",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       }
     },
     "/apps/reports/v1/admin/operations": {
@@ -41040,7 +41040,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:286",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       }
     },
     "/apps/reports/v1/admin/projects/{project}/aggregates/sync": {
@@ -41144,7 +41144,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:225",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       }
     },
     "/apps/reports/v1/admin/projects/{project}/calculations": {
@@ -41193,7 +41193,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:168",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       },
       "post": {
         "description": "Create or replace a draft calculation version. This operation belongs to reports. Send requests through the Asodya gateway at the path shown here. Administrative access is required before execution. Use the administrative credential or an authorized administrator session. Mutable session requests require CSRF validation.\n\nOmit `version` to create the next version. A published version cannot change.",
@@ -41336,7 +41336,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:168",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       }
     },
     "/apps/reports/v1/admin/projects/{project}/calculations/{calculation}/versions/{version}/publish": {
@@ -41457,7 +41457,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:173",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       }
     },
     "/apps/reports/v1/admin/projects/{project}/calculations/{calculation}/versions/{version}/retire": {
@@ -41575,7 +41575,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:177",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       }
     },
     "/apps/reports/v1/admin/projects/{project}/calculations/{calculation}/versions/{version}/validate": {
@@ -41649,7 +41649,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:169",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       }
     },
     "/apps/reports/v1/admin/projects/{project}/grants": {
@@ -41714,7 +41714,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:195",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       },
       "post": {
         "description": "Grant read access to a restricted report or card. This operation belongs to reports. Send requests through the Asodya gateway at the path shown here. Administrative access is required before execution. Use the administrative credential or an authorized administrator session. Mutable session requests require CSRF validation.\n\nSuper admin or project admin of this project. The same grant twice returns the first one. Also under `/projects/{project}/admin/grants` (super admin).",
@@ -41802,7 +41802,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:195",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       }
     },
     "/apps/reports/v1/admin/projects/{project}/grants/{grant}": {
@@ -41868,7 +41868,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:196",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       }
     },
     "/apps/reports/v1/admin/projects/{project}/ingest/{schema}": {
@@ -41969,7 +41969,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:224",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       }
     },
     "/apps/reports/v1/admin/projects/{project}/project": {
@@ -42102,7 +42102,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:205",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       }
     },
     "/apps/reports/v1/admin/projects/{project}/reports/{report}": {
@@ -42165,7 +42165,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:207",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       },
       "put": {
         "description": "Create or update a report. This operation belongs to reports. Send requests through the Asodya gateway at the path shown here. Administrative access is required before execution. Use the administrative credential or an authorized administrator session. Mutable session requests require CSRF validation.\n\nSaved report",
@@ -42285,7 +42285,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:207",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       }
     },
     "/apps/reports/v1/admin/projects/{project}/reports/{report}/datasets/{dataset}": {
@@ -42356,7 +42356,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:211",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       },
       "put": {
         "description": "Bind a dataset card to a published calculation version. This operation belongs to reports. Send requests through the Asodya gateway at the path shown here. Administrative access is required before execution. Use the administrative credential or an authorized administrator session. Mutable session requests require CSRF validation.\n\nThe card shows the result of one published calculation version. Dataset references must stay in the report and form no cycle.",
@@ -42444,7 +42444,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:211",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       }
     },
     "/apps/reports/v1/admin/projects/{project}/reports/{report}/datasets/{dataset}/meta": {
@@ -42555,7 +42555,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:182",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       },
       "put": {
         "description": "Run one Domain+Wilson aggregate snapshot sync cycle. This operation belongs to reports. Send requests through the Asodya gateway at the path shown here. Administrative access is required before execution. Use the administrative credential or an authorized administrator session. Mutable session requests require CSRF validation.\n\nReads Domain and Wilson APIs together, validates all eight dataset inputs, emits one coherent aggregate_snapshot v1 generation when inputs changed, and updates sync freshness status.",
@@ -42693,7 +42693,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:182",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       }
     },
     "/apps/reports/v1/admin/projects/{project}/reports/{report}/datasets/{dataset}/snapshots": {
@@ -42752,7 +42752,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:181",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       },
       "post": {
         "description": "Store a durable snapshot of the current result in CouchDB. This operation belongs to reports. Send requests through the Asodya gateway at the path shown here. Administrative access is required before execution. Use the administrative credential or an authorized administrator session. Mutable session requests require CSRF validation.\n\nThe snapshot keeps the rows and the lineage (calculation version, input schema versions, source watermark, time).",
@@ -42834,7 +42834,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:181",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       }
     },
     "/apps/reports/v1/admin/projects/{project}/reports/{report}/datasets/{dataset}/visual": {
@@ -42968,7 +42968,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:186",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       }
     },
     "/apps/reports/v1/admin/projects/{project}/roles": {
@@ -43017,7 +43017,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:202",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       }
     },
     "/apps/reports/v1/admin/projects/{project}/roles/{user}": {
@@ -43080,7 +43080,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:197",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       },
       "put": {
         "description": "Set the project admin role of a user (super admin). This operation belongs to reports. Send requests through the Asodya gateway at the path shown here. Administrative access is required before execution. Use the administrative credential or an authorized administrator session. Mutable session requests require CSRF validation.\n\nAsodya user UUID",
@@ -43166,7 +43166,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:197",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       }
     },
     "/apps/reports/v1/admin/projects/{project}/schemas": {
@@ -43215,7 +43215,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:215",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       },
       "post": {
         "description": "Create or replace a draft schema version. This operation belongs to reports. Send requests through the Asodya gateway at the path shown here. Administrative access is required before execution. Use the administrative credential or an authorized administrator session. Mutable session requests require CSRF validation.\n\nOmit `version` to create the next version. A published version cannot change.",
@@ -43304,7 +43304,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:215",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       }
     },
     "/apps/reports/v1/admin/projects/{project}/schemas/{schema}/versions/{version}/publish": {
@@ -43392,7 +43392,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:216",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       }
     },
     "/apps/reports/v1/admin/projects/{project}/schemas/{schema}/versions/{version}/retire": {
@@ -43480,7 +43480,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:220",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       }
     },
     "/apps/reports/v1/admin/projects/{project}/templates": {
@@ -43605,7 +43605,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:190",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       }
     },
     "/apps/reports/v1/admin/projects/{project}/templates/{template}/versions/{version}/publish": {
@@ -43725,7 +43725,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:191",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       }
     },
     "/apps/reports/v1/admin/projects/{project}/theme": {
@@ -43826,7 +43826,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:206",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       }
     },
     "/apps/reports/v1/catalog": {
@@ -43951,7 +43951,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:236",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       }
     },
     "/apps/reports/v1/health": {
@@ -43997,7 +43997,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:233",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       }
     },
     "/apps/reports/v1/logs/stream": {
@@ -44083,7 +44083,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:250",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       }
     },
     "/apps/reports/v1/me/items/{id}": {
@@ -44165,7 +44165,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:253",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       },
       "get": {
         "description": "GET /me/items/{id}. This operation belongs to reports. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nReports operation discovered directly from route registration and handler source.",
@@ -44244,7 +44244,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:253",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       },
       "patch": {
         "description": "PATCH /me/items/{id}. This operation belongs to reports. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nReports operation discovered directly from route registration and handler source.",
@@ -44348,7 +44348,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:253",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       }
     },
     "/apps/reports/v1/me/items/{id}/dataset": {
@@ -44453,7 +44453,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:259",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       }
     },
     "/apps/reports/v1/me/projects/{project}/items": {
@@ -44564,7 +44564,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:252",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       }
     },
     "/apps/reports/v1/me/projects/{project}/reports": {
@@ -44704,7 +44704,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:251",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       }
     },
     "/apps/reports/v1/projects": {
@@ -44829,7 +44829,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:238",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       }
     },
     "/apps/reports/v1/projects/{project}": {
@@ -44961,7 +44961,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:239",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       }
     },
     "/apps/reports/v1/projects/{project}/admin/aggregates/sync": {
@@ -45065,7 +45065,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:225",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       }
     },
     "/apps/reports/v1/projects/{project}/admin/calculations": {
@@ -45210,7 +45210,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:168",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       }
     },
     "/apps/reports/v1/projects/{project}/admin/calculations/{calculation}/versions/{version}/publish": {
@@ -45331,7 +45331,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:173",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       }
     },
     "/apps/reports/v1/projects/{project}/admin/calculations/{calculation}/versions/{version}/retire": {
@@ -45449,7 +45449,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:177",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       }
     },
     "/apps/reports/v1/projects/{project}/admin/calculations/{calculation}/versions/{version}/validate": {
@@ -45523,7 +45523,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:169",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       }
     },
     "/apps/reports/v1/projects/{project}/admin/grants": {
@@ -45613,7 +45613,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:195",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       }
     },
     "/apps/reports/v1/projects/{project}/admin/grants/{grant}": {
@@ -45679,7 +45679,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:196",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       }
     },
     "/apps/reports/v1/projects/{project}/admin/ingest/{schema}": {
@@ -45780,7 +45780,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:224",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       }
     },
     "/apps/reports/v1/projects/{project}/admin/project": {
@@ -45913,7 +45913,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:205",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       }
     },
     "/apps/reports/v1/projects/{project}/admin/reports/{report}": {
@@ -45976,7 +45976,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:207",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       },
       "put": {
         "description": "Create or update a report. This operation belongs to reports. Send requests through the Asodya gateway at the path shown here. Administrative access is required before execution. Use the administrative credential or an authorized administrator session. Mutable session requests require CSRF validation.\n\nSaved report",
@@ -46096,7 +46096,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:207",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       }
     },
     "/apps/reports/v1/projects/{project}/admin/reports/{report}/datasets/{dataset}": {
@@ -46167,7 +46167,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:211",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       },
       "put": {
         "description": "Bind a dataset card to a published calculation version. This operation belongs to reports. Send requests through the Asodya gateway at the path shown here. Administrative access is required before execution. Use the administrative credential or an authorized administrator session. Mutable session requests require CSRF validation.\n\nThe card shows the result of one published calculation version. Dataset references must stay in the report and form no cycle.",
@@ -46255,7 +46255,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:211",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       }
     },
     "/apps/reports/v1/projects/{project}/admin/reports/{report}/datasets/{dataset}/meta": {
@@ -46363,7 +46363,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:182",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       },
       "put": {
         "description": "Run one Domain+Wilson aggregate snapshot sync cycle. This operation belongs to reports. Send requests through the Asodya gateway at the path shown here. Administrative access is required before execution. Use the administrative credential or an authorized administrator session. Mutable session requests require CSRF validation.\n\nReads Domain and Wilson APIs together, validates all eight dataset inputs, emits one coherent aggregate_snapshot v1 generation when inputs changed, and updates sync freshness status.",
@@ -46501,7 +46501,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:182",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       }
     },
     "/apps/reports/v1/projects/{project}/admin/reports/{report}/datasets/{dataset}/snapshots": {
@@ -46585,7 +46585,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:181",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       }
     },
     "/apps/reports/v1/projects/{project}/admin/reports/{report}/datasets/{dataset}/visual": {
@@ -46719,7 +46719,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:186",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       }
     },
     "/apps/reports/v1/projects/{project}/admin/roles": {
@@ -46761,7 +46761,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:202",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       }
     },
     "/apps/reports/v1/projects/{project}/admin/roles/{user}": {
@@ -46824,7 +46824,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:197",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       },
       "put": {
         "description": "Set the project admin role of a user (super admin). This operation belongs to reports. Send requests through the Asodya gateway at the path shown here. Administrative access is required before execution. Use the administrative credential or an authorized administrator session. Mutable session requests require CSRF validation.\n\nAsodya user UUID",
@@ -46910,7 +46910,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:197",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       }
     },
     "/apps/reports/v1/projects/{project}/admin/schemas": {
@@ -47001,7 +47001,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:215",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       }
     },
     "/apps/reports/v1/projects/{project}/admin/schemas/{schema}/versions/{version}/publish": {
@@ -47089,7 +47089,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:216",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       }
     },
     "/apps/reports/v1/projects/{project}/admin/schemas/{schema}/versions/{version}/retire": {
@@ -47177,7 +47177,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:220",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       }
     },
     "/apps/reports/v1/projects/{project}/admin/templates": {
@@ -47302,7 +47302,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:190",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       }
     },
     "/apps/reports/v1/projects/{project}/admin/templates/{template}/versions/{version}/publish": {
@@ -47422,7 +47422,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:191",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       }
     },
     "/apps/reports/v1/projects/{project}/admin/theme": {
@@ -47523,7 +47523,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:206",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       }
     },
     "/apps/reports/v1/projects/{project}/reports": {
@@ -47659,7 +47659,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:242",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       }
     },
     "/apps/reports/v1/projects/{project}/reports/{report}": {
@@ -47776,7 +47776,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:263",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       }
     },
     "/apps/reports/v1/projects/{project}/reports/{report}/cards/{dataset}": {
@@ -47895,7 +47895,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:265",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       }
     },
     "/apps/reports/v1/projects/{project}/reports/{report}/cards/{dataset}/embed": {
@@ -47979,7 +47979,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:266",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       }
     },
     "/apps/reports/v1/projects/{project}/reports/{report}/cards/{dataset}/snapshots": {
@@ -48071,7 +48071,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:270",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       }
     },
     "/apps/reports/v1/projects/{project}/reports/{report}/cards/{dataset}/snapshots/{snapshot}": {
@@ -48162,7 +48162,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:274",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       }
     },
     "/apps/reports/v1/projects/{project}/reports/{report}/cards/{dataset}/snapshots/{snapshot}/content": {
@@ -48276,7 +48276,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:278",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       }
     },
     "/apps/reports/v1/projects/{project}/reports/{report}/datasets/{dataset}": {
@@ -48395,7 +48395,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:264",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       }
     },
     "/apps/reports/v1/projects/{project}/showcase/{report}": {
@@ -48503,7 +48503,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:244",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       }
     },
     "/apps/reports/v1/projects/{project}/showcase/{report}/cards/{card}": {
@@ -48612,7 +48612,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:245",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       }
     },
     "/apps/reports/v1/projects/{project}/showcase/{report}/cards/{dataset}/embed": {
@@ -48686,7 +48686,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:246",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       }
     },
     "/apps/reports/v1/projects/{project}/showcase/{report}/cards/{dataset}/thumbnail.png": {
@@ -48744,7 +48744,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:247",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       }
     },
     "/apps/reports/v1/projects/{project}/stats": {
@@ -48820,7 +48820,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:243",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       }
     },
     "/apps/reports/v1/projects/{project}/templates": {
@@ -48922,7 +48922,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:240",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       }
     },
     "/apps/reports/v1/projects/{project}/theme": {
@@ -49004,7 +49004,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:241",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       }
     },
     "/apps/reports/v1/ready": {
@@ -49072,7 +49072,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:234",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       }
     },
     "/apps/reports/v1/render_jobs": {
@@ -49173,7 +49173,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:287",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       }
     },
     "/apps/reports/v1/render_jobs/cleanup": {
@@ -49242,7 +49242,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:288",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       }
     },
     "/apps/reports/v1/render_jobs/{job_id}": {
@@ -49319,7 +49319,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:289",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       },
       "get": {
         "description": "Read a temporary question visual render job. This operation belongs to reports. Send requests through the Asodya gateway at the path shown here. Administrative access is required before execution. Use the administrative credential or an authorized administrator session. Mutable session requests require CSRF validation.\n\nRender job",
@@ -49392,7 +49392,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:289",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       }
     },
     "/apps/reports/v1/stats": {
@@ -49451,7 +49451,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:248",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       }
     },
     "/apps/reports/v1/templates": {
@@ -49542,7 +49542,7 @@
           }
         ],
         "x-source": "reports/engine/src/presentation/api/server.rs:237",
-        "x-source-tree-sha256": "0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4"
+        "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       }
     },
     "/apps/support/v1/attachments": {

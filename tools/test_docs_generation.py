@@ -943,7 +943,7 @@ pub struct ParserRegressionTarget {
   templates=paths['/apps/reports/v1/projects/{project}/templates']['get']
   self.assertEqual(templates.get('x-access-level'),'public')
   self.assertTrue(templates.get('x-source','').endswith('reports/engine/src/presentation/api/server.rs:240'))
-  self.assertEqual(templates.get('x-source-tree-sha256'),'0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4')
+  self.assertEqual(templates.get('x-source-tree-sha256'),'aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b')
   template_response=templates['responses']['200']['content']['application/json']['schema']
   self.assertEqual(template_response['properties']['templates']['items']['$ref'],'#/components/schemas/TemplateDiscoveryItem')
   self.assertIn('Cache-Control',templates['responses']['200']['headers'])
@@ -957,7 +957,7 @@ pub struct ParserRegressionTarget {
   visual=paths[visual_path]['put']
   self.assertEqual(visual.get('x-access-level'),'administrator')
   self.assertTrue(visual.get('x-source','').endswith('reports/engine/src/presentation/api/server.rs:186'))
-  self.assertEqual(visual.get('x-source-tree-sha256'),'0b3b7f44a7a82636039464cffef75b6c69419e903c4750513c4cc416094e40a4')
+  self.assertEqual(visual.get('x-source-tree-sha256'),'aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b')
   self.assertEqual(visual['requestBody']['content']['application/json']['schema']['$ref'],'#/components/schemas/CardVisualBinding')
   self.assertEqual(visual['responses']['200']['content']['application/json']['schema']['$ref'],'#/components/schemas/CardVisualBinding')
   self.assertIn('Cache-Control',visual['responses']['200']['headers'])

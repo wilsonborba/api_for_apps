@@ -6003,6 +6003,9 @@
       "Cortex_src_domain_models_chat_history_ListQuery": {
         "additionalProperties": false,
         "properties": {
+          "chat_origin": {
+            "$ref": "#/components/schemas/Cortex_src_domain_models_storage_ChatOrigin"
+          },
           "status": {
             "anyOf": [
               {
@@ -6130,6 +6133,9 @@
               }
             ]
           },
+          "chat_origin": {
+            "$ref": "#/components/schemas/Cortex_src_domain_models_storage_ChatOrigin"
+          },
           "limit": {
             "anyOf": [
               {
@@ -6170,6 +6176,9 @@
         "properties": {
           "app_id": {
             "type": "string"
+          },
+          "chat_origin": {
+            "$ref": "#/components/schemas/Cortex_src_domain_models_storage_ChatOrigin"
           },
           "file_ids": {
             "items": {
@@ -6876,6 +6885,7 @@
         "type": "string"
       },
       "Cortex_src_domain_models_memory_overview_SourceFilter": {
+        "default": "All",
         "enum": [
           "All",
           "Chat",
@@ -7456,6 +7466,9 @@
           "app_id": {
             "type": "string"
           },
+          "chat_origin": {
+            "$ref": "#/components/schemas/Cortex_src_domain_models_storage_ChatOrigin"
+          },
           "created_at": {
             "format": "date-time",
             "type": "string"
@@ -7495,6 +7508,7 @@
           "session_id",
           "app_id",
           "user_id",
+          "chat_origin",
           "title",
           "model_id",
           "is_pinned",
@@ -7557,6 +7571,14 @@
           "created_at"
         ],
         "type": "object"
+      },
+      "Cortex_src_domain_models_storage_ChatOrigin": {
+        "default": "web",
+        "enum": [
+          "web",
+          "cli"
+        ],
+        "type": "string"
       },
       "Cortex_src_domain_models_storage_ChatOutput": {
         "properties": {
@@ -9754,6 +9776,15 @@
           "sha256",
           "download_path"
         ],
+        "type": "object"
+      },
+      "Cortex_src_presentation_chat_inputs_ChatOriginQuery": {
+        "additionalProperties": false,
+        "properties": {
+          "chat_origin": {
+            "$ref": "#/components/schemas/Cortex_src_domain_models_storage_ChatOrigin"
+          }
+        },
         "type": "object"
       },
       "Cortex_src_presentation_chat_inputs_ContextRequiredValue": {
@@ -19067,7 +19098,7 @@
   "info": {
     "description": "Central English documentation for authentication, support, telemetry and every registered application. Documentation is public. Operation permissions remain enforced. All contracts and explanatory content are owned by api_for_apps. Source discovery never fetches downstream OpenAPI documents. Backends receive x-display-name only when account identity is attached and a first or last name exists. The value joins nonblank stored first and last names with one space and percent-encodes their UTF-8 bytes. Decode once with a UTF-8 percent decoder, not a form decoder. Client-sent copies are removed on all proxy routes. No route or setting is added.",
     "title": "Asodya Application Gateway API",
-    "version": "1.4.5"
+    "version": "1.4.6"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -33200,7 +33231,7 @@
     },
     "/apps/cortex/v1/chats": {
       "get": {
-        "description": "GET /chats. This operation belongs to cortex. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nCortex Rust v2. The gateway owns authentication and supplies identity. Requests stay JSON except multipart file uploads. Model context format does not change the HTTP contract.",
+        "description": "List chats for the authenticated owner. `chat_origin` filters history to `web` or `cli`; when omitted it defaults to `web`. This history partition does not identify or replace the authenticated owner.",
         "operationId": "cortex_get__chats",
         "parameters": [
           {
@@ -33216,6 +33247,14 @@
                   "type": "null"
                 }
               ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "chat_origin",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Cortex_src_domain_models_storage_ChatOrigin"
             }
           }
         ],
@@ -33320,10 +33359,10 @@
         ],
         "x-discovery-gaps": [],
         "x-source": "cortex_api/src/presentation/chats.rs:33",
-        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
+        "x-source-tree-sha256": "5fd20daa286da087bd06f8e38658de503d7c6a8bac441d8adc528d0ab1466a3c"
       },
       "post": {
-        "description": "POST /chats. This operation belongs to cortex. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nCortex Rust v2. The gateway owns authentication and supplies identity. Requests stay JSON except multipart file uploads. Model context format does not change the HTTP contract.",
+        "description": "Create a chat for the authenticated owner. The optional JSON `chat_origin` is `web` or `cli` and defaults to `web`; it classifies chat history and does not replace the gateway-supplied owner identity. Child chats created by Remote CLI runs are automatically placed in CLI history; the child-create request has no origin field.",
         "operationId": "cortex_post__chats",
         "parameters": [
           {
@@ -33493,12 +33532,12 @@
           {
             "label": "cURL",
             "lang": "Shell",
-            "source": "curl --request POST 'https://api.asodya.com/apps/cortex/v1/chats' \\\n  --cookie \"sid=<session>; csrf=<csrf>\" \\\n  --header \"X-CSRF-Token: <csrf>\" \\\n  --header \"Content-Type: application/json\" \\\n  --data '{\"app_id\": \"example\", \"model_id\": \"CortexT0\", \"text\": \"example\", \"file_ids\": [], \"workspace_context_file_id\": \"example\", \"stream\": false, \"needs_web\": false, \"web_mode\": \"fast\", \"use_memory\": false, \"memory_topic\": \"example\", \"thinking\": false, \"persona_id\": \"example\", \"temporary\": false}'"
+            "source": "curl --request POST 'https://api.asodya.com/apps/cortex/v1/chats' \\\n  --cookie \"sid=<session>; csrf=<csrf>\" \\\n  --header \"X-CSRF-Token: <csrf>\" \\\n  --header \"Content-Type: application/json\" \\\n  --data '{\"app_id\": \"example\", \"chat_origin\": \"web\", \"model_id\": \"CortexT0\", \"text\": \"example\", \"file_ids\": [], \"workspace_context_file_id\": \"example\", \"stream\": false, \"needs_web\": false, \"web_mode\": \"fast\", \"use_memory\": false, \"memory_topic\": \"example\", \"thinking\": false, \"persona_id\": \"example\", \"temporary\": false}'"
           }
         ],
         "x-discovery-gaps": [],
-        "x-source": "cortex_api/src/presentation/chat_inputs.rs:33",
-        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
+        "x-source": "cortex_api/src/presentation/chat_inputs.rs:34",
+        "x-source-tree-sha256": "5fd20daa286da087bd06f8e38658de503d7c6a8bac441d8adc528d0ab1466a3c"
       }
     },
     "/apps/cortex/v1/chats/{session_id}": {
@@ -33589,10 +33628,10 @@
         ],
         "x-discovery-gaps": [],
         "x-source": "cortex_api/src/presentation/chat_delete.rs:20",
-        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
+        "x-source-tree-sha256": "5fd20daa286da087bd06f8e38658de503d7c6a8bac441d8adc528d0ab1466a3c"
       },
       "get": {
-        "description": "GET /chats/{session_id}. This operation belongs to cortex. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nCortex Rust v2. The gateway owns authentication and supplies identity. Requests stay JSON except multipart file uploads. Model context format does not change the HTTP contract.",
+        "description": "Load a caller-owned chat page. `chat_origin` defaults to `web` and must match the chat history partition; a missing chat or mismatched history partition is reported as not found. The origin is separate from the authenticated owner.",
         "operationId": "cortex_get__chats__session_id_",
         "parameters": [
           {
@@ -33633,6 +33672,14 @@
                   "type": "null"
                 }
               ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "chat_origin",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Cortex_src_domain_models_storage_ChatOrigin"
             }
           }
         ],
@@ -33927,7 +33974,7 @@
         ],
         "x-discovery-gaps": [],
         "x-source": "cortex_api/src/presentation/chats.rs:34",
-        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
+        "x-source-tree-sha256": "5fd20daa286da087bd06f8e38658de503d7c6a8bac441d8adc528d0ab1466a3c"
       },
       "patch": {
         "description": "PATCH /chats/{session_id}. This operation belongs to cortex. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nCortex Rust v2. The gateway owns authentication and supplies identity. Requests stay JSON except multipart file uploads. Model context format does not change the HTTP contract.",
@@ -34063,12 +34110,12 @@
         ],
         "x-discovery-gaps": [],
         "x-source": "cortex_api/src/presentation/chats.rs:34",
-        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
+        "x-source-tree-sha256": "5fd20daa286da087bd06f8e38658de503d7c6a8bac441d8adc528d0ab1466a3c"
       }
     },
     "/apps/cortex/v1/chats/{session_id}/inputs": {
       "post": {
-        "description": "POST /chats/{session_id}/inputs. This operation belongs to cortex. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nCortex Rust v2. The gateway owns authentication and supplies identity. Requests stay JSON except multipart file uploads. Model context format does not change the HTTP contract.",
+        "description": "Submit an input to a caller-owned chat. The `chat_origin` query parameter defaults to `web` and must match the chat history partition; it does not change the authenticated owner. The origin is a query parameter, not part of the input JSON body.",
         "operationId": "cortex_post__chats__session_id__inputs",
         "parameters": [
           {
@@ -34078,6 +34125,14 @@
             "schema": {
               "format": "uuid",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "chat_origin",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Cortex_src_domain_models_storage_ChatOrigin"
             }
           },
           {
@@ -34251,8 +34306,8 @@
           }
         ],
         "x-discovery-gaps": [],
-        "x-source": "cortex_api/src/presentation/chat_inputs.rs:34",
-        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
+        "x-source": "cortex_api/src/presentation/chat_inputs.rs:35",
+        "x-source-tree-sha256": "5fd20daa286da087bd06f8e38658de503d7c6a8bac441d8adc528d0ab1466a3c"
       }
     },
     "/apps/cortex/v1/chats/{session_id}/outputs/{output_id}": {
@@ -34441,7 +34496,7 @@
         ],
         "x-discovery-gaps": [],
         "x-source": "cortex_api/src/presentation/chats.rs:35",
-        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
+        "x-source-tree-sha256": "5fd20daa286da087bd06f8e38658de503d7c6a8bac441d8adc528d0ab1466a3c"
       },
       "patch": {
         "description": "PATCH /chats/{session_id}/outputs/{output_id}. This operation belongs to cortex. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nCortex Rust v2. The gateway owns authentication and supplies identity. Requests stay JSON except multipart file uploads. Model context format does not change the HTTP contract.",
@@ -34550,8 +34605,8 @@
           }
         ],
         "x-discovery-gaps": [],
-        "x-source": "cortex_api/src/presentation/chat_inputs.rs:39",
-        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
+        "x-source": "cortex_api/src/presentation/chat_inputs.rs:40",
+        "x-source-tree-sha256": "5fd20daa286da087bd06f8e38658de503d7c6a8bac441d8adc528d0ab1466a3c"
       }
     },
     "/apps/cortex/v1/chats/{session_id}/outputs/{output_id}/events": {
@@ -34631,8 +34686,8 @@
             "source": "curl --request GET 'https://api.asodya.com/apps/cortex/v1/chats/{session_id}/outputs/{output_id}/events' \\\n  --cookie \"sid=<session>; csrf=<csrf>\""
           }
         ],
-        "x-source": "cortex_api/src/presentation/chat_inputs.rs:35",
-        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
+        "x-source": "cortex_api/src/presentation/chat_inputs.rs:36",
+        "x-source-tree-sha256": "5fd20daa286da087bd06f8e38658de503d7c6a8bac441d8adc528d0ab1466a3c"
       }
     },
     "/apps/cortex/v1/chats/{session_id}/outputs/{output_id}/inspection": {
@@ -34785,7 +34840,7 @@
         ],
         "x-discovery-gaps": [],
         "x-source": "cortex_api/src/presentation/chats.rs:36",
-        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
+        "x-source-tree-sha256": "5fd20daa286da087bd06f8e38658de503d7c6a8bac441d8adc528d0ab1466a3c"
       }
     },
     "/apps/cortex/v1/chats/{session_id}/outputs/{output_id}/tool-progress": {
@@ -34936,8 +34991,8 @@
           }
         ],
         "x-discovery-gaps": [],
-        "x-source": "cortex_api/src/presentation/chat_inputs.rs:47",
-        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
+        "x-source": "cortex_api/src/presentation/chat_inputs.rs:48",
+        "x-source-tree-sha256": "5fd20daa286da087bd06f8e38658de503d7c6a8bac441d8adc528d0ab1466a3c"
       }
     },
     "/apps/cortex/v1/chats/{session_id}/outputs/{output_id}/tool-results": {
@@ -35190,8 +35245,8 @@
           }
         ],
         "x-discovery-gaps": [],
-        "x-source": "cortex_api/src/presentation/chat_inputs.rs:43",
-        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
+        "x-source": "cortex_api/src/presentation/chat_inputs.rs:44",
+        "x-source-tree-sha256": "5fd20daa286da087bd06f8e38658de503d7c6a8bac441d8adc528d0ab1466a3c"
       }
     },
     "/apps/cortex/v1/downloads/android": {
@@ -35260,7 +35315,7 @@
         ],
         "x-discovery-gaps": [],
         "x-source": "cortex_api/src/presentation/android_downloads.rs:63",
-        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
+        "x-source-tree-sha256": "5fd20daa286da087bd06f8e38658de503d7c6a8bac441d8adc528d0ab1466a3c"
       },
       "head": {
         "description": "Performs the availability probe without returning a response body. It follows the GET route status behavior: 200 for configured availability or an unavailable release pointer; 503 for invalid configuration or a blocked FSM probe.",
@@ -35289,7 +35344,7 @@
         ],
         "x-discovery-gaps": [],
         "x-source": "cortex_api/src/presentation/android_downloads.rs:63",
-        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
+        "x-source-tree-sha256": "5fd20daa286da087bd06f8e38658de503d7c6a8bac441d8adc528d0ab1466a3c"
       }
     },
     "/apps/cortex/v1/downloads/android/apk": {
@@ -35414,7 +35469,7 @@
         ],
         "x-discovery-gaps": [],
         "x-source": "cortex_api/src/presentation/android_downloads.rs:64",
-        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
+        "x-source-tree-sha256": "5fd20daa286da087bd06f8e38658de503d7c6a8bac441d8adc528d0ab1466a3c"
       },
       "head": {
         "description": "Probes the configured FSM artifact and returns the GET download status and metadata/security headers without a response body. No Range/206 behavior is promised.",
@@ -35491,7 +35546,7 @@
         ],
         "x-discovery-gaps": [],
         "x-source": "cortex_api/src/presentation/android_downloads.rs:64",
-        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
+        "x-source-tree-sha256": "5fd20daa286da087bd06f8e38658de503d7c6a8bac441d8adc528d0ab1466a3c"
       }
     },
     "/apps/cortex/v1/files": {
@@ -35624,7 +35679,7 @@
         ],
         "x-discovery-gaps": [],
         "x-source": "cortex_api/src/presentation/files.rs:28",
-        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
+        "x-source-tree-sha256": "5fd20daa286da087bd06f8e38658de503d7c6a8bac441d8adc528d0ab1466a3c"
       }
     },
     "/apps/cortex/v1/files/{file_id}/content": {
@@ -35689,7 +35744,7 @@
           }
         ],
         "x-source": "cortex_api/src/presentation/files.rs:33",
-        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
+        "x-source-tree-sha256": "5fd20daa286da087bd06f8e38658de503d7c6a8bac441d8adc528d0ab1466a3c"
       }
     },
     "/apps/cortex/v1/logs/stream": {
@@ -35739,7 +35794,7 @@
           }
         ],
         "x-source": "cortex_api/src/presentation/logs.rs:14",
-        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
+        "x-source-tree-sha256": "5fd20daa286da087bd06f8e38658de503d7c6a8bac441d8adc528d0ab1466a3c"
       }
     },
     "/apps/cortex/v1/memory-graph": {
@@ -35862,7 +35917,7 @@
           "Upstream Hippocampus node/edge metadata fields vary by memory type and are passed through."
         ],
         "x-source": "cortex_api/src/presentation/memory_graph.rs:26",
-        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
+        "x-source-tree-sha256": "5fd20daa286da087bd06f8e38658de503d7c6a8bac441d8adc528d0ab1466a3c"
       }
     },
     "/apps/cortex/v1/memory-graph/items": {
@@ -36079,7 +36134,7 @@
         ],
         "x-discovery-gaps": [],
         "x-source": "cortex_api/src/presentation/memory_graph.rs:28",
-        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
+        "x-source-tree-sha256": "5fd20daa286da087bd06f8e38658de503d7c6a8bac441d8adc528d0ab1466a3c"
       }
     },
     "/apps/cortex/v1/memory-graph/nodes/{node_id}": {
@@ -36176,7 +36231,7 @@
         ],
         "x-discovery-gaps": [],
         "x-source": "cortex_api/src/presentation/memory_graph.rs:29",
-        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
+        "x-source-tree-sha256": "5fd20daa286da087bd06f8e38658de503d7c6a8bac441d8adc528d0ab1466a3c"
       },
       "get": {
         "description": "GET /memory-graph/nodes/{node_id}. This operation belongs to cortex. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nCortex Rust v2. The gateway owns authentication and supplies identity. Requests stay JSON except multipart file uploads. Model context format does not change the HTTP contract.",
@@ -36309,7 +36364,7 @@
           "Upstream Hippocampus node/edge metadata fields vary by memory type and are passed through."
         ],
         "x-source": "cortex_api/src/presentation/memory_graph.rs:29",
-        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
+        "x-source-tree-sha256": "5fd20daa286da087bd06f8e38658de503d7c6a8bac441d8adc528d0ab1466a3c"
       }
     },
     "/apps/cortex/v1/memory-graph/overview": {
@@ -36521,7 +36576,7 @@
         ],
         "x-discovery-gaps": [],
         "x-source": "cortex_api/src/presentation/memory_graph.rs:27",
-        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
+        "x-source-tree-sha256": "5fd20daa286da087bd06f8e38658de503d7c6a8bac441d8adc528d0ab1466a3c"
       }
     },
     "/apps/cortex/v1/models": {
@@ -36580,7 +36635,7 @@
           }
         ],
         "x-source": "cortex_api/src/presentation/models.rs:15",
-        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
+        "x-source-tree-sha256": "5fd20daa286da087bd06f8e38658de503d7c6a8bac441d8adc528d0ab1466a3c"
       }
     },
     "/apps/cortex/v1/personas": {
@@ -36681,7 +36736,7 @@
           }
         ],
         "x-source": "cortex_api/src/presentation/personas.rs:19",
-        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
+        "x-source-tree-sha256": "5fd20daa286da087bd06f8e38658de503d7c6a8bac441d8adc528d0ab1466a3c"
       },
       "post": {
         "description": "POST /personas. This operation belongs to cortex. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nCortex Rust v2. The gateway owns authentication and supplies identity. Requests stay JSON except multipart file uploads. Model context format does not change the HTTP contract.",
@@ -36791,7 +36846,7 @@
         ],
         "x-discovery-gaps": [],
         "x-source": "cortex_api/src/presentation/personas.rs:19",
-        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
+        "x-source-tree-sha256": "5fd20daa286da087bd06f8e38658de503d7c6a8bac441d8adc528d0ab1466a3c"
       }
     },
     "/apps/cortex/v1/personas/schemas/{type}": {
@@ -36905,7 +36960,7 @@
         ],
         "x-discovery-gaps": [],
         "x-source": "cortex_api/src/presentation/personas.rs:20",
-        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
+        "x-source-tree-sha256": "5fd20daa286da087bd06f8e38658de503d7c6a8bac441d8adc528d0ab1466a3c"
       }
     },
     "/apps/cortex/v1/personas/{persona_id}": {
@@ -37002,7 +37057,7 @@
         ],
         "x-discovery-gaps": [],
         "x-source": "cortex_api/src/presentation/personas.rs:21",
-        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
+        "x-source-tree-sha256": "5fd20daa286da087bd06f8e38658de503d7c6a8bac441d8adc528d0ab1466a3c"
       },
       "get": {
         "description": "GET /personas/{persona_id}. This operation belongs to cortex. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nCortex Rust v2. The gateway owns authentication and supplies identity. Requests stay JSON except multipart file uploads. Model context format does not change the HTTP contract.",
@@ -37076,7 +37131,7 @@
           }
         ],
         "x-source": "cortex_api/src/presentation/personas.rs:21",
-        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
+        "x-source-tree-sha256": "5fd20daa286da087bd06f8e38658de503d7c6a8bac441d8adc528d0ab1466a3c"
       },
       "patch": {
         "description": "PATCH /personas/{persona_id}. This operation belongs to cortex. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nCortex Rust v2. The gateway owns authentication and supplies identity. Requests stay JSON except multipart file uploads. Model context format does not change the HTTP contract.",
@@ -37169,7 +37224,7 @@
           }
         ],
         "x-source": "cortex_api/src/presentation/personas.rs:21",
-        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
+        "x-source-tree-sha256": "5fd20daa286da087bd06f8e38658de503d7c6a8bac441d8adc528d0ab1466a3c"
       }
     },
     "/apps/cortex/v1/remote/sessions": {
@@ -37267,7 +37322,7 @@
         ],
         "x-discovery-gaps": [],
         "x-source": "cortex_api/src/presentation/remote_cli.rs:113",
-        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
+        "x-source-tree-sha256": "5fd20daa286da087bd06f8e38658de503d7c6a8bac441d8adc528d0ab1466a3c"
       },
       "post": {
         "description": "POST /remote/sessions. This operation belongs to cortex. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nCortex Rust v2. The gateway owns authentication and supplies identity. Requests stay JSON except multipart file uploads. Model context format does not change the HTTP contract.",
@@ -37372,7 +37427,7 @@
         ],
         "x-discovery-gaps": [],
         "x-source": "cortex_api/src/presentation/remote_cli.rs:113",
-        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
+        "x-source-tree-sha256": "5fd20daa286da087bd06f8e38658de503d7c6a8bac441d8adc528d0ab1466a3c"
       }
     },
     "/apps/cortex/v1/remote/sessions/{id}": {
@@ -37461,7 +37516,7 @@
         ],
         "x-discovery-gaps": [],
         "x-source": "cortex_api/src/presentation/remote_cli.rs:117",
-        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
+        "x-source-tree-sha256": "5fd20daa286da087bd06f8e38658de503d7c6a8bac441d8adc528d0ab1466a3c"
       }
     },
     "/apps/cortex/v1/remote/sessions/{id}/approvals/{approval_id}": {
@@ -37595,7 +37650,7 @@
         ],
         "x-discovery-gaps": [],
         "x-source": "cortex_api/src/presentation/remote_cli.rs:125",
-        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
+        "x-source-tree-sha256": "5fd20daa286da087bd06f8e38658de503d7c6a8bac441d8adc528d0ab1466a3c"
       }
     },
     "/apps/cortex/v1/remote/sessions/{id}/cancel": {
@@ -37718,7 +37773,7 @@
         ],
         "x-discovery-gaps": [],
         "x-source": "cortex_api/src/presentation/remote_cli.rs:129",
-        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
+        "x-source-tree-sha256": "5fd20daa286da087bd06f8e38658de503d7c6a8bac441d8adc528d0ab1466a3c"
       }
     },
     "/apps/cortex/v1/remote/sessions/{id}/commands": {
@@ -37804,7 +37859,7 @@
           }
         ],
         "x-source": "cortex_api/src/presentation/remote_cli.rs:119",
-        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
+        "x-source-tree-sha256": "5fd20daa286da087bd06f8e38658de503d7c6a8bac441d8adc528d0ab1466a3c"
       }
     },
     "/apps/cortex/v1/remote/sessions/{id}/events": {
@@ -37978,7 +38033,7 @@
           }
         ],
         "x-source": "cortex_api/src/presentation/remote_cli.rs:120",
-        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
+        "x-source-tree-sha256": "5fd20daa286da087bd06f8e38658de503d7c6a8bac441d8adc528d0ab1466a3c"
       },
       "post": {
         "description": "Append a typed event to the owner-authorized remote CLI session. A `progress` event may carry `cli_commands_v1` with the versioned `command_catalog`, or `cli_command_result_v1` with a positive same-session `command_id`, status `completed`, `failed`, or `unsupported`, and optional version 1 `command_result.text` (up to 16 KiB UTF-8). The result text preserves multiline command output; `message` remains a short single-line label. These event shapes are also sent on the GET event stream.",
@@ -38184,7 +38239,7 @@
           }
         ],
         "x-source": "cortex_api/src/presentation/remote_cli.rs:120",
-        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
+        "x-source-tree-sha256": "5fd20daa286da087bd06f8e38658de503d7c6a8bac441d8adc528d0ab1466a3c"
       }
     },
     "/apps/cortex/v1/remote/sessions/{id}/heartbeat": {
@@ -38264,7 +38319,7 @@
           }
         ],
         "x-source": "cortex_api/src/presentation/remote_cli.rs:118",
-        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
+        "x-source-tree-sha256": "5fd20daa286da087bd06f8e38658de503d7c6a8bac441d8adc528d0ab1466a3c"
       }
     },
     "/apps/cortex/v1/remote/sessions/{id}/prompts": {
@@ -38387,7 +38442,7 @@
         ],
         "x-discovery-gaps": [],
         "x-source": "cortex_api/src/presentation/remote_cli.rs:124",
-        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
+        "x-source-tree-sha256": "5fd20daa286da087bd06f8e38658de503d7c6a8bac441d8adc528d0ab1466a3c"
       }
     },
     "/apps/cortex/v1/remote/sessions/{remote_session_id}/outputs/{chat_session_id}/{output_id}/actions": {
@@ -38521,7 +38576,7 @@
           }
         ],
         "x-source": "cortex_api/src/presentation/agent_runs.rs:339",
-        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
+        "x-source-tree-sha256": "5fd20daa286da087bd06f8e38658de503d7c6a8bac441d8adc528d0ab1466a3c"
       }
     },
     "/apps/cortex/v1/remote/sessions/{remote_session_id}/outputs/{chat_session_id}/{output_id}/actions/{action_id}": {
@@ -38617,7 +38672,7 @@
           }
         ],
         "x-source": "cortex_api/src/presentation/agent_runs.rs:343",
-        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
+        "x-source-tree-sha256": "5fd20daa286da087bd06f8e38658de503d7c6a8bac441d8adc528d0ab1466a3c"
       }
     },
     "/apps/cortex/v1/remote/sessions/{remote_session_id}/outputs/{chat_session_id}/{output_id}/actions/{action_id}/answer": {
@@ -38738,7 +38793,7 @@
           }
         ],
         "x-source": "cortex_api/src/presentation/agent_runs.rs:347",
-        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
+        "x-source-tree-sha256": "5fd20daa286da087bd06f8e38658de503d7c6a8bac441d8adc528d0ab1466a3c"
       }
     },
     "/apps/cortex/v1/remote/sessions/{remote_session_id}/outputs/{chat_session_id}/{output_id}/actions/{action_id}/claim": {
@@ -38859,7 +38914,7 @@
           }
         ],
         "x-source": "cortex_api/src/presentation/agent_runs.rs:351",
-        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
+        "x-source-tree-sha256": "5fd20daa286da087bd06f8e38658de503d7c6a8bac441d8adc528d0ab1466a3c"
       }
     },
     "/apps/cortex/v1/remote/sessions/{remote_session_id}/outputs/{chat_session_id}/{output_id}/children": {
@@ -38993,7 +39048,7 @@
           }
         ],
         "x-source": "cortex_api/src/presentation/agent_runs.rs:327",
-        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
+        "x-source-tree-sha256": "5fd20daa286da087bd06f8e38658de503d7c6a8bac441d8adc528d0ab1466a3c"
       }
     },
     "/apps/cortex/v1/remote/sessions/{remote_session_id}/outputs/{chat_session_id}/{output_id}/children/{child_id}": {
@@ -39090,7 +39145,7 @@
           "Response data is built by Cortex code; detailed data shape requires central review."
         ],
         "x-source": "cortex_api/src/presentation/agent_runs.rs:331",
-        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
+        "x-source-tree-sha256": "5fd20daa286da087bd06f8e38658de503d7c6a8bac441d8adc528d0ab1466a3c"
       }
     },
     "/apps/cortex/v1/remote/sessions/{remote_session_id}/outputs/{chat_session_id}/{output_id}/children/{child_id}/events": {
@@ -39192,12 +39247,12 @@
           }
         ],
         "x-source": "cortex_api/src/presentation/agent_runs.rs:335",
-        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
+        "x-source-tree-sha256": "5fd20daa286da087bd06f8e38658de503d7c6a8bac441d8adc528d0ab1466a3c"
       }
     },
     "/apps/cortex/v1/remote/sessions/{session_id}/children": {
       "post": {
-        "description": "POST /remote/sessions/{session_id}/children. This operation belongs to cortex. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nCortex Rust v2. The gateway owns authentication and supplies identity. Requests stay JSON except multipart file uploads. Model context format does not change the HTTP contract.",
+        "description": "Create a child run for the authenticated Remote CLI session. Child chats created by these runs are automatically classified in CLI history; this request does not accept a `chat_origin` field.",
         "operationId": "cortex_post__remote_sessions__session_id__children",
         "parameters": [
           {
@@ -39286,7 +39341,7 @@
           }
         ],
         "x-source": "cortex_api/src/presentation/agent_runs.rs:165",
-        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
+        "x-source-tree-sha256": "5fd20daa286da087bd06f8e38658de503d7c6a8bac441d8adc528d0ab1466a3c"
       }
     },
     "/apps/cortex/v1/remote/sessions/{session_id}/children/{child_id}": {
@@ -39364,7 +39419,7 @@
           }
         ],
         "x-source": "cortex_api/src/presentation/agent_runs.rs:166",
-        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
+        "x-source-tree-sha256": "5fd20daa286da087bd06f8e38658de503d7c6a8bac441d8adc528d0ab1466a3c"
       }
     },
     "/apps/cortex/v1/remote/sessions/{session_id}/children/{child_id}/actions": {
@@ -39467,7 +39522,7 @@
           }
         ],
         "x-source": "cortex_api/src/presentation/agent_runs.rs:178",
-        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
+        "x-source-tree-sha256": "5fd20daa286da087bd06f8e38658de503d7c6a8bac441d8adc528d0ab1466a3c"
       }
     },
     "/apps/cortex/v1/remote/sessions/{session_id}/children/{child_id}/actions/{action_id}/answer": {
@@ -39579,7 +39634,7 @@
           }
         ],
         "x-source": "cortex_api/src/presentation/agent_runs.rs:182",
-        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
+        "x-source-tree-sha256": "5fd20daa286da087bd06f8e38658de503d7c6a8bac441d8adc528d0ab1466a3c"
       }
     },
     "/apps/cortex/v1/remote/sessions/{session_id}/children/{child_id}/cancel": {
@@ -39669,7 +39724,7 @@
           }
         ],
         "x-source": "cortex_api/src/presentation/agent_runs.rs:174",
-        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
+        "x-source-tree-sha256": "5fd20daa286da087bd06f8e38658de503d7c6a8bac441d8adc528d0ab1466a3c"
       }
     },
     "/apps/cortex/v1/remote/sessions/{session_id}/children/{child_id}/events": {
@@ -39753,7 +39808,7 @@
           }
         ],
         "x-source": "cortex_api/src/presentation/agent_runs.rs:170",
-        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
+        "x-source-tree-sha256": "5fd20daa286da087bd06f8e38658de503d7c6a8bac441d8adc528d0ab1466a3c"
       },
       "post": {
         "description": "POST /remote/sessions/{session_id}/children/{child_id}/events. This operation belongs to cortex. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nCortex Rust v2. The gateway owns authentication and supplies identity. Requests stay JSON except multipart file uploads. Model context format does not change the HTTP contract.",
@@ -39854,7 +39909,7 @@
           }
         ],
         "x-source": "cortex_api/src/presentation/agent_runs.rs:170",
-        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
+        "x-source-tree-sha256": "5fd20daa286da087bd06f8e38658de503d7c6a8bac441d8adc528d0ab1466a3c"
       }
     },
     "/apps/cortex/v1/telemetry/events": {
@@ -39932,7 +39987,7 @@
           }
         ],
         "x-source": "cortex_api/src/presentation/telemetry_reads.rs:20",
-        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
+        "x-source-tree-sha256": "5fd20daa286da087bd06f8e38658de503d7c6a8bac441d8adc528d0ab1466a3c"
       }
     },
     "/apps/cortex/v1/telemetry/stats": {
@@ -39994,7 +40049,7 @@
           }
         ],
         "x-source": "cortex_api/src/presentation/telemetry_reads.rs:19",
-        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
+        "x-source-tree-sha256": "5fd20daa286da087bd06f8e38658de503d7c6a8bac441d8adc528d0ab1466a3c"
       }
     },
     "/apps/cortex/v1/telemetry/timing": {
@@ -40056,7 +40111,7 @@
           }
         ],
         "x-source": "cortex_api/src/presentation/telemetry_reads.rs:18",
-        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
+        "x-source-tree-sha256": "5fd20daa286da087bd06f8e38658de503d7c6a8bac441d8adc528d0ab1466a3c"
       }
     },
     "/apps/cortex/v1/telemetry/usage": {
@@ -40115,7 +40170,7 @@
           }
         ],
         "x-source": "cortex_api/src/presentation/telemetry.rs:27",
-        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
+        "x-source-tree-sha256": "5fd20daa286da087bd06f8e38658de503d7c6a8bac441d8adc528d0ab1466a3c"
       }
     },
     "/apps/cortex/v1/voice/transcriptions": {
@@ -40226,7 +40281,7 @@
           }
         ],
         "x-source": "cortex_api/src/presentation/files.rs:29",
-        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
+        "x-source-tree-sha256": "5fd20daa286da087bd06f8e38658de503d7c6a8bac441d8adc528d0ab1466a3c"
       }
     },
     "/apps/domain/v1/categories": {

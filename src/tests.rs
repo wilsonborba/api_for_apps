@@ -767,6 +767,19 @@ async fn documentation_assets_support_gzip_and_identity() {
 }
 
 #[test]
+fn packaged_oauth_spec_matches_gateway_release_and_runtime_description() {
+    let spec: Value =
+        serde_json::from_str(include_str!("presentation/assets/openapi.json")).unwrap();
+    let descriptions: Value =
+        serde_json::from_str(include_str!("presentation/assets/descriptions.json")).unwrap();
+    assert_eq!(spec["info"]["version"], env!("CARGO_PKG_VERSION"));
+    assert_eq!(
+        spec["paths"]["/user/sync/v1/oauth/start"]["post"]["description"],
+        descriptions["POST /user/sync/v1/oauth/start"]["description"]
+    );
+}
+
+#[test]
 fn annotations_app_distribution_routes_are_public_read_only() {
     let defaults: Value = serde_json::from_str(include_str!("core/defaults.json")).unwrap();
     let settings = core::settings::Settings {

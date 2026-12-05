@@ -1526,26 +1526,37 @@ if cli_descriptor_key in components:
 if cli_result_key in components:
  components[cli_result_key]['properties']['version']={'type':'integer','const':1}
  components[cli_result_key]['properties']['text']={'type':'string','minLength':1,'maxLength':16384,'x-maxUtf8Bytes':16384,'description':'Multiline output permits line-feed and tab; other control characters are rejected.'}
+optional_turn_id={'anyOf':[{'type':'string'},{'type':'null'}],'description':'Optional turn identifier associated with this event.'}
 cli_event_schema={'type':'object','required':['stage','message','command_catalog'],'additionalProperties':False,'properties':{
  'stage':{'type':'string','const':'cli_commands_v1'},
  'message':{'type':'string','const':'CLI commands available'},
+ 'turn_id':optional_turn_id,
  'command_catalog':cli_catalog_ref}}
 cli_result_event_schema={'type':'object','required':['stage','message','command_id','status'],'additionalProperties':False,'properties':{
  'stage':{'type':'string','const':'cli_command_result_v1'},
  'message':{'type':'string','maxLength':256,'x-maxUtf8Bytes':256,'x-singleLine':True,'description':'Short single-line status label.'},
+ 'turn_id':optional_turn_id,
  'command_id':{'type':'integer','minimum':1,'maximum':9223372036854775807},
  'status':{'type':'string','enum':['completed','failed','unsupported']},
  'command_result':cli_result_ref}}
-other_progress_payload={'type':'object','description':'Payload for other RemoteEventKind variants.','not':{'anyOf':[
- {'required':['stage'],'properties':{'stage':{'const':'cli_commands_v1'}}},
- {'required':['stage'],'properties':{'stage':{'const':'cli_command_result_v1'}}}]}}
+reserved_cli_payload={'anyOf':[
+ {'type':'object','required':['stage'],'properties':{'stage':{'const':'cli_commands_v1'}}},
+ {'type':'object','required':['stage'],'properties':{'stage':{'const':'cli_command_result_v1'}}},
+ {'type':'object','required':['command_catalog']},
+ {'type':'object','required':['command_result']}]}
+other_progress_payload={'description':'Any JSON payload for ordinary progress events, excluding fields and stage names reserved for the typed CLI payloads.','not':reserved_cli_payload}
 cli_progress_payload={'oneOf':[cli_event_schema,cli_result_event_schema,other_progress_payload]}
 post_cli_req='Cortex_src_presentation_remote_cli_PostCliEventReq'
 remote_cli_event='Cortex_src_domain_services_remote_cli_RemoteCliEvent'
-if post_cli_req in components and 'payload' in components[post_cli_req].get('properties',{}):
- components[post_cli_req]['properties']['payload']=cli_progress_payload
-if remote_cli_event in components and 'payload' in components[remote_cli_event].get('properties',{}):
- components[remote_cli_event]['properties']['payload']=cli_progress_payload
+for event_schema in (post_cli_req,remote_cli_event):
+ if event_schema not in components or 'payload' not in components[event_schema].get('properties',{}):continue
+ # Keep ordinary RemoteEventKind payloads wire-compatible with serde_json::Value.
+ # Only Progress opts into the two strict typed contracts; reserved stage/data
+ # markers are rejected for every other event kind by the producer validator.
+ components[event_schema].setdefault('allOf',[]).append({
+  'if':{'required':['kind'],'properties':{'kind':{'const':'progress'}}},
+  'then':{'properties':{'payload':cli_progress_payload}},
+  'else':{'properties':{'payload':{'not':reserved_cli_payload}}}})
 for method in ('post','get'):
  path='/apps/cortex/v1/remote/sessions/{id}/events'
  if path in operations and method in operations[path]:

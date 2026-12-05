@@ -310,7 +310,11 @@ pub fn refresh(mut spec: Value, workspace: &Path) -> Value {
     {
         for (key, over) in overrides {
             if let Some((method, path)) = key.split_once(' ')
-                && let Some(op) = spec["paths"][path][method.to_lowercase()].as_object_mut()
+                && let Some(op) = spec
+                    .get_mut("paths")
+                    .and_then(|paths| paths.get_mut(path))
+                    .and_then(|methods| methods.get_mut(method.to_lowercase()))
+                    .and_then(Value::as_object_mut)
                 && let Some(over) = over.as_object()
             {
                 op.extend(over.clone());

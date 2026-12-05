@@ -5,38 +5,34 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.1] - 2026-12-05
+
+### 🐛 Bug Fixes
+
+- *(runtime)* Preserve verified source inventory ([`395beb2`](https://github.com/wilsonborba/api_for_apps/commit/395beb2c976b36f790bf59736723f89c4d63461a))
+- *(docs)* Preserve verified source inventories for gateway 1.4.1 ([`125e248`](https://github.com/wilsonborba/api_for_apps/commit/125e2481baf39a95bc52806f1c6c7a643a441510))
+
+### ⚙️ Miscellaneous Tasks
+
+- *(release)* Synchronize gateway 1.4.0 release ([`4eaaa65`](https://github.com/wilsonborba/api_for_apps/commit/4eaaa653574cbfd7eb15524f789c1f42b5315629))
+- *(release)* Integrate gateway 1.4.1 ([`0bcac82`](https://github.com/wilsonborba/api_for_apps/commit/0bcac8299752b4bd55aa0ff2f57ee66a48f5926a))
 ## [1.4.0] - 2026-12-05
-
-### Documentation
-
-- Document Cortex output-bound tool progress and strict tool result/context deferral contracts.
-- Preserve source-backed Cortex remote-session routes declared after Rust test modules.
-- Refresh the central OpenAPI artifact from the frozen producer source pins.
-
-## [unreleased]
-
-- Expose Annotations v2 public, session, and admin gateway routes with streaming, Range, feedback rate limits, and updated central OpenAPI docs (#73).
-
-- Start recording before pausing test time to avoid SQLite pool timeout races (#70).
-
-- Apply support-ticket constraints to new writes without requiring old-row cleanup (#68).
-
-- Strip client access-level and project-admin identity headers on generic proxy routes (#72).
-
-- Add trusted login location and atomic installed-app handoff cancellation (#64).
-
-- Forward the account display name as a trusted Unicode-safe identity header (#71).
 
 ### 🚀 Features
 
+- *(db)* Add the app catalog schema foundation (#57) ([`ef6480d`](https://github.com/wilsonborba/api_for_apps/commit/ef6480ddb969f50e0e1ce14387db59fdba7179f1))
 - *(db)* Merge app catalog foundation (#57) ([`0f84b21`](https://github.com/wilsonborba/api_for_apps/commit/0f84b215706c26d86875861d3f983ecce65e0c32))
 - *(logs)* Add admin streams and bounded app recording (#58) ([`a609d8d`](https://github.com/wilsonborba/api_for_apps/commit/a609d8ddda9b8a7f82f47e7448e2588beddc042f))
 - *(logs)* Merge protected streams and recording (#58) ([`5d925ec`](https://github.com/wilsonborba/api_for_apps/commit/5d925ec70ee1fe2a99d078c9858f169bcfe8ae4d))
 - *(telemetry)* Store frontend errors and usage in relational appdb tables ([`d419aa9`](https://github.com/wilsonborba/api_for_apps/commit/d419aa900678846f835e8c566dffee787892c227))
 - *(auth)* Add the installed-app login handoff (#64) ([`b0d04e5`](https://github.com/wilsonborba/api_for_apps/commit/b0d04e5a81a234670013aae51d36342854118378))
-- *(auth)* Add purpose-bound browser continuation (#65)
-- *(plans)* Add normalized central Free plan catalog (#66)
-- *(waitlist)* Add central waitlist and FK-backed support tickets (#57)
+- *(auth)* Add purpose-bound browser continuation (#65) ([`ffda80e`](https://github.com/wilsonborba/api_for_apps/commit/ffda80e2ca80f3c38bcbc789daa0de850a741b34))
+- *(plans)* Add normalized central Free plan catalog (#66) ([`40e67b9`](https://github.com/wilsonborba/api_for_apps/commit/40e67b9bcfe36b1aa7b9a7282ff7b6091a91c06c))
+- *(waitlist)* Add central waitlist and FK-backed support tickets (#57) ([`e9b52c2`](https://github.com/wilsonborba/api_for_apps/commit/e9b52c25b84aa03b909bbf0c9070b95c78aa2fea))
+- *(identity)* Forward trusted account display names (#71) ([`e787c4d`](https://github.com/wilsonborba/api_for_apps/commit/e787c4d1845a777e1ae188cb3a47d07df15f6cd1))
+- *(annotations)* Expose v2 Annotations gateway routes and update central docs (#73) ([`3ecd5c9`](https://github.com/wilsonborba/api_for_apps/commit/3ecd5c9fc83597ade952cad3f270c750f77a56e3))
+- *(auth)* Register Annotations browser origin for session exchange (#74) ([`9478e2a`](https://github.com/wilsonborba/api_for_apps/commit/9478e2a8c7e1c44d8a245cd3d2366375e8ae34dc))
+- *(proxy)* Allow app release downloads for annotations ([`0e2794a`](https://github.com/wilsonborba/api_for_apps/commit/0e2794ad566dbef87863e2b207d49490fa70e841))
 
 ### 🐛 Bug Fixes
 
@@ -45,31 +41,106 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - *(logs)* Merge complete secret filtering and response contracts (#58) ([`14709eb`](https://github.com/wilsonborba/api_for_apps/commit/14709eb3ba5fb8827bb065811a08b72c7c7c90aa))
 - *(v2)* Read Cortex v2 logs through SSE (#61) ([`dc2f392`](https://github.com/wilsonborba/api_for_apps/commit/dc2f392c5a55d8732d4b088499c3fb8f4985379c))
 - *(v2)* Discover-cortex-rust-contracts (#62) ([`2733d02`](https://github.com/wilsonborba/api_for_apps/commit/2733d02869b392172a85607865e7ea79d4b76ff5))
-- *(v2)* Refresh-final-contract-source-hashes (#62)
+- *(v2)* Refresh-final-contract-source-hashes (#62) ([`de42829`](https://github.com/wilsonborba/api_for_apps/commit/de4282913196f51b09dae92cb6fec117378fa414))
 - *(auth)* Report network refusal and test the Valkey swap path (#64) ([`255e3e1`](https://github.com/wilsonborba/api_for_apps/commit/255e3e1ef3d4e3ffbb36ebd41d6b4e5b619d1ab1))
-- *(auth)* Key the rate limiter by the trusted client IP, not X-Forwarded-For (#69)
+- *(support)* Add the ticket user foreign key to the support constraints (#57) ([`e43991e`](https://github.com/wilsonborba/api_for_apps/commit/e43991ee68aefe85308979ca31fedf6b92303964))
+- *(auth)* Key the rate limiter by the trusted client IP (#69) ([`6d55e42`](https://github.com/wilsonborba/api_for_apps/commit/6d55e421c0c1e35be5dbb7bfaa9a03c4655340ff))
+- *(auth)* Add trusted login location and handoff cancellation (#64) ([`3295b80`](https://github.com/wilsonborba/api_for_apps/commit/3295b801c5da17bab982304922e83e4cf94bae32))
+- *(proxy)* Strip client permission identity headers (#72) ([`210fbf0`](https://github.com/wilsonborba/api_for_apps/commit/210fbf0781079ad1d9c2f5b788809803749f885c))
+- *(db)* Enforce ticket constraints without legacy cleanup (#68) ([`9818990`](https://github.com/wilsonborba/api_for_apps/commit/9818990f7b0c371c91315f34646637d15e5b6134))
+- *(exchange)* Remove personal network origins from public annotations defaults (#74) ([`cf83e96`](https://github.com/wilsonborba/api_for_apps/commit/cf83e965843bf96ef5fe14a76a20dd951c99489f))
+- *(docs)* Reconcile central gateway contracts, access boundaries, and Cortex/Reports docs (#67) ([`4be1605`](https://github.com/wilsonborba/api_for_apps/commit/4be1605c834e803a772760563e993350b71a616a))
+- *(docs#67)* Discover rust certifications routes and update registry to sse ([`47cee3a`](https://github.com/wilsonborba/api_for_apps/commit/47cee3a11b699b4791abceaec8f120283430c0c4))
+- *(docs#67)* Make default workspace resolve canonical directory when run from cache worktree ([`95f89bb`](https://github.com/wilsonborba/api_for_apps/commit/95f89bb315ceb318c089ab9378f372025edf33ce))
+- *(docs#67)* Align prepared study route response DTO with StudyDetail ([`29b36ef`](https://github.com/wilsonborba/api_for_apps/commit/29b36ef857e9fa46f48c6c173c4d1cf298615154))
+- *(docs)* Portable workspace discovery and certifications 43 contracts ([`c184936`](https://github.com/wilsonborba/api_for_apps/commit/c18493616799f959a48e819c37aef6445ee120a3))
+- *(docs#67)* Discover owner quiz summary and complete attempt history filters ([`7afc8e3`](https://github.com/wilsonborba/api_for_apps/commit/7afc8e3d3dff318ad9f72afc7703dfdd0fe9ac44))
+- *(docs#67)* Resolve dangling local schema references and enforce whole-document integrity ([`d379e55`](https://github.com/wilsonborba/api_for_apps/commit/d379e55005baee4a1cd1b553c52035685ed387a5))
+- *(docs#67)* Map annotations instant items to discovered ItemWrite schema ([`deeb113`](https://github.com/wilsonborba/api_for_apps/commit/deeb11368f299856284c81459350dbdd970dce05))
+- *(docs#67)* Map annotations prepared certification route to discovered DTOs ([`ecc5beb`](https://github.com/wilsonborba/api_for_apps/commit/ecc5bebf3dd0aaac999a42496656e9cccc8c4f73))
+- *(docs#67)* Freeze committed openapi artifact with prepared certification route ([`ee122db`](https://github.com/wilsonborba/api_for_apps/commit/ee122dbdb32af5611cbfb12dbbd48492b9b1d19b))
+- *(docs#67)* Document certifications visual jobs, upload, png stream, and deprecate legacy visual ([`ae29879`](https://github.com/wilsonborba/api_for_apps/commit/ae2987940699414a730f30107c98b8e30a71f283))
+- *(docs#67)* Bind accepted notes snapshot 7e97d15 and hash 9db4bdb7 ([`bd9bf36`](https://github.com/wilsonborba/api_for_apps/commit/bd9bf36716aeadf4460bef5f526c1d9c8b0014ed))
+- *(docs#67)* Document visual admission error responses and remove legacy requestBody ([`fcb91b2`](https://github.com/wilsonborba/api_for_apps/commit/fcb91b2cffe95529fb183ec7b6e2ba38129a9b01))
+- *(docs)* Clarify visual upload 400 insertion failure semantics ([`766507b`](https://github.com/wilsonborba/api_for_apps/commit/766507b243d59bcee69be7c8cc40b52c170272f0))
+- *(docs#67)* Match dual JSON and multipart sources request formats ([`bee8ba3`](https://github.com/wilsonborba/api_for_apps/commit/bee8ba3cb61dd72e6c05fe1fda46c8fdc612e304))
+- *(docs#67)* Regenerate openapi spec with accurate UploadSourceBody semantics ([`3b3432b`](https://github.com/wilsonborba/api_for_apps/commit/3b3432b067fdd024a46e1dac52275f838ed7f783))
+- *(docs#67)* Update author question visual GET 200 header to no-store matching backend presentation middleware ([`b9afa65`](https://github.com/wilsonborba/api_for_apps/commit/b9afa65a1758b9a0f6ca4de1766001c70f768cf0))
+- *(docs#67)* Describe schema 2 question visual receipt and pinned-attempt contract ([`1ffae16`](https://github.com/wilsonborba/api_for_apps/commit/1ffae16b79ad2a61986f0dcc067f30d5d4be584e))
+- *(docs#67)* Bind exact visual upload receipt, attempt visual refs, and generator provenance ([`cde998c`](https://github.com/wilsonborba/api_for_apps/commit/cde998c5be3fc5176f20f90f4681363ef9b4ae64))
+- *(docs#67)* Retain accepted V2 routes and parse conditional serde fields ([`f667def`](https://github.com/wilsonborba/api_for_apps/commit/f667defd0c634c7145eef43dfe2f762dfb4d021f))
+- *(docs)* Add required headers to cURL samples, Notes 428 status, and Cortex child error statuses ([`769c3b3`](https://github.com/wilsonborba/api_for_apps/commit/769c3b39490089b307a46ff220ef0ce858093784))
+- *(docs#67)* Add X-CSRF-Token to support cURL samples, map Notes 409/422 without 412, and add Cortex 403/404 statuses ([`b8291e7`](https://github.com/wilsonborba/api_for_apps/commit/b8291e7a41894b65ad23758d75faf51836eff408))
+- *(gateway#67)* Derive trusted x-access-level 1 for key-only admin requests to Certifications ([`1fe5541`](https://github.com/wilsonborba/api_for_apps/commit/1fe554194944b24170cb4f3caf304379a0ea87fa))
+- *(proxy)* Classify app downloads as public routes ([`78e5650`](https://github.com/wilsonborba/api_for_apps/commit/78e5650a920c53f2f007d1eb9721204c3202a16a))
+- *(docs)* Document Annotations app release downloads ([`0f5d098`](https://github.com/wilsonborba/api_for_apps/commit/0f5d098137462f6ee45d26d3e477e2abf2395948))
 
 ### 💼 Other Changes
 
 - Merge remote-tracking branch 'origin/feature/main' into feature/58-log-streams ([`5ebcc29`](https://github.com/wilsonborba/api_for_apps/commit/5ebcc292b39c85d99e7ddace37b7a14459a00152))
 - Add relational frontend telemetry (#59) ([`ac0f81d`](https://github.com/wilsonborba/api_for_apps/commit/ac0f81d14f5673ef639fb3776470187be97c865f))
+- Update screen_trail telemetry documentation (#63) ([`f37179b`](https://github.com/wilsonborba/api_for_apps/commit/f37179b796e5b5305bb484255b8ee490cd3001b3))
+- Add the installed-app login handoff (#64) ([`daa0d7a`](https://github.com/wilsonborba/api_for_apps/commit/daa0d7ad8d7923fc932d953988448d6e1bba41cc))
+- Report network refusal and test the Valkey swap path (#64) ([`52db047`](https://github.com/wilsonborba/api_for_apps/commit/52db047960ae0e79e52857bddf3889451665b59c))
+- Add installed-app browser continuation (#65) ([`9eea1f3`](https://github.com/wilsonborba/api_for_apps/commit/9eea1f32b9274fa1edceee2b1b4c995998b54f6c))
+- Add central Free plan catalog (#66) ([`c534b3e`](https://github.com/wilsonborba/api_for_apps/commit/c534b3e0348ee581c06d055f3d39bcf1e364a68c))
+- Add central waitlist and FK-backed support tickets (#57) ([`9d3cec4`](https://github.com/wilsonborba/api_for_apps/commit/9d3cec4fae5790030b8d52d8f8f7b0861b54ef89))
+- Add the support ticket user foreign key (#57) ([`ee6997d`](https://github.com/wilsonborba/api_for_apps/commit/ee6997d9231182c899690256b1363133a3903cc3))
+- Key the rate limiter by the trusted client IP (#69) ([`3498676`](https://github.com/wilsonborba/api_for_apps/commit/34986760ad1ca0305604be1967258fd70a9d9937))
+- Drop dead rate headers in tests and tools (#69) ([`9198b48`](https://github.com/wilsonborba/api_for_apps/commit/9198b4894584d863ecc121ccb7fcb1ab4d8ff40a))
+- Forward account display names (#71) ([`e71d355`](https://github.com/wilsonborba/api_for_apps/commit/e71d355c8e1bad62e533b5271d2712eeff36554a))
+- Complete login location and cancellation (#64) ([`02d344f`](https://github.com/wilsonborba/api_for_apps/commit/02d344f411b5d9d872a46c7f25957ff5cd77809b))
+- Strip client permission identity headers (#72) ([`170eb21`](https://github.com/wilsonborba/api_for_apps/commit/170eb21903cfd5d5bb0dc775826f78e7f3349848))
+- Enforce ticket constraints on new writes (#68) ([`30f2964`](https://github.com/wilsonborba/api_for_apps/commit/30f29645925285c42fa0f2a72e8a948ecfae7908))
+- Make recording deadline test deterministic (#70) ([`ee8b82f`](https://github.com/wilsonborba/api_for_apps/commit/ee8b82fbe828253dfbb079f6b19724b963e2409a))
+- Expose v2 Annotations gateway routes and central docs (#73) ([`70da4a8`](https://github.com/wilsonborba/api_for_apps/commit/70da4a8176f063070c528f121fcaded9117fe3a4))
+- Merge branch 'feat/74-annotations-exchange-origin' into feature/main ([`e3bc705`](https://github.com/wilsonborba/api_for_apps/commit/e3bc70513c289dff2d1aabdb300a101112f4334a))
+- Merge branch 'fix/74-public-origin-privacy' into feature/main (#74) ([`d49fd73`](https://github.com/wilsonborba/api_for_apps/commit/d49fd7394330ee1407a35edfb8694a27e9657678))
+- Merge branch 'fix/67-central-docs' into feature/main (#67) ([`aa9fed3`](https://github.com/wilsonborba/api_for_apps/commit/aa9fed3ebe3fca5308585139357aea5fe1bce0dd))
+- Integrate verified app download contracts ([`4ce0274`](https://github.com/wilsonborba/api_for_apps/commit/4ce02742db79da7fb9af29589e080d79ef3ff4af))
 
 ### 📚 Documentation
 
+- Record the app catalog foundation (#57) ([`fea5d64`](https://github.com/wilsonborba/api_for_apps/commit/fea5d641f74c648f768ed327b53be4a972ec5e42))
 - *(logs)* Record the stream and retention safety locks (#58) ([`64876da`](https://github.com/wilsonborba/api_for_apps/commit/64876da16d1656764bbb7c6c2e6f9fe7748eabc8))
 - Consolidate unreleased observability changes (#58) ([`95fbd45`](https://github.com/wilsonborba/api_for_apps/commit/95fbd452a376ff7ad394ea72dfa0805ea3874184))
 - *(changelog)* Record relational telemetry changes ([`4389751`](https://github.com/wilsonborba/api_for_apps/commit/438975153cf629f7eca8a9f4596dd1f529cd2198))
+- *(telemetry)* Link screen_trail and transport setup (#63) ([`4a8b217`](https://github.com/wilsonborba/api_for_apps/commit/4a8b21721c021570802798ac73baba302b0a3f51))
+- *(auth)* Document the installed-app handoff contracts (#64) ([`b207b19`](https://github.com/wilsonborba/api_for_apps/commit/b207b196b48741dccd8603a8bbea2d5021585dcb))
+- *(changelog)* Record the installed-app login handoff (#64) ([`a8e186b`](https://github.com/wilsonborba/api_for_apps/commit/a8e186bfa2e45f3a7b7db3da089fd0fe4798443b))
+- *(auth)* Document the network refusal answer and Valkey tests (#64) ([`9f9ae24`](https://github.com/wilsonborba/api_for_apps/commit/9f9ae24970e03fccc132ed0cef997fa00b1aa068))
+- *(changelog)* Record the handoff review fixes (#64) ([`148a4e1`](https://github.com/wilsonborba/api_for_apps/commit/148a4e17c28ea300ccbf08fee605099dfe8b56a6))
+- *(changelog)* Record the trusted rate limit client IP (#69) ([`45b1212`](https://github.com/wilsonborba/api_for_apps/commit/45b12129f8384e5d41b7e336e27d2acb4a0f5d3c))
+- *(#67)* Refresh gateway OpenAPI specs and pending-review route docs ([`2feb861`](https://github.com/wilsonborba/api_for_apps/commit/2feb861f6772d9d3f5917a724cffa9481d1ac13d))
+- *(#67)* Refresh gateway OpenAPI specs from accepted and held source trees ([`5be5b4a`](https://github.com/wilsonborba/api_for_apps/commit/5be5b4a63fee816eccc360c3ba815f8d8203582f))
+- *(gateway)* Pin accepted certifications source and eliminate private fallback paths ([`eb579e8`](https://github.com/wilsonborba/api_for_apps/commit/eb579e873066087a45a09484c728c0973fbb83d8))
+- *(gateway)* Resolve Cortex and consumer response contracts ([`f108358`](https://github.com/wilsonborba/api_for_apps/commit/f10835826656a4efdfe72d83d203569365a48432))
+- *(gateway#67)* Refresh reviewed OpenAPI artifact ([`e81faad`](https://github.com/wilsonborba/api_for_apps/commit/e81faadb7dcb75e48c0b4e2926730f5b68a55147))
+- Integrate reviewed API artifact and source fixes ([`49087a3`](https://github.com/wilsonborba/api_for_apps/commit/49087a358b0231bbffc1414582b2d8c828a77398))
+- *(gateway)* Add Cortex tool contracts ([`89d28fb`](https://github.com/wilsonborba/api_for_apps/commit/89d28fba0beb3e431dac04a075ac2a2364b87cde))
+- *(gateway)* Use exact heartbeat receipt ([`5973f01`](https://github.com/wilsonborba/api_for_apps/commit/5973f01df8952ff6827bc2431b529c0998e12927))
+- *(gateway)* Integrate Cortex agent contracts for 1.4.0 ([`bf2ce23`](https://github.com/wilsonborba/api_for_apps/commit/bf2ce23f863620eb74226f976e9f10d9a69cf4b5))
 
 ### 🧪 Testing
 
 - *(logs)* Hide expired rows before the next purge tick (#58) ([`1d4bb84`](https://github.com/wilsonborba/api_for_apps/commit/1d4bb849d46769176ac373a7c4630b21a5a270aa))
+- *(auth)* Drop the dead X-Forwarded-For rate key and use the tunnel header in tools (#69) ([`12f4811`](https://github.com/wilsonborba/api_for_apps/commit/12f481197465bd6600db8fe1784c97d30c665275))
+- *(logs)* Pause time after recording startup (#70) ([`b54d550`](https://github.com/wilsonborba/api_for_apps/commit/b54d550c1093862638e22d9a98a2f936bb8db837))
+- *(proxy)* Format and clean method assertions ([`6014460`](https://github.com/wilsonborba/api_for_apps/commit/6014460fbe046774f3e3f308a4c26e8bf9cd9ce8))
 
 ### ⚙️ Miscellaneous Tasks
 
+- *(release)* Synchronize v1.3.0 back to development ([`8c98971`](https://github.com/wilsonborba/api_for_apps/commit/8c989713f99e47b324070250bf7ea9af6659e297))
 - *(release)* Synchronize v1.3.0 back to feature main ([`a7ef9a9`](https://github.com/wilsonborba/api_for_apps/commit/a7ef9a9c2b11a48fe8fd8cb050687884fd18d64f))
 - Synchronize app catalog with the completed release ([`107bf9d`](https://github.com/wilsonborba/api_for_apps/commit/107bf9db3b41e8aacb30cc8ce7070afc38b973d0))
 - *(v2)* Merge #61 read Cortex v2 logs through SSE ([`3b2d9f9`](https://github.com/wilsonborba/api_for_apps/commit/3b2d9f911bb62bf74d5c473fe7ddac81d0cf4871))
 - *(v2)* Merge #62 discover-cortex-rust-contracts ([`054168b`](https://github.com/wilsonborba/api_for_apps/commit/054168bca6dc6b973b3db35a67d03ffac95318ea))
+- *(v2)* Merge #62 refresh-final-contract-source-hashes ([`1cd2dd8`](https://github.com/wilsonborba/api_for_apps/commit/1cd2dd85bed3a35dbc837baf94fe0c76b36c17b0))
+- *(release)* Integrate gateway 1.4.0 ([`805b291`](https://github.com/wilsonborba/api_for_apps/commit/805b291d187167436e3216b35ed7935e1bf93b2d))
+- *(release)* Prepare gateway 1.4.0 stable release ([`b32959b`](https://github.com/wilsonborba/api_for_apps/commit/b32959b945b3126015d59beed81f5a9b9fb94425))
+- *(release)* Synchronize v1.3.0 back to release/main ([`d5ead8c`](https://github.com/wilsonborba/api_for_apps/commit/d5ead8c494786cb542d310f0050ddfea5cddd3ab))
+- *(release)* Preserve gateway release branch history ([`fcad6e1`](https://github.com/wilsonborba/api_for_apps/commit/fcad6e19446a437c097fa0d959a10f25e618f0d6))
+- *(release)* Release gateway v1.4.0 ([`1a2482f`](https://github.com/wilsonborba/api_for_apps/commit/1a2482ff15375edf6ecdc1d54f582824f69bcd07))
 ## [1.3.0] - 2026-10-26
 
 ### 🚀 Features
@@ -81,7 +152,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Merge Annotations gateway integration (#55) ([`ff6845c`](https://github.com/wilsonborba/api_for_apps/commit/ff6845ccee20708dc0728876dd785fd5f0cadda6))
 - Allow public removal of Annotations Instant Share items (#56) ([`2ddd62f`](https://github.com/wilsonborba/api_for_apps/commit/2ddd62f5c345d7d365dfa4bb057f55bd63475116))
 - Merge public Instant Share item removal route (#56) ([`9122e25`](https://github.com/wilsonborba/api_for_apps/commit/9122e25dfcf3d4763980aa98268933fa7ff4354c))
-- *(db)* Add the app catalog schema foundation (#57) ([`ef6480d`](https://github.com/wilsonborba/api_for_apps/commit/ef6480ddb969f50e0e1ce14387db59fdba7179f1))
 
 ### 🐛 Bug Fixes
 
@@ -91,10 +161,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - *(proxy)* Merge credential stripping at the gateway boundary (#25) ([`5c8e5e5`](https://github.com/wilsonborba/api_for_apps/commit/5c8e5e5f98ea3408a238069ec3b579457f0515ac))
 - *(auth)* Compare admin key and CSRF tokens in constant time (#26) ([`98dc66f`](https://github.com/wilsonborba/api_for_apps/commit/98dc66fa6fcc18c5f05103f47b074d29bbea09b8))
 - *(auth)* Merge constant-time secret comparison (#26) ([`160271c`](https://github.com/wilsonborba/api_for_apps/commit/160271c4c9554eb65b491f127f6a5bacd10a055c))
-
-### 📚 Documentation
-
-- Record the app catalog foundation (#57) ([`fea5d64`](https://github.com/wilsonborba/api_for_apps/commit/fea5d641f74c648f768ed327b53be4a972ec5e42))
 
 ### 🧪 Testing
 

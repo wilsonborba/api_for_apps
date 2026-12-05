@@ -2596,6 +2596,8 @@
     "x-discovery-gaps": []
   },
   "POST /apps/cortex/v1/remote/sessions/{id}/events": {
+    "summary": "Record a remote CLI event",
+    "description": "Append a typed event to the owner-authorized remote CLI session. A `progress` event may carry `cli_commands_v1` with the versioned `command_catalog`, or `cli_command_result_v1` with a positive same-session `command_id`, status `completed`, `failed`, or `unsupported`, and optional version 1 `command_result.text` (up to 16 KiB UTF-8). The result text preserves multiline command output; `message` remains a short single-line label. These event shapes are also sent on the GET event stream.",
     "responses": {
       "201": {
         "content": {
@@ -3509,5 +3511,13 @@
       }
     ],
     "x-discovery-gaps": []
+  },
+  "POST /apps/cortex/v1/voice/transcriptions": {
+    "summary": "Transcribe an audio upload without saving it",
+    "description": "Send one audio file with `app_id` as multipart form data. The gateway supplies the authenticated caller identity. A successful response is HTTP 200 with `data.text`. This endpoint returns text only: it does not create a file or memory record. Empty/no-speech input returns 422 (process 1063). Other documented failures are 400 invalid input, 403 authorization failure, 413 size or duration limit, 415 unsupported media, and 503 worker/service unavailable."
+  },
+  "GET /apps/cortex/v1/remote/sessions/{id}/events": {
+    "summary": "Stream remote CLI control events",
+    "description": "Open the owner-authorized server-sent event stream for remote CLI control events. Each SSE data frame is a serialized remote event. Progress events expose the same versioned `cli_commands_v1` command catalog and `cli_command_result_v1` result payload accepted by the POST event operation; see its typed payload schemas. Reconnect with the documented cursor to resume events."
   }
 }

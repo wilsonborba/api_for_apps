@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### 🐛 Bug Fixes
 
 - *(docs)* Refresh reports producer source inventory ([`aae188c`](https://github.com/wilsonborba/api_for_apps/commit/aae188cef47219ebfff88cc62df780b898800a0a))
+- *(runtime)* Exclude gateway-owned ops from producer inventory ([`66daae1`](https://github.com/wilsonborba/api_for_apps/commit/66daae1ba115e6bd2967ba071414a706644b8a67))
 
 ### ⚙️ Miscellaneous Tasks
 

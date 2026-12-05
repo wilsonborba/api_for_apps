@@ -275,6 +275,59 @@ fn central_runtime_keeps_verified_build_inventory_without_scanning_client_routes
 }
 
 #[test]
+fn central_runtime_ignores_gateway_owned_namespace_ops_for_reports_inventory() {
+    let workspace = std::env::temp_dir().join(format!(
+        "asodya-verified-reports-inventory-{}",
+        uuid::Uuid::new_v4()
+    ));
+    let repo = workspace.join("reports");
+    let router = repo.join("engine/src/presentation/api/server.rs");
+    let client = repo.join("engine/src/domain/clients/provider.rs");
+    std::fs::create_dir_all(router.parent().unwrap()).unwrap();
+    std::fs::create_dir_all(client.parent().unwrap()).unwrap();
+    std::fs::write(
+        &router,
+        "pub fn router() { Router::new().route(\"/projects/{project}/templates\", get(discover)); }\n",
+    )
+    .unwrap();
+    std::fs::write(
+        &client,
+        "fn configured_client() { Router::new().route(\"/api/generate\", post(generate)); }\n#[cfg(test)] mod tests { fn fake_router() { Router::new().route(\"/jobs/{job}\", get(fake)); } }\n",
+    )
+    .unwrap();
+    let snapshot = crate::dal::local::source_inventory::read(&repo, "rs").unwrap();
+    let hash = snapshot.sha256;
+    let producer_path = "/apps/reports/v1/projects/{project}/templates";
+    let gateway_path = "/apps/reports/v1/logs/stream";
+    let gateway_operation = json!({
+        "operationId":"gateway_get__apps_reports_v1_logs_stream",
+        "tags":["gateway"],
+        "x-source":"api_for_apps/src/presentation/logs.rs",
+        "summary":"Stream gateway logs",
+        "responses":{"200":{"description":"Live gateway log stream"}}
+    });
+    let mut base = json!({"paths":{}});
+    base["paths"][producer_path]["get"] = json!({
+        "operationId":"reports_global_template_discovery",
+        "tags":["reports"],
+        "x-source":"reports/engine/src/presentation/api/server.rs:1",
+        "x-source-tree-sha256":hash.clone(),
+        "responses":{"200":{"description":"Current Reports template catalog"}}
+    });
+    base["paths"][gateway_path]["get"] = gateway_operation.clone();
+
+    let refreshed = domain::documentation::refresh(base, &workspace);
+    assert_eq!(
+        refreshed["paths"][producer_path]["get"]["x-source-current-sha256"],
+        hash
+    );
+    assert_eq!(refreshed["paths"][gateway_path]["get"], gateway_operation);
+    assert!(refreshed["paths"]["/apps/reports/v1/api/generate"].is_null());
+    assert!(refreshed["paths"]["/apps/reports/v1/jobs/{job}"].is_null());
+    std::fs::remove_dir_all(workspace).unwrap();
+}
+
+#[test]
 fn runtime_overrides_do_not_create_missing_paths_or_methods() {
     let workspace =
         std::env::temp_dir().join(format!("asodya-override-test-{}", uuid::Uuid::new_v4()));

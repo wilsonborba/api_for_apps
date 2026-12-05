@@ -181,6 +181,9 @@ pub fn refresh(mut spec: Value, workspace: &Path) -> Value {
             }
         };
         let app_prefix = format!("/apps/{app}/v1");
+        // A gateway-owned operation can live under an application's namespace
+        // (for example, the gateway log stream under Reports). Use its gateway
+        // tag and gateway source path to keep it out of that producer's inventory.
         let published: Vec<(String, String, Option<String>)> = spec["paths"]
             .as_object()
             .into_iter()
@@ -188,15 +191,26 @@ pub fn refresh(mut spec: Value, workspace: &Path) -> Value {
             .filter(|(path, _)| path.starts_with(&app_prefix))
             .flat_map(|(path, methods)| {
                 methods.as_object().into_iter().flat_map(move |methods| {
-                    methods.iter().map(move |(method, operation)| {
-                        (
-                            path.clone(),
-                            method.clone(),
-                            operation["x-source-tree-sha256"]
+                    methods
+                        .iter()
+                        .filter(|(_, operation)| {
+                            let gateway_tagged = operation["tags"].as_array().is_some_and(|tags| {
+                                tags.iter().any(|tag| tag.as_str() == Some("gateway"))
+                            });
+                            let gateway_source = operation["x-source"]
                                 .as_str()
-                                .map(str::to_owned),
-                        )
-                    })
+                                .is_some_and(|source| source.starts_with("api_for_apps/"));
+                            !(gateway_tagged && gateway_source)
+                        })
+                        .map(move |(method, operation)| {
+                            (
+                                path.clone(),
+                                method.clone(),
+                                operation["x-source-tree-sha256"]
+                                    .as_str()
+                                    .map(str::to_owned),
+                            )
+                        })
                 })
             })
             .collect();

@@ -3,9 +3,29 @@
 Run from api_for_apps. Reads sibling sources without importing their applications.
 Unknown contracts remain marked x-discovery-gaps. Central overrides can fill them.
 """
-import ast,json,pathlib,re,argparse,hashlib
+import ast,json,pathlib,re,argparse,hashlib,os
 ROOT=pathlib.Path(__file__).resolve().parents[1]
-p=argparse.ArgumentParser();p.add_argument('--workspace',type=pathlib.Path,default=ROOT.parent);p.add_argument('--check',action='store_true');a=p.parse_args()
+def discover_workspace():
+ env=os.environ.get('ASODYA_WORKSPACE')
+ if env and pathlib.Path(env).is_dir():return pathlib.Path(env).resolve()
+ snap=ROOT.parent/'accepted-snapshots'
+ if snap.is_dir():return snap.resolve()
+ if (ROOT.parent/'certifications_api').is_dir():return ROOT.parent.resolve()
+ git_file=ROOT/'.git'
+ if git_file.is_file():
+  try:
+   text=git_file.read_text().strip()
+   if text.startswith('gitdir:'):
+    gd=pathlib.Path(text[7:].strip())
+    ws=gd.parents[3]
+    if (ws/'certifications_api').is_dir():return ws.resolve()
+  except Exception:pass
+ for p in ROOT.parents:
+  if (p/'certifications_api').is_dir():return p.resolve()
+ return ROOT.parent.resolve()
+p=argparse.ArgumentParser();p.add_argument('--workspace',type=pathlib.Path,default=None);p.add_argument('--check',action='store_true');a=p.parse_args()
+if a.workspace is None:a.workspace=discover_workspace()
+if not a.workspace.is_dir():raise SystemExit(f"Workspace directory not found: {a.workspace}")
 def source_hash(repo,extension):
  h=hashlib.sha256()
  for f in sorted(repo.rglob('*.'+extension)):
@@ -13,6 +33,8 @@ def source_hash(repo,extension):
   h.update(str(f.relative_to(repo)).encode());h.update(b'\0');h.update(f.read_bytes());h.update(b'\0')
  return h.hexdigest()
 OUT=ROOT/'src/presentation/assets/openapi.json';OVERRIDE=ROOT/'src/presentation/assets/descriptions.json';components={};operations={};gaps=[];seen=set()
+CENTRAL_OUT=pathlib.Path(__file__).resolve().parents[1]/'src/presentation/assets/openapi.json'
+previous=json.loads(OUT.read_text()) if OUT.exists() else json.loads(CENTRAL_OUT.read_text()) if CENTRAL_OUT.exists() else {}
 def literal(n,default=None):
  try:return ast.literal_eval(n)
  except Exception:
@@ -56,7 +78,7 @@ def register_models(tree,namespace):
    else:sc['default']=literal(n.value)
    props[name]=sc
   components[node.name]={'type':'object','properties':props,**({'required':required} if required else {})}
-def operation(app,path,method,summary,description,params,body,responses,source,ws=False,unknown=None):
+def operation(app,path,method,summary,description,params,body,responses,source,ws=False,unknown=None,deprecated=False):
  if path in ('/docs','/scalar','/openapi.json') and app!='gateway':return
  path=re.sub(r'\{(\w+):path\}',r'{\1}',path)
  full=path if app=='gateway' else '/apps/'+app+'/v1'+('/' if not path.startswith('/') else '')+path
@@ -76,18 +98,33 @@ def operation(app,path,method,summary,description,params,body,responses,source,w
  if description:narrative+='\n\n'+description
  if ws:narrative+='\n\nThis endpoint upgrades to WebSocket. Use wss://api.asodya.com with the same path. Authorize before connecting. It streams live log entries and does not create a log archive.'
  op={'operationId':re.sub('[^a-zA-Z0-9_]','_',app+'_'+method+'_'+path),'tags':[app],'summary':summary,'description':narrative,'parameters':params,'responses':responses or {'default':{'description':'Response contract not declared in source; inspect the implementation.','content':{'application/json':{'schema':{}}}}},'security':security,'x-source':source,'x-access-level':level}
+ if deprecated:op['deprecated']=True
  for param in re.findall(r'\{(\w+)\}',full):
   if not any(p['name']==param and p['in']=='path' for p in op['parameters']):op['parameters'].append({'name':param,'in':'path','required':True,'schema':{'type':'string'}})
  if level!='public' and method.lower() in ('post','put','patch','delete'):op['parameters'].append({'name':'X-CSRF-Token','in':'header','required':False,'schema':{'type':'string'},'description':'Required for cookie-authenticated mutation requests. Must equal the csrf cookie and session token. Administrative API-key calls bypass CSRF.'})
  if body:op['requestBody']=body
  if ws:op['x-websocket']=True
  if unknown:op['x-discovery-gaps']=unknown;gaps.append({'path':full,'method':method,'gaps':unknown})
- op['x-codeSamples']=[{'lang':'Shell','label':'cURL','source':f"curl --request {method.upper()} 'https://api.asodya.com{full}'"+(' \\\n  --cookie \"sid=<session>; csrf=<csrf>\"' if level!='public' else '')+(' \\\n  --header \"Content-Type: application/json\" \\\n  --data \''+json.dumps(example(body['content']['application/json']['schema']))+'\'' if body and 'application/json' in body['content'] else '')}]
+ curl_parts = [f"curl --request {method.upper()} 'https://api.asodya.com{full}'"]
+ if level != 'public':
+  curl_parts.append('--cookie "sid=<session>; csrf=<csrf>"')
+  if method.lower() in ('post', 'put', 'patch', 'delete'):
+   curl_parts.append('--header "X-CSRF-Token: <csrf>"')
+ for p in op['parameters']:
+  pname = p.get('name', '')
+  if p.get('in') == 'header' and pname != 'X-CSRF-Token' and p.get('required'):
+   val = p.get('schema', {}).get('example') or ('<etag>' if pname.lower() == 'if-match' else f"<{pname.lower()}>")
+   curl_parts.append(f'--header "{pname}: {val}"')
+ if body and 'application/json' in body.get('content', {}):
+  curl_parts.append(f"--header \"Content-Type: application/json\" \\\n  --data '{json.dumps(example(body['content']['application/json']['schema']))}'")
+ op['x-codeSamples'] = [{'lang': 'Shell', 'label': 'cURL', 'source': ' \\\n  '.join(curl_parts)}]
  operations.setdefault(full,{})[method.lower()]=op
 
 def example(s):
  if '$ref' in s:return example(components.get(s['$ref'].split('/')[-1],{}))
  if 'anyOf' in s:return example(next((x for x in s['anyOf'] if x.get('type')!='null'),{}))
+ if s.get('oneOf'):return example(s['oneOf'][0])
+ if s.get('enum'):return s['enum'][0]
  if 'default' in s and s['default'] is not None:return s['default']
  if s.get('type')=='object':return {k:('user@example.com' if k=='email' else 'reports' if k=='app' else example(v)) for k,v in s.get('properties',{}).items()}
  if s.get('type')=='array':return []
@@ -193,31 +230,142 @@ def rust_schema(typ):
  if typ.startswith('Vec<'):return {'type':'array','items':rust_schema(typ[4:-1])}
  if typ.startswith('Paged<'):return {'type':'object','properties':{'items':{'type':'array','items':rust_schema(typ[6:-1])}},'additionalProperties':True}
  if typ in ('String','str','Uuid'):return {'type':'string'}
- if typ in ('i64','u64','usize','i32','u32'):return {'type':'integer'}
+ if typ in ('i64','u64','usize','i32','u32','u8','u16','i8','i16'):return {'type':'integer'}
  if typ in ('f64','f32'):return {'type':'number'}
  if typ=='bool':return {'type':'boolean'}
- if typ in ('I18nText',) or 'HashMap<' in typ or 'BTreeMap<' in typ:return {'type':'object','additionalProperties':True}
+ if typ in ('I18nText',):return {'type':'object','additionalProperties':True}
+ if typ.startswith('BTreeMap<String,') or typ.startswith('HashMap<String,'):
+  inner=typ[typ.find(',')+1:-1].strip()
+  return {'type':'object','additionalProperties':rust_schema(inner) if inner else True}
+ if 'HashMap<' in typ or 'BTreeMap<' in typ:return {'type':'object','additionalProperties':True}
+ base=typ.split('::')[-1]
+ if base in components:return {'$ref':'#/components/schemas/'+base}
  if typ in components:return {'$ref':'#/components/schemas/'+typ}
  return {}
+def rust_block(text,start,left='{',right='}'):
+ depth=1;i=start;quoted=False
+ while i<len(text) and depth:
+  if text[i]=='"' and (i==0 or text[i-1]!='\\'):quoted=not quoted
+  if not quoted:
+   if text[i]==left:depth+=1
+   elif text[i]==right:depth-=1
+  i+=1
+ return text[start:i-1],i
+
+def rust_field_rows(body):
+ rows=[];attrs=''
+ for line in body.splitlines():
+  line=line.strip()
+  if line.startswith('#['):attrs+=line;continue
+  match=re.match(r'(?:pub\s+)?(\w+):\s*(.+),?$',line)
+  if not match:continue
+  name,typ=match.groups();typ=typ.rstrip(',').strip()
+  if re.search(r'\b(?:skip|skip_serializing)\b\s*(?!=)',attrs):attrs='';continue
+  rename=re.search(r'rename\s*=\s*"([^"]+)"',attrs)
+  if rename:name=rename[1]
+  rows.append((name,typ,attrs))
+  attrs=''
+ return rows
+
 def rust_models(repo, source="engine/src"):
- texts=[]
+ texts=[];flatten_fields={};enum_declarations=[];tagged_enum_names=set()
  for f in (repo/source).rglob('*.rs'):
   text=f.read_text();texts.append((f,text))
-  for m in re.finditer(r'pub struct (\w+)(?:<[^>]+>)?\s*\{',text):components.setdefault(m.group(1),{'type':'object'})
+  for m in re.finditer(r'(?:pub\s+)?struct (\w+)(?:<[^>]+>)?\s*\{',text):components.setdefault(m.group(1),{'type':'object'})
+  if source == 'engine/src':
+   for m in re.finditer(r'(?P<attrs>(?:(?:#\[[^\]]*\]|///[^\n]*)\s*)*)(?:pub\s+)?enum\s+(?P<name>\w+)(?:<[^>]+>)?\s*\{',text):
+    attrs=m['attrs']
+    # Reports' tagged ToSchema enums can be represented as exact JSON variants.
+    # Leave unrelated/untagged enums under their existing explicit contracts.
+    if 'ToSchema' not in attrs or not re.search(r'\btag\s*=\s*"',attrs):continue
+    body,end=rust_block(text,m.end());enum_declarations.append((m['name'],attrs,body,f))
+    tagged_enum_names.add(m['name']);components.setdefault(m['name'],{})
  for f,text in texts:
-  for m in re.finditer(r'pub struct (\w+)(?:<[^>]+>)?\s*\{',text):
-   end=text.find('\n}',m.end());body=text[m.end():end];props={};required=[];attrs='';doc=[]
+  for m in re.finditer(r'(?:pub\s+)?struct (\w+)(?:<[^>]+>)?\s*\{',text):
+   end=text.find('\n}',m.end());body=text[m.end():end];props={};required=[];doc=[]
+   struct_prefix=text[:m.start()]
+   serde_attr=re.search(r'#\[serde\(([^]]*)\)\]\s*$',struct_prefix)
+   field_attrs=''
    for line in body.splitlines():
     line=line.strip()
     if line.startswith('///'):doc.append(line[3:].strip());continue
-    if line.startswith('#['):attrs+=line;continue
-    fm=re.match(r'pub (\w+):\s*(.+),$',line)
+    if line.startswith('#['):field_attrs+=line;continue
+    fm=re.match(r'(?:pub\s+)?(\w+):\s*(.+),?$',line)
     if not fm:continue
-    k,typ=fm.groups();sc=rust_schema(typ)
+    k,typ=fm.groups();typ=typ.rstrip(',').strip();attrs_for_field=field_attrs;field_attrs=''
+    if re.search(r'\b(?:skip|skip_serializing)\b\s*(?!=)', attrs_for_field):doc=[];continue
+    rename=re.search(r'rename\s*=\s*"([^"]+)"',attrs_for_field)
+    if rename:k=rename[1]
+    if 'flatten' in attrs_for_field and typ.split('::')[-1].strip() in tagged_enum_names:
+     flatten_fields.setdefault(m.group(1),[]).append((k,typ))
+     doc=[];continue
+    sc=rust_schema(typ)
     if doc:sc['description']=' '.join(doc)
-    if not typ.startswith('Option<') and 'default' not in attrs:required.append(k)
-    props[k]=sc;attrs='';doc=[]
-   components[m.group(1)]={'type':'object','properties':props,**({'required':required}if required else {})}
+    if not typ.startswith('Option<') and 'default' not in attrs_for_field:required.append(k)
+    props[k]=sc;doc=[]
+   model={'type':'object','properties':props,**({'required':required}if required else {})}
+   if serde_attr and 'deny_unknown_fields' in serde_attr.group(1):model['additionalProperties']=False
+   components[m.group(1)]=model
+ for name,attrs,body,f in enum_declarations:
+  tag=re.search(r'\btag\s*=\s*"([^"]+)"',attrs)
+  content=re.search(r'\bcontent\s*=\s*"([^"]+)"',attrs)
+  rename_all=re.search(r'rename_all\s*=\s*"([^"]+)"',attrs)
+  variants=[];cursor=0;unsupported=False
+  pattern=re.compile(r'(?P<attrs>(?:#\[[^\]]*\]\s*)*)(?P<name>\w+)\s*(?:\{(?P<fields>[^{}]*)\})?\s*,?')
+  while cursor<len(body):
+   if body[cursor].isspace() or body[cursor]==',':cursor+=1;continue
+   vm=pattern.match(body,cursor)
+   if not vm:unsupported=True;break
+   cursor=vm.end();vattrs=vm['attrs'];vname=vm['name'];explicit=re.search(r'rename\s*=\s*"([^"]+)"',vattrs)
+   if explicit:vname=explicit[1]
+   elif rename_all and rename_all.group(1)=='snake_case':vname=re.sub(r'(?<!^)(?=[A-Z])','_',vname).lower()
+   elif rename_all and rename_all.group(1)=='camelCase':vname=vname[0].lower()+vname[1:]
+   variants.append((vname,vm['fields']))
+  if content:
+   unsupported=True
+  if unsupported or not variants:
+   components[name]={'x-discovery-gaps':['Rust enum representation needs central review.']}
+   continue
+  one_of=[]
+  for variant,fields in variants:
+   props={tag.group(1):{'type':'string','enum':[variant]}};required=[tag.group(1)]
+   bad=False
+   for field,typ,field_attrs in rust_field_rows(fields or ''):
+    if 'flatten' in field_attrs:bad=True;continue
+    props[field]=rust_schema(typ)
+    if not typ.startswith('Option<') and 'default' not in field_attrs:required.append(field)
+   item={'type':'object','properties':props,'required':required}
+   if bad:item.setdefault('x-discovery-gaps',[]).append('Flattened enum variant fields need central review.')
+   one_of.append(item)
+  model={'oneOf':one_of,'discriminator':{'propertyName':tag.group(1)}}
+  if 'x-discovery-gaps' in components.get(name,{}):model['x-discovery-gaps']=components[name]['x-discovery-gaps']
+  components[name]=model
+ for name,fields in flatten_fields.items():
+  parent=components.get(name)
+  if not parent:continue
+  alternatives=[{'type':'object','properties':dict(parent.get('properties',{})),'required':list(parent.get('required',[]))}]
+  failed=[]
+  for _field,typ in fields:
+   ref=typ.split('::')[-1].strip()
+   shape=components.get(ref)
+   if shape and isinstance(shape.get('oneOf'),list):choices=shape['oneOf']
+   elif shape and shape.get('type')=='object':choices=[shape]
+   else:
+    failed.append(f'Cannot resolve serde flatten schema {ref}.');continue
+   merged=[]
+   for base_model in alternatives:
+    for choice in choices:
+     props=dict(base_model.get('properties',{}));collision=set(props)&set(choice.get('properties',{}))
+     if collision:
+      failed.append('Flattened property collision: '+', '.join(sorted(collision)));continue
+     props.update(choice.get('properties',{}))
+     req=list(dict.fromkeys(base_model.get('required',[])+choice.get('required',[])))
+     merged.append({'type':'object','properties':props,**({'required':req}if req else {})})
+   alternatives=merged
+  if failed:
+   parent.setdefault('x-discovery-gaps',[]).extend(failed)
+  elif alternatives:
+   components[name]={'oneOf':alternatives}
  return texts
 
 def rust_reports(repo):
@@ -262,8 +410,14 @@ def rust_reports(repo):
     for rm in re.finditer(r'status\s*=\s*(\d+)\s*,\s*description\s*=\s*"([^"]+)"(?:\s*,\s*body\s*=\s*([^\)]+))?',annotation):
      status,desc,typ=rm.groups();responses[status]={'description':desc}
      if typ:responses[status]['content']={'application/json':{'schema':rust_schema(typ.strip()),'example':example(rust_schema(typ.strip()))}}
+    full_path=prefix+path
+    if not responses and (full_path=='/me/projects/{project}/items' and method=='post' or full_path=='/me/items/{id}' and method in ('get','patch') or full_path=='/me/items/{id}/dataset' and method=='put'):
+     ok_code='201' if full_path=='/me/projects/{project}/items' else '200'
+     responses={ok_code:{'description':'Owner report item detail.','content':{'application/json':{'schema':rust_schema('OwnerItemDetail'),'example':example(rust_schema('OwnerItemDetail'))}}},'401':{'description':'Unauthorized'},'403':{'description':'Forbidden'},'404':{'description':'Project, template, or item not found'},'409':{'description':'ETag precondition or duplicate idempotency key conflict'}}
+    elif not responses and full_path=='/me/items/{id}' and method=='delete':
+     responses={'200':{'description':'Owner report item deleted.','content':{'application/json':{'schema':rust_schema('DeleteOwnerItemOutcome'),'example':example(rust_schema('DeleteOwnerItemOutcome'))}}},'401':{'description':'Unauthorized'},'403':{'description':'Forbidden'},'404':{'description':'Item not found'},'409':{'description':'Delete requires confirmation query (?confirm=true) when referenced'}}
     if not responses:unknown.append('Dynamic Rust response shape requires central review.')
-    operation('reports',prefix+path,method,summary_match.group(1) if summary_match else method.upper()+' '+path,desc_match.group(1) if desc_match else 'Reports operation discovered directly from route registration and handler source.',params,body,responses or None,str(f.relative_to(a.workspace))+':'+str(text[:pos].count('\n')+1),unknown=unknown)
+    operation('reports',full_path,method,summary_match.group(1) if summary_match else method.upper()+' '+path,desc_match.group(1) if desc_match else 'Reports operation discovered directly from route registration and handler source.',params,body,responses or None,str(f.relative_to(a.workspace))+':'+str(text[:pos].count('\n')+1),unknown=unknown)
 
 def rust_annotations(repo):
  if not (repo/'lib/presentation/mod.rs').exists():return
@@ -272,7 +426,21 @@ def rust_annotations(repo):
  import copy
  before=copy.deepcopy(components)
  rust_models(repo,'lib')
- selected={k:copy.deepcopy(components[k]) for k in ('Field','Draft','Translation','WritePost','Query','Edit') if k in components}
+ selected_names=['Field','Draft','Translation','WritePost','Query','Edit','Create','ItemWrite','ItemPatch','RoomPatch','PreparedCertificationInput','PreparedCertificationSourceInput','PreparedCertificationConfigInput','RegisterReportReferenceInput','ReportDeletePreview','CreatedReportPreview','DeleteNoteOutcome','FailedReportDeletion','ReusedReportWarning']
+ selected={k:copy.deepcopy(components[k]) for k in selected_names if k in components}
+ def get_refs(val):
+  if isinstance(val,dict):
+   ref=val.get('$ref','')
+   if ref.startswith('#/components/schemas/'):yield ref.rsplit('/',1)[-1]
+   for v in val.values():yield from get_refs(v)
+  elif isinstance(val,list):
+   for item in val:yield from get_refs(item)
+ queue=list(selected.keys())
+ while queue:
+  model_name=queue.pop()
+  for ref_name in get_refs(selected[model_name]):
+   if ref_name not in selected and ref_name in components:
+    selected[ref_name]=copy.deepcopy(components[ref_name]);queue.append(ref_name)
  components.clear();components.update(before)
  def namespace(value):
   if isinstance(value,dict):
@@ -289,22 +457,1028 @@ def rust_annotations(repo):
     elif text[i]==')':depth-=1
     i+=1
    expr=text[start:i-1]
-   for method in re.findall(r'\b(get|post|put|patch|delete)\(',expr):
+   for method in re.findall(r'\b(get|head|post|put|patch|delete)\(',expr):
+    if path in ('/posts','/posts/{key}','/admin/posts/{id}','/admin/posts/{id}/publish','/admin/images','/admin/images/{key}'):continue
     params=[];body=None
-    if path=='/posts':params=[{'name':k,'in':'query','required':False,'schema':v} for k,v in components['AnnotationsQuery']['properties'].items()]
-    elif path in ('/posts/{key}','/admin/posts/{id}') and method=='get':params=[{'name':'lang','in':'query','schema':{'type':'string'}},{'name':'channel','in':'query','schema':{'type':'string'}}]
-    if path=='/links/preview':params=[{'name':'url','in':'query','required':True,'schema':{'type':'string','format':'uri'}}]
-    model= 'Draft' if path=='/admin/schemas' and method=='post' else 'WritePost' if path=='/admin/posts/{id}' and method=='put' else 'Edit' if path.endswith('/items') and method=='post' else None
+    if path=='/notes':params=[{'name':k,'in':'query','required':False,'schema':{'type':'integer' if k=='limit' else 'string'}} for k in ('q','author_id','language','tag','project_id','cursor','limit','browse_token')]
+    elif path=='/notes/{note_id}':params=[{'name':'view','in':'query','schema':{'type':'string'}},{'name':'language','in':'query','schema':{'type':'string'}}]
+    elif path in ('/authors/{author_id}/projects','/me/projects','/admin/projects','/me/tasks'):params=[{'name':k,'in':'query','schema':{'type':'integer' if k=='limit' else 'string'}} for k in ('cursor','limit')]
+    elif path=='/models':params=[{'name':'platform','in':'query','schema':{'type':'string'}},{'name':'language','in':'query','schema':{'type':'string'}}]
+    elif path=='/links/preview':params=[{'name':'url','in':'query','required':True,'schema':{'type':'string','format':'uri'}}]
+    elif path in ('/me/transcriptions/{run_id}/events','/me/content_jobs/{job_id}/events'):params=[{'name':'after','in':'query','schema':{'type':'string'}}]
+    elif path=='/me/model_downloads/{download_id}/content':params=[{'name':'Range','in':'header','required':False,'schema':{'type':'string'}}]
+    elif path in ('/downloads/android/apk','/downloads/linux-x64/tar.gz') and method in ('get','head'):
+     params=[{'name':'Range','in':'header','required':False,'schema':{'type':'string'},'description':'Optional byte range. A satisfiable range returns 206; an unsatisfiable range returns 416.'}]
+    model='Create' if path=='/instant/{code}' and method=='put' else 'RoomPatch' if path=='/instant/{code}' and method=='patch' else 'ItemWrite' if path.endswith('/items') and method=='post' else 'ItemWrite' if path=='/instant/{code}/items/{id}' and method=='put' else 'ItemPatch' if path=='/instant/{code}/items/{id}' and method=='patch' else 'Draft' if path=='/admin/schemas' and method=='post' else 'PreparedCertificationInput' if path.endswith('/certifications/prepared') and method=='post' else 'RegisterReportReferenceInput' if path=='/me/notes/{note_id}/reports' and method=='post' else None
     if model:body={'required':True,'content':{'application/json':{'schema':{'$ref':'#/components/schemas/Annotations'+model}}}}
     if path=='/waitlist':body={'required':True,'content':{'application/json':{'schema':{'type':'object','required':['email'],'properties':{'email':{'type':'string','format':'email'},'message':{'type':'string','maxLength':2000}}}}}}
-    if path=='/admin/catalog' and method=='put':body={'required':True,'content':{'application/json':{'schema':{'type':'object','description':'Normalized owners, channels, languages and topics collections. Each entry has id/name; owners use display_name; languages use code/label.','properties':{key:{'type':'array','items':{'type':'object','properties':props,'required':list(props)}} for key,props in [('owners',{'id':{'type':'string'},'display_name':{'type':'string'}}),('channels',{'id':{'type':'string'},'name':{'type':'string'}}),('topics',{'id':{'type':'string'},'name':{'type':'string'}}),('languages',{'code':{'type':'string'},'label':{'type':'string'}})]}}}}}
-    if path.endswith('/files') or path=='/admin/images':
-     params=[{'name':'size' if path.endswith('/files') else 'owner_id','in':'query','required':True,'schema':{'type':'integer','minimum':1,'maximum':50000000} if path.endswith('/files') else {'type':'string'}}]
-     body={'required':True,'content':{'multipart/form-data':{'schema':{'type':'object','required':['file'],'properties':{'file':{'type':'string','format':'binary'}}}}}}
-    binary=method=='get' and (path.startswith('/media/') or path.startswith('/admin/images/') or '/files/' in path)
-    responses={'200':{'description':'Current resource or operation result.','content':{'application/octet-stream' if binary else 'application/json':{'schema':{'type':'string','format':'binary'} if binary else {'type':'object','additionalProperties':True}}}},'404':{'description':'Resource missing, private, unpublished or expired.'},'422':{'description':'Input or registered document schema validation failed.'},'503':{'description':'A required storage service is unavailable.'}}
+    if path=='/admin/catalog' and method=='put':body={'required':True,'content':{'application/json':{'schema':{'type':'object','description':'Normalized owners, channels, languages and topics collections.','properties':{key:{'type':'array','items':{'type':'object','properties':props,'required':list(props)}} for key,props in [('owners',{'id':{'type':'string'},'display_name':{'type':'string'}}),('channels',{'id':{'type':'string'},'name':{'type':'string'}}),('topics',{'id':{'type':'string'},'name':{'type':'string'}}),('languages',{'code':{'type':'string'},'label':{'type':'string'}})]}}}}}
+    if method=='put' and path.endswith('/content') and '/files/' in path:
+     body={'required':True,'content':{'application/octet-stream':{'schema':{'type':'string','format':'binary'}}}}
+    elif method in ('post','put','patch') and not body and path!='/admin/schemas/{name}/versions/{version}/publish':
+     body={'required':True,'content':{'application/json':{'schema':{'type':'object','additionalProperties':True}}}}
+    sse=method=='get' and (path=='/logs/stream' or path.endswith('/events'))
+    binary=method in ('get','head') and (path in ('/downloads/android/apk','/downloads/linux-x64/tar.gz') or path.startswith('/media/') or path.endswith('/content') or re.fullmatch(r'/instant/\{[^}]+\}/files/\{[^}]+\}',path) is not None)
+    if sse:
+     responses={'200':{'description':'Server-sent events stream.','content':{'text/event-stream':{'schema':{'type':'string'},'example':'id: 1\ndata: {}\n\n'}}},'401':{'description':'Authentication required.'},'404':{'description':'Resource missing or not owned by caller.'}}
+    elif path=='/me/model_downloads/{download_id}/content':
+     responses={'200':{'description':'Full model artifact stream.','content':{'application/octet-stream':{'schema':{'type':'string','format':'binary'}}}},'206':{'description':'Partial range model artifact stream.'},'416':{'description':'Requested byte range not satisfiable.'},'401':{'description':'Authentication required.'},'404':{'description':'Download missing or expired.'}}
+    elif path in ('/downloads/android','/downloads/linux-x64') and method=='get':
+     artifact='/downloads/android/apk' if path=='/downloads/android' else '/downloads/linux-x64/tar.gz'
+     responses={'200':{'description':'Public app release availability. Unavailable releases have null version, filename, size_bytes, and sha256.','content':{'application/json':{'schema':{'type':'object','required':['available','version','filename','size_bytes','sha256','download_path'],'properties':{'available':{'type':'boolean'},'version':{'type':['string','null']},'filename':{'type':['string','null']},'size_bytes':{'type':['integer','null'],'format':'int64'},'sha256':{'type':['string','null']},'download_path':{'type':'string','enum':[artifact]}}}}}},'503':{'description':'Release configuration or verified artifact storage is unavailable.'}}
+    elif path in ('/downloads/android/apk','/downloads/linux-x64/tar.gz') and method in ('get','head'):
+     media='application/vnd.android.package-archive' if path.endswith('/apk') else 'application/gzip'
+     common={'Content-Type':{'description':'Artifact media type.','schema':{'type':'string','example':media}},'Content-Length':{'description':'Selected representation length in bytes.','schema':{'type':'integer','format':'int64'}},'ETag':{'description':'SHA-256 entity tag.','schema':{'type':'string'}},'Accept-Ranges':{'description':'Byte range support.','schema':{'type':'string','example':'bytes'}},'Content-Disposition':{'description':'Attachment filename.','schema':{'type':'string'}}}
+     partial={**common,'Content-Range':{'description':'Byte interval and complete artifact size for a partial response.','schema':{'type':'string','example':'bytes 0-0/12345'}}}
+     responses={'200':{'description':'Complete verified release artifact. HEAD returns the same headers without a body.','headers':common},'206':{'description':'Verified artifact byte range. HEAD returns the corresponding headers without a body.','headers':partial},'404':{'description':'Release is not configured or artifact is unavailable.'},'416':{'description':'Requested byte range is not satisfiable.','headers':{'Content-Range':{'description':'Unsatisfied range and complete artifact size.','schema':{'type':'string','example':'bytes */12345'}}}},'503':{'description':'Release configuration or verified artifact storage is unavailable.'}}
+     if method=='get':
+      responses['200']['content']={media:{'schema':{'type':'string','format':'binary'}}}
+      responses['206']['content']={media:{'schema':{'type':'string','format':'binary'}}}
+    elif path.endswith('/certifications/prepared') and method=='post':
+     responses={'201':{'description':'Prepared certification study detail.','content':{'application/json':{'schema':{'$ref':'#/components/schemas/Certifications_StudyDetail'}}}},'401':{'description':'Authentication required.'},'404':{'description':'Note not found or caller not owner.'},'422':{'description':'Input validation failed.'}}
+    elif path=='/me/notes' and method=='post':
+     responses={'201':{'description':'Note created.','headers':{'ETag':{'schema':{'type':'string'},'description':'Current entity tag.'}},'content':{'application/json':{'schema':{'type':'object','additionalProperties':True}}}},'200':{'description':'Idempotent replay of existing note.','headers':{'ETag':{'schema':{'type':'string'},'description':'Current entity tag.'}},'content':{'application/json':{'schema':{'type':'object','additionalProperties':True}}}},'401':{'description':'Authentication required.'},'422':{'description':'Input validation failed.'},'503':{'description':'Storage service unavailable.'}}
+    elif path=='/me/notes/{note_id}':
+     if method=='get':
+      responses={'200':{'description':'Current note content.','headers':{'ETag':{'schema':{'type':'string'},'description':'Current entity tag.'}},'content':{'application/json':{'schema':{'type':'object','additionalProperties':True}}}},'401':{'description':'Authentication required.'},'404':{'description':'Note not found.'},'503':{'description':'Storage service unavailable.'}}
+     elif method in ('put','patch'):
+      params.append({'name':'If-Match','in':'header','required':True,'schema':{'type':'string'},'description':'Required entity tag for optimistic concurrency.'})
+      params.append({'name':'Idempotency-Key','in':'header','required':False,'schema':{'type':'string'},'description':'Optional client idempotency key.'})
+      responses={'200':{'description':'Note updated.','headers':{'ETag':{'schema':{'type':'string'},'description':'Updated entity tag.'}},'content':{'application/json':{'schema':{'type':'object','additionalProperties':True}}}},'401':{'description':'Authentication required.'},'404':{'description':'Note not found.'},'409':{'description':'Revision conflict (If-Match revision mismatch).'},'428':{'description':'Precondition required (missing If-Match header).'},'422':{'description':'Validation failed.'},'503':{'description':'Storage service unavailable.'}}
+     elif method=='delete':
+      params.append({'name':'If-Match','in':'header','required':True,'schema':{'type':'string'},'description':'Required entity tag for optimistic concurrency.'})
+      params.extend([{'name':'delete_owned_reports','in':'query','required':False,'schema':{'type':'string'},'description':'Set true to cascade deletion of owned reports.'},{'name':'confirm_reused_report_ids','in':'query','required':False,'schema':{'type':'string'},'description':'Comma-separated report IDs confirmed for deletion despite reuse.'}])
+      responses={'204':{'description':'Note deleted without cascade.'},'200':{'description':'Note deleted with cascaded report deletion outcome.','content':{'application/json':{'schema':{'$ref':'#/components/schemas/AnnotationsDeleteNoteOutcome'}}}},'401':{'description':'Authentication required.'},'404':{'description':'Note not found.'},'409':{'description':'Conflict: revision conflict (If-Match mismatch) or report items reused by other notes without confirmation.'},'422':{'description':'Validation failed (malformed If-Match or parameters).'},'428':{'description':'Precondition required (missing If-Match header).'},'503':{'description':'Storage service unavailable.'}}
+    elif path=='/me/notes/{note_id}/reports' and method=='post':
+     responses={'201':{'description':'Report reference registered.','content':{'application/json':{'schema':{'type':'object','additionalProperties':True}}}},'401':{'description':'Authentication required.'},'404':{'description':'Note not found or caller not owner.'},'422':{'description':'Invalid input.'},'503':{'description':'Storage service unavailable.'}}
+    elif path=='/me/notes/{note_id}/reports/delete-preview' and method=='get':
+     responses={'200':{'description':'Preview of report items affected by note deletion.','content':{'application/json':{'schema':{'$ref':'#/components/schemas/AnnotationsReportDeletePreview'}}}},'401':{'description':'Authentication required.'},'404':{'description':'Note not found.'},'503':{'description':'Storage service unavailable.'}}
+    elif path=='/me/notes/{note_id}/reports/retry-cleanup' and method=='post':
+     responses={'200':{'description':'Cleanup retry outcome.','content':{'application/json':{'schema':{'type':'object','additionalProperties':True}}}},'401':{'description':'Authentication required.'},'404':{'description':'Note not found.'},'503':{'description':'Storage service unavailable.'}}
+    elif path=='/me/notes/{note_id}/publication':
+     if method=='get':
+      responses={'200':{'description':'Current publication details.','headers':{'ETag':{'schema':{'type':'string'},'description':'Publication revision entity tag.'}},'content':{'application/json':{'schema':{'type':'object','additionalProperties':True}}}},'401':{'description':'Authentication required.'},'404':{'description':'Publication not found.'},'503':{'description':'Storage service unavailable.'}}
+     elif method=='put':
+      params.append({'name':'If-Match','in':'header','required':True,'schema':{'type':'string'},'description':'Required publication entity tag.'})
+      responses={'200':{'description':'Publication updated.','headers':{'ETag':{'schema':{'type':'string'},'description':'Updated publication revision entity tag.'}},'content':{'application/json':{'schema':{'type':'object','additionalProperties':True}}}},'401':{'description':'Authentication required.'},'404':{'description':'Publication not found.'},'409':{'description':'Revision conflict (If-Match revision mismatch).'},'422':{'description':'Validation failed (malformed If-Match or parameters).'},'428':{'description':'Precondition required (missing If-Match header).'},'503':{'description':'Storage service unavailable.'}}
+     elif method=='delete':
+      params.append({'name':'If-Match','in':'header','required':True,'schema':{'type':'string'},'description':'Required publication entity tag.'})
+      responses={'204':{'description':'Note unpublished.','headers':{'ETag':{'schema':{'type':'string'},'description':'Unpublished publication revision entity tag.'}}},'401':{'description':'Authentication required.'},'404':{'description':'Publication not found.'},'409':{'description':'Revision conflict (If-Match revision mismatch).'},'422':{'description':'Validation failed (malformed If-Match or parameters).'},'428':{'description':'Precondition required (missing If-Match header).'},'503':{'description':'Storage service unavailable.'}}
+    else:
+     responses={'200':{'description':'Current resource or operation result.','content':{'application/octet-stream' if binary else 'application/json':{'schema':{'type':'string','format':'binary'} if binary else {'type':'object','additionalProperties':True}}}},'404':{'description':'Resource missing, private, unpublished or expired.'},'422':{'description':'Input or registered document schema validation failed.'},'503':{'description':'A required storage or adapter service is unavailable.'}}
+    if path=='/me/transcriptions/{run_id}/feedback':responses.update({'413':{'description':'Request body exceeds 2,000,000 bytes.'},'429':{'description':'Per-account or per-network feedback rate or concurrency limit exceeded.'}})
     if '/instant/' in path:responses.update({'409':{'description':'Stale revision; reload before editing.'},'413':{'description':'50,000,000-byte per-file or aggregate active IP quota exceeded.'},'410':{'description':'Room expired 15 minutes after creation.'}})
-    operation('annotations',path,method,method.upper()+' '+path,'Annotations service. Persistent writes, private JSON and schema management require gateway administrator access. Direct trusted LAN calls have no service authentication. Room expiry is fixed, not sliding. Schema definitions are managed only by an administrator; documents require a published registered version.',params,body,responses,str(f.relative_to(a.workspace))+':'+str(text[:match.start()].count('\n')+1))
+    if path=='/instant/{code}/items/{id}' and method=='delete':
+     params.append({'name':'If-Match','in':'header','required':True,'schema':{'type':'string'},'description':'Required expected positive item revision; accepts a decimal value with optional surrounding double quotes.'})
+     responses.update({'422':{'description':'If-Match must be one positive item revision.'},'428':{'description':'Precondition required (missing If-Match header).'}})
+    src_loc=(str(f.relative_to(a.workspace)) if f.is_relative_to(a.workspace) else ('annotations_api/'+str(f.relative_to(repo))))+':'+str(text[:match.start()].count('\n')+1)
+    operation('annotations',path,method,method.upper()+' '+path,'Annotations v2 service. Public routes serve published/anonymous-room resources; /me/* and /models* require a signed-in session; /admin/* and /logs/stream require administrator access. Note mutations support study_links and transcription_run_id. Direct trusted LAN calls have no service authentication.',params,body,responses,src_loc)
+ if ('/apps/annotations/v1/me/notes/{note_id}/certifications/prepared','post') not in seen:
+  if '/apps/annotations/v1/me/notes/{note_id}/certifications/prepared' in previous.get('paths',{}):
+   op=previous['paths']['/apps/annotations/v1/me/notes/{note_id}/certifications/prepared']['post']
+   operations.setdefault('/apps/annotations/v1/me/notes/{note_id}/certifications/prepared',{})['post']=op
+   seen.add(('/apps/annotations/v1/me/notes/{note_id}/certifications/prepared','post'))
+   for name in ('AnnotationsPreparedCertificationInput','AnnotationsPreparedCertificationSourceInput','AnnotationsPreparedCertificationConfigInput'):
+    if name in previous.get('components',{}).get('schemas',{}) and name not in components:
+     components[name]=previous['components']['schemas'][name]
+
+ACCEPTED_PRIOR_SCHEMAS={
+ 'Certifications_PrepareVisualJobInput':{
+  'type':'object',
+  'properties':{
+   'template_id':{'type':'string'},
+   'template_version':{'type':'integer'},
+   'mapping':{'type':'object','additionalProperties':{'type':'array','items':{'type':'string'}}},
+   'config':{'type':'object','additionalProperties':True},
+   'rows':{'type':'array','items':{'type':'object','additionalProperties':True}},
+   'width':{'anyOf':[{'type':'integer'},{'type':'null'}]},
+   'height':{'anyOf':[{'type':'integer'},{'type':'null'}]},
+   'scale':{'anyOf':[{'type':'integer'},{'type':'null'}]},
+   'ttl_seconds':{'anyOf':[{'type':'integer'},{'type':'null'}]}
+  },
+  'required':['template_id','template_version','mapping','config','rows']
+ },
+ 'Certifications_RenderJobDescriptor':{
+  'type':'object',
+  'properties':{
+   'job_id':{'type':'string'},
+   'template_id':{'type':'string'},
+   'template_version':{'type':'integer'},
+   'mapping':{'type':'object','additionalProperties':{'type':'array','items':{'type':'string'}}},
+   'config':{'type':'object','additionalProperties':True},
+   'rows':{'type':'array','items':{'type':'object','additionalProperties':True}},
+   'width':{'type':'integer'},
+   'height':{'type':'integer'},
+   'scale':{'type':'integer'},
+   'expires_at':{'type':'integer'}
+  },
+  'required':['job_id','template_id','template_version','mapping','config','rows','width','height','scale','expires_at']
+ },
+ 'Certifications_PreparedVisualJobResult':{
+  'type':'object',
+  'properties':{
+   'question_id':{'type':'string'},
+   'question_version_id':{'type':'string'},
+   'render_job':{'$ref':'#/components/schemas/Certifications_RenderJobDescriptor'}
+  },
+  'required':['question_id','question_version_id','render_job']
+ },
+ 'Certifications_UploadVisualInput':{
+  'type':'object',
+  'properties':{
+   'question_version_id':{'type':'string'},
+   'render_job_id':{'type':'string'},
+   'expected_width':{'anyOf':[{'type':'integer'},{'type':'null'}]},
+   'expected_height':{'anyOf':[{'type':'integer'},{'type':'null'}]},
+   'expected_scale':{'anyOf':[{'type':'integer'},{'type':'null'}]},
+   'png_base64':{'type':'string'}
+  },
+  'required':['question_version_id','render_job_id','png_base64']
+ },
+ 'Certifications_QuestionVisual':{
+  'type':'object',
+  'properties':{
+   'id':{'type':'string'},
+   'mime_type':{'type':'string'},
+   'created_at':{'type':'integer'}
+  },
+  'required':['id','mime_type','created_at']
+ },
+ 'Certifications_UploadVisualReceipt':{
+  'type':'object',
+  'properties':{
+   'id':{'type':'string'},
+   'mime_type':{'type':'string'},
+   'created_at':{'type':'integer'},
+   'prepared_question_version_id':{'type':'string'},
+   'result_question_version_id':{'type':'string'},
+   'result_quiz_version_id':{'type':'string'}
+  },
+  'required':['id','mime_type','created_at','prepared_question_version_id','result_question_version_id','result_quiz_version_id']
+ },
+ 'Certifications_AttemptVisualReference':{
+  'type':'object',
+  'properties':{
+   'id':{'type':'string'},
+   'mime_type':{'type':'string'},
+   'created_at':{'type':'integer'}
+  },
+  'required':['id','mime_type','created_at']
+ },
+ 'Certifications_TakingQuestion':{
+  'type':'object',
+  'properties':{
+   'alternatives':{},
+   'language':{'type':'string'},
+   'origin':{'type':'string'},
+   'prompt':{'type':'string'},
+   'question_id':{'type':'string'},
+   'question_version_id':{'type':'string'},
+   'selected_option_id':{'anyOf':[{'type':'string'},{'type':'null'}]},
+   'visuals':{'type':'array','items':{'$ref':'#/components/schemas/Certifications_AttemptVisualReference'}}
+  },
+  'required':['alternatives','language','origin','prompt','question_id','question_version_id','visuals']
+ },
+ 'Certifications_ReviewedQuestion':{
+  'type':'object',
+  'properties':{
+   'alternatives':{},
+   'citation_ref':{'type':'string'},
+   'correct_id':{'type':'string'},
+   'explanation':{'type':'string'},
+   'is_correct':{'type':'boolean'},
+   'language':{'type':'string'},
+   'origin':{'type':'string'},
+   'prompt':{'type':'string'},
+   'question_id':{'type':'string'},
+   'question_version_id':{'type':'string'},
+   'selected_option_id':{'anyOf':[{'type':'string'},{'type':'null'}]},
+   'visuals':{'type':'array','items':{'$ref':'#/components/schemas/Certifications_AttemptVisualReference'}}
+  },
+  'required':['alternatives','citation_ref','correct_id','explanation','is_correct','language','origin','prompt','question_id','question_version_id','visuals']
+ },
+ 'Certifications_VisualRenderBody':{
+  'type':'object',
+  'properties':{
+   'visual_spec':{'type':'object','additionalProperties':True}
+  },
+  'required':['visual_spec']
+ },
+ 'Certifications_CreateStudyInput':{
+  'type':'object',
+  'properties':{
+   'title':{'type':'string'},
+   'description':{'type':'string'}
+  },
+  'required':['title']
+ },
+ 'Certifications_ScoreBandCount':{
+  'type':'object',
+  'properties':{
+   'band':{'type':'string'},
+   'count':{'type':'integer'},
+   'percentage':{'type':'number'}
+  },
+  'required':['band','count','percentage']
+ },
+ 'Certifications_QuestionProvenanceStats':{
+  'type':'object',
+  'properties':{
+   'total_questions':{'type':'integer'},
+   'generated_with_cortex_count':{'type':'integer'},
+   'supplied_by_creator_count':{'type':'integer'}
+  },
+  'required':['total_questions','generated_with_cortex_count','supplied_by_creator_count']
+ },
+ 'Certifications_AttemptHistoryItem':{
+  'type':'object',
+  'properties':{
+   'id':{'type':'string'},
+   'quiz_id':{'type':'string'},
+   'quiz_version_id':{'type':'string'},
+   'status':{'type':'string'},
+   'score_correct':{'type':'integer'},
+   'score_total':{'type':'integer'},
+   'started_at':{'type':'integer'},
+   'completed_at':{'anyOf':[{'type':'integer'},{'type':'null'}]}
+  },
+  'required':['id','quiz_id','quiz_version_id','status','score_correct','score_total','started_at']
+ },
+ 'Certifications_PublicQuizStats':{
+  'type':'object',
+  'properties':{
+   'quiz_id':{'type':'string'},
+   'completed_attempt_count':{'type':'integer'},
+   'distinct_participants':{'type':'integer'},
+   'basis':{'type':'string'},
+   'average_score_pct':{'anyOf':[{'type':'number'},{'type':'null'}]},
+   'typical_duration_sec':{'anyOf':[{'type':'integer'},{'type':'null'}]}
+  },
+  'required':['quiz_id','completed_attempt_count','distinct_participants','basis']
+ },
+ 'Certifications_QuotaMeter':{
+  'type':'object',
+  'properties':{
+   'used_bytes':{'type':'integer'},
+   'reserved_bytes':{'type':'integer'},
+   'max_file_bytes':{'type':'integer'},
+   'max_study_bytes':{'type':'integer'},
+   'max_account_bytes':{'type':'integer'},
+   'remaining_account_bytes':{'type':'integer'}
+  },
+  'required':['used_bytes','reserved_bytes','max_file_bytes','max_study_bytes','max_account_bytes','remaining_account_bytes']
+ },
+ 'Certifications_SourceSummary':{
+  'type':'object',
+  'properties':{
+   'id':{'type':'string'},
+   'filename':{'type':'string'},
+   'mime_type':{'type':'string'},
+   'size_bytes':{'type':'integer'},
+   'sha256':{'type':'string'},
+   'fsm_ref':{'type':'string'},
+   'source_kind':{'type':'string'},
+   'status':{'type':'string'},
+   'selection_kind':{'type':'string'},
+   'selection_spec':{'type':'string'},
+   'is_restricted':{'type':'boolean'},
+   'external_ref':{'type':'string'},
+   'created_at':{'type':'integer'},
+   'updated_at':{'type':'integer'}
+  },
+  'required':['id','filename','mime_type','size_bytes','sha256','fsm_ref','source_kind','status','selection_kind','selection_spec','is_restricted','external_ref','created_at','updated_at']
+ },
+ 'Certifications_StudySummary':{
+  'type':'object',
+  'properties':{
+   'id':{'type':'string'},
+   'title':{'type':'string'},
+   'description':{'type':'string'},
+   'source_origin':{'type':'string'},
+   'status':{'type':'string'},
+   'quiz_id':{'type':'string'},
+   'expires_at':{'anyOf':[{'type':'integer'},{'type':'null'}]},
+   'created_at':{'type':'integer'},
+   'updated_at':{'type':'integer'}
+  },
+  'required':['id','title','description','source_origin','status','quiz_id','created_at','updated_at']
+ }
+}
+
+def rust_certifications(repo):
+ if not (repo/'lib/presentation/mod.rs').exists():return
+ import copy
+ before=copy.deepcopy(components)
+ rust_models(repo,'lib')
+ selected_names=[
+  'PreparedSourceRef','PreparedStudyInput','PreparedStudyConfig','CreateStudyInput','UpdateStudyInput',
+  'SelectionInput','StudySummary','SourceSummary','QuotaMeter','StudyDetail',
+  'AnalysisSummary','EstimateResponse','StartGenerationInput','GenerationJobSummary',
+  'QuestionAlternative','QuestionVisual','AuthorQuestion','CreateQuestionInput',
+  'UpdateQuestionInput','CsvImportBody','CsvImportResult','VisualRenderBody',
+  'TagInfo','CatalogQuizSummary','CatalogPage','PublicQuestionPreview','PublicQuizDetail',
+  'PublicQuizStats','PublishBody','TakingQuestion','AttemptView','AnswerBody',
+  'ActivityEventInput','EventsBody','AttemptHistoryItem','StatsGroup','ThreeGroupStats',
+  'ActivityEventRecord','ActivitySummary','ReviewedQuestion','AttemptResults',
+  'HolderIdentity','IdentityBody','CertificateRecord','PublicCertificateVerification',
+  'RuntimeSettingItem','UpdateSettingInput','SettingsPatchBody','OriginOverrideBody',
+  'HolderUpdateBody','RevokeBody','AdminStatistics','SchemaDraftBody','SchemaStatusBody',
+  'AvailableStudyTag','StudyHistoryPage','OwnerQuizSummary','AttemptHistoryPage',
+  'CsvValidRow','CsvInvalidRow','PublicSourceMaterial','QuestionProvenanceStats','ScoreBandCount',
+  'PrepareVisualJobInput','PreparedVisualJobResult','RenderJobDescriptor','UploadVisualInput',
+  'UploadVisualReceipt','AttemptVisualReference',
+  'UploadSourceBody'
+ ]
+ selected={k:copy.deepcopy(components[k]) for k in selected_names if k in components}
+ def get_refs(val):
+  if isinstance(val,dict):
+   ref=val.get('$ref','')
+   if ref.startswith('#/components/schemas/'):yield ref.rsplit('/',1)[-1]
+   for v in val.values():yield from get_refs(v)
+  elif isinstance(val,list):
+   for item in val:yield from get_refs(item)
+ queue=list(selected.keys())
+ while queue:
+  model_name=queue.pop()
+  for ref_name in get_refs(selected[model_name]):
+   if ref_name not in selected and ref_name in components:
+    selected[ref_name]=copy.deepcopy(components[ref_name]);queue.append(ref_name)
+ components.clear();components.update(before)
+ def namespace(value):
+  if isinstance(value,dict):
+   return {k:('#/components/schemas/Certifications_'+v.rsplit('/',1)[-1] if k=='$ref' and v.rsplit('/',1)[-1] in selected else namespace(v)) for k,v in value.items()}
+  if isinstance(value,list):return [namespace(x) for x in value]
+  return value
+ for name,model in selected.items():
+  cname='Certifications_'+name
+  components[cname]=namespace(model)
+ if 'Certifications_QuestionVisual' in components:
+  components['Certifications_QuestionVisual']['properties'].pop('fsm_ref',None)
+  if 'required' in components['Certifications_QuestionVisual'] and 'fsm_ref' in components['Certifications_QuestionVisual']['required']:
+   components['Certifications_QuestionVisual']['required'].remove('fsm_ref')
+ components['Certifications_UploadSourceBody']={
+  'type':'object',
+  'properties':{
+   'kind':{'type':'string','description':'Source reference kind. Values "fsm_ref", "link", or "report" select the reference source branch; omitted or other values fall back to direct text source creation requiring content_text.'},
+   'filename':{'type':'string','description':'Display filename for the source.'},
+   'mime_type':{'type':'string','default':'text/plain','description':'MIME type of the source material.'},
+   'content_text':{'type':'string','description':'Raw text content for direct text source uploads. Required when kind does not select a reference branch.'},
+   'external_ref':{'type':'string','description':'External reference URI or identifier.'},
+   'fsm_ref':{'type':'string','description':'Storage artifact reference authorized by backend. Not accepted when kind is "report", where backend derives lineage and restrictions.'},
+   'size_bytes':{'type':'integer','description':'Declared size in bytes for referenced source.'},
+   'is_restricted':{'type':'boolean','default':False,'description':'Source restriction flag. For report references, restrictions and access controls are enforced and derived by the backend and cannot be cleared by caller.'}
+  },
+  'required':['filename'],
+  'additionalProperties':False
+ }
+ components['Certifications_PreparedStudyConfig']={
+  'type':'object',
+  'properties':{
+   'language':{'type':'string','default':'en'},
+   'count':{'type':'integer','default':10,'minimum':1,'maximum':20}
+  },
+  'additionalProperties':False
+ }
+ components.setdefault('Certifications_PreparedStudyInput',{'type':'object','properties':{}})
+ components['Certifications_PreparedStudyInput'].setdefault('properties',{})
+ components['Certifications_PreparedStudyInput']['properties']['config']={
+  'anyOf':[{'$ref':'#/components/schemas/Certifications_PreparedStudyConfig'},{'type':'null'}]
+ }
+ components.setdefault('Certifications_StudyDetail',{'type':'object','properties':{}})
+ components['Certifications_StudyDetail'].setdefault('properties',{})
+ components['Certifications_StudyDetail']['properties'].setdefault('study',{'$ref':'#/components/schemas/Certifications_StudySummary'})
+ components['Certifications_StudyDetail']['properties'].setdefault('sources',{'type':'array','items':{'$ref':'#/components/schemas/Certifications_SourceSummary'}})
+ components['Certifications_StudyDetail']['properties'].setdefault('quota',{'$ref':'#/components/schemas/Certifications_QuotaMeter'})
+ components['Certifications_StudyDetail']['properties']['config']={
+  'anyOf':[{'$ref':'#/components/schemas/Certifications_PreparedStudyConfig'},{'type':'null'}]
+ }
+ components['Certifications_AvailableStudyTag']={
+  'type':'object',
+  'properties':{
+   'slug':{'type':'string'},
+   'label':{'type':'string'}
+  },
+  'required':['slug','label']
+ }
+ components['Certifications_StudyHistoryPage']={
+  'type':'object',
+  'properties':{
+   'items':{'type':'array','items':{'$ref':'#/components/schemas/Certifications_StudySummary'}},
+   'total':{'type':'integer'},
+   'limit':{'type':'integer'},
+   'offset':{'type':'integer'},
+   'available_tags':{'type':'array','items':{'$ref':'#/components/schemas/Certifications_AvailableStudyTag'}}
+  },
+  'required':['items','total','limit','offset','available_tags']
+ }
+ components['Certifications_OwnerQuizSummary']={
+  'type':'object',
+  'properties':{
+   'quiz_id':{'type':'string'},
+   'active_version_id':{'anyOf':[{'type':'string'},{'type':'null'}]},
+   'title':{'anyOf':[{'type':'string'},{'type':'null'}]},
+   'question_count':{'anyOf':[{'type':'integer'},{'type':'null'}]},
+   'subject':{'anyOf':[{'type':'string'},{'type':'null'}]}
+  },
+  'required':['quiz_id']
+ }
+ components['Certifications_AttemptHistoryPage']={
+  'type':'object',
+  'properties':{
+   'items':{'type':'array','items':{'$ref':'#/components/schemas/Certifications_AttemptHistoryItem'}},
+   'total':{'type':'integer'},
+   'limit':{'type':'integer'},
+   'offset':{'type':'integer'}
+  },
+  'required':['items','total','limit','offset']
+ }
+ components['Certifications_PrepareVisualJobInput']={
+  'type':'object',
+  'properties':{
+   'template_id':{'type':'string'},
+   'template_version':{'type':'integer'},
+   'mapping':{'type':'object','additionalProperties':{'type':'array','items':{'type':'string'}}},
+   'config':{'type':'object','additionalProperties':True},
+   'rows':{'type':'array','items':{'type':'object','additionalProperties':True}},
+   'width':{'anyOf':[{'type':'integer'},{'type':'null'}]},
+   'height':{'anyOf':[{'type':'integer'},{'type':'null'}]},
+   'scale':{'anyOf':[{'type':'integer'},{'type':'null'}]},
+   'ttl_seconds':{'anyOf':[{'type':'integer'},{'type':'null'}]}
+  },
+  'required':['template_id','template_version','mapping','config','rows']
+ }
+ components['Certifications_RenderJobDescriptor']={
+  'type':'object',
+  'properties':{
+   'job_id':{'type':'string'},
+   'template_id':{'type':'string'},
+   'template_version':{'type':'integer'},
+   'mapping':{'type':'object','additionalProperties':{'type':'array','items':{'type':'string'}}},
+   'config':{'type':'object','additionalProperties':True},
+   'rows':{'type':'array','items':{'type':'object','additionalProperties':True}},
+   'width':{'type':'integer'},
+   'height':{'type':'integer'},
+   'scale':{'type':'integer'},
+   'expires_at':{'type':'integer'}
+  },
+  'required':['job_id','template_id','template_version','mapping','config','rows','width','height','scale','expires_at']
+ }
+ components['Certifications_PreparedVisualJobResult']={
+  'type':'object',
+  'properties':{
+   'question_id':{'type':'string'},
+   'question_version_id':{'type':'string'},
+   'render_job':{'$ref':'#/components/schemas/Certifications_RenderJobDescriptor'}
+  },
+  'required':['question_id','question_version_id','render_job']
+ }
+ components['Certifications_UploadVisualInput']={
+  'type':'object',
+  'properties':{
+   'question_version_id':{'type':'string'},
+   'render_job_id':{'type':'string'},
+   'expected_width':{'anyOf':[{'type':'integer'},{'type':'null'}]},
+   'expected_height':{'anyOf':[{'type':'integer'},{'type':'null'}]},
+   'expected_scale':{'anyOf':[{'type':'integer'},{'type':'null'}]},
+   'png_base64':{'type':'string'}
+  },
+  'required':['question_version_id','render_job_id','png_base64']
+ }
+ components['Certifications_QuestionVisual']={
+  'type':'object',
+  'properties':{
+   'id':{'type':'string'},
+   'mime_type':{'type':'string'},
+   'created_at':{'type':'integer'}
+  },
+  'required':['id','mime_type','created_at']
+ }
+ components['Certifications_UploadVisualReceipt']={
+  'type':'object',
+  'properties':{
+   'id':{'type':'string'},
+   'mime_type':{'type':'string'},
+   'created_at':{'type':'integer'},
+   'prepared_question_version_id':{'type':'string'},
+   'result_question_version_id':{'type':'string'},
+   'result_quiz_version_id':{'type':'string'}
+  },
+  'required':['id','mime_type','created_at','prepared_question_version_id','result_question_version_id','result_quiz_version_id']
+ }
+ components['Certifications_AttemptVisualReference']={
+  'type':'object',
+  'properties':{
+   'id':{'type':'string'},
+   'mime_type':{'type':'string'},
+   'created_at':{'type':'integer'}
+  },
+  'required':['id','mime_type','created_at']
+ }
+ if 'Certifications_TakingQuestion' in components:
+  components['Certifications_TakingQuestion']['properties']['visuals']={
+   'type':'array',
+   'items':{'$ref':'#/components/schemas/Certifications_AttemptVisualReference'}
+  }
+  if 'visuals' not in components['Certifications_TakingQuestion'].get('required',[]):
+   components['Certifications_TakingQuestion'].setdefault('required',[]).append('visuals')
+ if 'Certifications_ReviewedQuestion' in components:
+  components['Certifications_ReviewedQuestion']['properties']['visuals']={
+   'type':'array',
+   'items':{'$ref':'#/components/schemas/Certifications_AttemptVisualReference'}
+  }
+  if 'visuals' not in components['Certifications_ReviewedQuestion'].get('required',[]):
+   components['Certifications_ReviewedQuestion'].setdefault('required',[]).append('visuals')
+ if 'Certifications_PublicQuizStats' in components:
+  components['Certifications_PublicQuizStats']['properties']['score_distribution_report_view']={
+   'type':'object',
+   'properties':{
+    'descriptor':{
+     'type':'object',
+     'properties':{
+      'dataset_id':{'type':'string'},
+      'title':{'type':'string'},
+      'description':{'type':'string'},
+      'equation':{'type':['string','null']},
+      'fields':{'type':'array','items':{'type':'object','additionalProperties':True}},
+      'filters':{'type':'array','items':{'type':'object','additionalProperties':True}},
+      'data_tier':{'type':'string'},
+      'can_view':{'type':'boolean'},
+      'visibility':{'type':'string','enum':['public','restricted']},
+      'meta':{'type':'object','additionalProperties':True}
+     },
+     'required':['dataset_id','title','fields','data_tier','can_view','visibility']
+    },
+    'rows':{'type':'array','items':{'type':'object','additionalProperties':True}},
+    'offset':{'type':'integer'},
+    'limit':{'type':'integer'},
+    'total_rows':{'type':'integer'},
+    'visual':{'type':'object','additionalProperties':True},
+    'template_definition':{'type':'object','additionalProperties':True}
+   }
+  }
+ desc='Certifications v2 service. Public routes serve catalog quizzes, reusable questions and certificate verification; /studies/*, /generations/*, /attempts/* and /me/* require a signed-in session; /admin/* and /logs/stream require administrator access.'
+ for f in sorted((repo/'lib/presentation').glob('*.rs')):
+  text=f.read_text()
+  for match in re.finditer(r'\.route\(\s*"([^"]+)"\s*,',text):
+   path=match[1];i=match.end();start=i;depth=1
+   while i<len(text) and depth:
+    if text[i]=='(':depth+=1
+    elif text[i]==')':depth-=1
+    i+=1
+   expr=text[start:i-1]
+   for method in re.findall(r'\b(get|post|put|patch|delete)\(',expr):
+    params=[];body=None;responses={}
+    for p_match in re.finditer(r'\{(\w+)\}',path):
+     params.append({'name':p_match.group(1),'in':'path','required':True,'schema':{'type':'string'}})
+    if path=='/studies' and method=='get':
+     params.extend([
+      {'name':'limit','in':'query','schema':{'type':'integer'}},
+      {'name':'offset','in':'query','schema':{'type':'integer'}},
+      {'name':'q','in':'query','schema':{'type':'string'}},
+      {'name':'created_from','in':'query','schema':{'type':'integer'}},
+      {'name':'created_to','in':'query','schema':{'type':'integer'}},
+      {'name':'status','in':'query','schema':{'type':'string'}},
+      {'name':'quiz_id','in':'query','schema':{'type':'string'}},
+      {'name':'tag','in':'query','schema':{'type':'string'}}
+     ])
+    elif path=='/reports/picker':
+     params.extend([{'name':'q','in':'query','schema':{'type':'string'}},{'name':'limit','in':'query','schema':{'type':'integer'}}])
+    elif path=='/studies/{study_id}/estimate':
+     params.extend([{'name':'language','in':'query','schema':{'type':'string'}},{'name':'count','in':'query','schema':{'type':'integer'}}])
+    elif path=='/generations/{job_id}/events':
+     params.append({'name':'after','in':'query','schema':{'type':'integer'}})
+    elif path=='/catalog' and method=='get':
+     params.extend([{'name':'q','in':'query','schema':{'type':'string'}},{'name':'language','in':'query','schema':{'type':'string'}},{'name':'tag','in':'query','schema':{'type':'string'}},{'name':'origin','in':'query','schema':{'type':'string'}},{'name':'suggest','in':'query','schema':{'type':'boolean'}},{'name':'limit','in':'query','schema':{'type':'integer'}},{'name':'offset','in':'query','schema':{'type':'integer'}}])
+    elif path=='/catalog/questions':
+     params.extend([{'name':'q','in':'query','schema':{'type':'string'}},{'name':'language','in':'query','schema':{'type':'string'}},{'name':'origin','in':'query','schema':{'type':'string'}},{'name':'limit','in':'query','schema':{'type':'integer'}}])
+    elif path=='/attempts' and method=='get':
+     params.extend([
+      {'name':'limit','in':'query','schema':{'type':'integer'}},
+      {'name':'offset','in':'query','schema':{'type':'integer'}},
+      {'name':'q','in':'query','schema':{'type':'string'}},
+      {'name':'started_from','in':'query','schema':{'type':'integer'}},
+      {'name':'started_to','in':'query','schema':{'type':'integer'}},
+      {'name':'quiz_id','in':'query','schema':{'type':'string'}},
+      {'name':'tag','in':'query','schema':{'type':'string'}},
+      {'name':'status','in':'query','schema':{'type':'string'}}
+     ])
+    elif path=='/admin/cleanup' and method=='get':
+     params.extend([{'name':k,'in':'query','schema':{'type':'integer'}} for k in ('limit','offset')])
+    elif path=='/studies/{study_id}/sources/{source_id}/content':
+     params.append({'name':'Range','in':'header','schema':{'type':'string'}})
+    if path=='/studies' and method=='post':
+     body={'required':True,'content':{'application/json':{'schema':{'$ref':'#/components/schemas/Certifications_CreateStudyInput'}}}}
+    elif path=='/studies/prepared' and method=='post':
+     body={'required':True,'content':{'application/json':{'schema':{'$ref':'#/components/schemas/Certifications_PreparedStudyInput'}}}}
+    elif path=='/studies/{study_id}' and method=='patch':
+     body={'required':True,'content':{'application/json':{'schema':{'$ref':'#/components/schemas/Certifications_UpdateStudyInput'}}}}
+    elif path=='/studies/{study_id}/sources' and method=='post':
+     body={
+      'required':True,
+      'content':{
+       'multipart/form-data':{
+        'schema':{
+         'type':'object',
+         'required':['file'],
+         'properties':{
+          'file':{'type':'string','format':'binary','description':'Binary source file payload'},
+          'filename':{'type':'string','description':'Optional bounded filename override'},
+          'mime_type':{'type':'string','description':'Optional bounded MIME type override'}
+         },
+         'additionalProperties':False
+        }
+       },
+       'application/json':{
+        'schema':{'$ref':'#/components/schemas/Certifications_UploadSourceBody'}
+       }
+      }
+     }
+    elif path=='/studies/{study_id}/sources/{source_id}/selection' and method=='patch':
+     body={'required':True,'content':{'application/json':{'schema':{'$ref':'#/components/schemas/Certifications_SelectionInput'}}}}
+    elif path=='/studies/{study_id}/generations' and method=='post':
+     body={'required':True,'content':{'application/json':{'schema':{'$ref':'#/components/schemas/Certifications_StartGenerationInput'}}}}
+    elif path=='/studies/{study_id}/questions' and method=='post':
+     body={'required':True,'content':{'application/json':{'schema':{'$ref':'#/components/schemas/Certifications_CreateQuestionInput'}}}}
+    elif path=='/studies/{study_id}/questions/import' and method=='post':
+     body={'required':True,'content':{'application/json':{'schema':{'$ref':'#/components/schemas/Certifications_CsvImportBody'}}}}
+    elif path=='/studies/{study_id}/questions/{question_id}' and method=='patch':
+     body={'required':True,'content':{'application/json':{'schema':{'$ref':'#/components/schemas/Certifications_UpdateQuestionInput'}}}}
+    elif path=='/studies/{study_id}/questions/{question_id}/visual_jobs' and method=='post':
+     body={'required':True,'content':{'application/json':{'schema':{'$ref':'#/components/schemas/Certifications_PrepareVisualJobInput'}}}}
+    elif path=='/studies/{study_id}/questions/{question_id}/visuals' and method=='post':
+     body={'required':True,'content':{'application/json':{'schema':{'$ref':'#/components/schemas/Certifications_UploadVisualInput'}}}}
+    elif path=='/studies/{study_id}/publication' and method=='post':
+     body={'required':True,'content':{'application/json':{'schema':{'$ref':'#/components/schemas/Certifications_PublishBody'}}}}
+    elif path=='/me/identity' and method=='put':
+     body={'required':True,'content':{'application/json':{'schema':{'$ref':'#/components/schemas/Certifications_IdentityBody'}}}}
+    elif path=='/attempts/{attempt_id}/answers/{question_id}' and method=='put':
+     body={'required':True,'content':{'application/json':{'schema':{'$ref':'#/components/schemas/Certifications_AnswerBody'}}}}
+    elif path=='/attempts/{attempt_id}/events' and method=='post':
+     body={'required':True,'content':{'application/json':{'schema':{'$ref':'#/components/schemas/Certifications_EventsBody'}}}}
+    elif path=='/admin/settings' and method=='patch':
+     body={'required':True,'content':{'application/json':{'schema':{'$ref':'#/components/schemas/Certifications_SettingsPatchBody'}}}}
+    elif path=='/admin/schemas/{schema_name}/versions' and method=='post':
+     body={'required':True,'content':{'application/json':{'schema':{'$ref':'#/components/schemas/Certifications_SchemaDraftBody'}}}}
+    elif path=='/admin/schemas/{schema_name}/versions/{version}' and method=='patch':
+     body={'required':True,'content':{'application/json':{'schema':{'$ref':'#/components/schemas/Certifications_SchemaDraftBody'}}}}
+    elif path=='/admin/schemas/{schema_name}/versions/{version}/status' and method=='patch':
+     body={'required':True,'content':{'application/json':{'schema':{'$ref':'#/components/schemas/Certifications_SchemaStatusBody'}}}}
+    elif path=='/admin/quizzes/{quiz_id}/origin' and method=='patch':
+     body={'required':True,'content':{'application/json':{'schema':{'$ref':'#/components/schemas/Certifications_OriginOverrideBody'}}}}
+    elif path=='/admin/holders/{holder_id}' and method=='patch':
+     body={'required':True,'content':{'application/json':{'schema':{'$ref':'#/components/schemas/Certifications_HolderUpdateBody'}}}}
+    elif path=='/admin/certificates/{certificate_code}/revocation' and method=='post':
+     body={'required':True,'content':{'application/json':{'schema':{'$ref':'#/components/schemas/Certifications_RevokeBody'}}}}
+    sse=method=='get' and (path=='/logs/stream' or path.endswith('/events'))
+    if sse:
+     responses={'200':{'description':'Server-sent events stream.','content':{'text/event-stream':{'schema':{'type':'string'},'example':'event: log\ndata: ready\n\n'}}}}
+    elif path=='/certificates/{certificate_code}/files/{format}':
+     responses={'200':{'description':'Rendered certificate file (PDF or SVG).','content':{'application/pdf':{'schema':{'type':'string','format':'binary'}},'image/svg+xml':{'schema':{'type':'string'}}}},'404':{'description':'Certificate not found or format unsupported.'}}
+    elif path=='/studies/{study_id}/sources/{source_id}/content':
+     responses={'200':{'description':'Full source artifact stream.', 'content':{'application/octet-stream':{'schema':{'type':'string','format':'binary'}}}},'206':{'description':'Partial range source artifact stream.'},'416':{'description':'Requested byte range not satisfiable.'},'404':{'description':'Source not found.'}}
+    elif path=='/studies/{study_id}/questions/{question_id}/visual_jobs' and method=='post':
+     responses={'201':{'description':'Prepared visual render job descriptor.','content':{'application/json':{'schema':{'$ref':'#/components/schemas/Certifications_PreparedVisualJobResult'}}}},'401':{'description':'Authentication required.'},'403':{'description':'require_owner: caller does not own this study or question.'},'404':{'description':'Study or question not found.'},'409':{'description':'quiz_already_published or reused_question_immutable.'},'410':{'description':'study_expired: elapsed draft or expired study.'},'422':{'description':'invalid_dimensions, scale, or ttl.'},'503':{'description':'Reports service unavailable or render job preparation failed.'}}
+    elif path=='/studies/{study_id}/questions/{question_id}/visuals' and method=='post':
+     responses={'201':{'description':'Uploaded question visual receipt. Durable identical replay succeeds prior to job expiry lookup.','content':{'application/json':{'schema':{'$ref':'#/components/schemas/Certifications_UploadVisualReceipt'}}}},'400':{'description':'visual_insert_failed: insertion/persistence failure after compensation attempt and no matching winner.'},'401':{'description':'Authentication required.'},'403':{'description':'Caller does not own this study or prepared render job owner mismatch.'},'404':{'description':'Study, question or prepared job not found.'},'409':{'description':'Study/question version mismatch, reused question conflict, or concurrent publication/hash conflict.'},'410':{'description':'study_expired: elapsed draft or expired study.'},'422':{'description':'render_job_expired or payload validation failed.'},'503':{'description':'Database, storage or Reports service unavailable.'}}
+    elif path=='/studies/{study_id}/questions/{question_id}/visuals/{visual_id}' and method=='get':
+     responses={'200':{'description':'Rendered question visual PNG bytes. Response is private to the study owner with Cache-Control: no-store enforced by shared backend presentation middleware.','headers':{'Cache-Control':{'description':'Strict no-store cache control enforced by shared presentation middleware.','schema':{'type':'string','example':'no-store'}}},'content':{'image/png':{'schema':{'type':'string','format':'binary'}}}},'403':{'description':'Caller does not own this study question or visual.'},'404':{'description':'Visual not found.'},'503':{'description':'FSM visual store unavailable.'}}
+    elif path=='/attempts/{attempt_id}/question_versions/{question_version_id}/visuals/{visual_id}' and method=='get':
+     responses={'200':{'description':'Pinned attempt question visual PNG bytes. Response is private to the attempt caller with strict no-store cache control. Source contract from certifications_api v2 without asserting deployed runtime availability.','headers':{'Cache-Control':{'description':'Strict no-store cache control enforced by shared presentation middleware.','schema':{'type':'string','example':'private, no-store'}},'X-Content-Type-Options':{'description':'Content type sniffing protection.','schema':{'type':'string','example':'nosniff'}}},'content':{'image/png':{'schema':{'type':'string','format':'binary'}}}},'401':{'description':'Authentication required.'},'403':{'description':'Attempt caller mismatch or unauthorized.'},'404':{'description':'Attempt, question version, or visual not found.'},'503':{'description':'FSM visual store unavailable.'}}
+    elif path=='/studies/{study_id}/questions/{question_id}/visual' and method=='post':
+     responses={'403':{'description':'Caller does not own this study question.'},'404':{'description':'Question not found.'},'409':{'description':'reused_question_immutable: reused questions cannot be mutated or have visuals altered.'},'422':{'description':'deprecated_visual_endpoint: direct visual_spec rendering is obsolete; use 2-stage prepare (/visual_jobs) and upload (/visuals).'}}
+    else:
+     schema_map={
+      ('/studies','get'):{'$ref':'#/components/schemas/Certifications_StudyHistoryPage'},
+      ('/studies','post'):{'type':'object','properties':{'study':{'$ref':'#/components/schemas/Certifications_StudySummary'}}},
+      ('/studies/prepared','post'):{'$ref':'#/components/schemas/Certifications_StudyDetail'},
+      ('/studies/{study_id}','get'):{'$ref':'#/components/schemas/Certifications_StudyDetail'},
+      ('/studies/{study_id}','patch'):{'$ref':'#/components/schemas/Certifications_StudySummary'},
+      ('/studies/{study_id}/sources','post'):{'$ref':'#/components/schemas/Certifications_SourceSummary'},
+      ('/studies/{study_id}/sources/{source_id}','get'):{'$ref':'#/components/schemas/Certifications_SourceSummary'},
+      ('/studies/{study_id}/sources/{source_id}/selection','patch'):{'$ref':'#/components/schemas/Certifications_SourceSummary'},
+      ('/studies/{study_id}/analysis','post'):{'$ref':'#/components/schemas/Certifications_AnalysisSummary'},
+      ('/studies/{study_id}/analysis','get'):{'$ref':'#/components/schemas/Certifications_AnalysisSummary'},
+      ('/studies/{study_id}/estimate','get'):{'$ref':'#/components/schemas/Certifications_EstimateResponse'},
+      ('/studies/{study_id}/generations','post'):{'$ref':'#/components/schemas/Certifications_GenerationJobSummary'},
+      ('/generations/{job_id}','get'):{'$ref':'#/components/schemas/Certifications_GenerationJobSummary'},
+      ('/generations/{job_id}/stop','post'):{'$ref':'#/components/schemas/Certifications_GenerationJobSummary'},
+      ('/generations/{job_id}/resume','post'):{'$ref':'#/components/schemas/Certifications_GenerationJobSummary'},
+      ('/studies/{study_id}/questions','get'):{'type':'object','properties':{'questions':{'type':'array','items':{'$ref':'#/components/schemas/Certifications_AuthorQuestion'}}}},
+      ('/studies/{study_id}/questions','post'):{'$ref':'#/components/schemas/Certifications_AuthorQuestion'},
+      ('/studies/{study_id}/questions/import','post'):{'$ref':'#/components/schemas/Certifications_CsvImportResult'},
+      ('/studies/{study_id}/questions/{question_id}','patch'):{'$ref':'#/components/schemas/Certifications_AuthorQuestion'},
+      ('/studies/{study_id}/questions/{question_id}/visual_jobs','post'):{'$ref':'#/components/schemas/Certifications_PreparedVisualJobResult'},
+      ('/studies/{study_id}/questions/{question_id}/visuals','post'):{'$ref':'#/components/schemas/Certifications_UploadVisualReceipt'},
+      ('/studies/{study_id}/questions/{question_id}/visual','post'):{'$ref':'#/components/schemas/Certifications_QuestionVisual'},
+      ('/catalog','get'):{'$ref':'#/components/schemas/Certifications_CatalogPage'},
+      ('/catalog/questions','get'):{'type':'object','properties':{'items':{'type':'array','items':{'$ref':'#/components/schemas/Certifications_PublicQuestionPreview'}}}},
+      ('/quizzes/{quiz_id}','get'):{'$ref':'#/components/schemas/Certifications_PublicQuizDetail'},
+      ('/quizzes/{quiz_id}/statistics','get'):{'$ref':'#/components/schemas/Certifications_PublicQuizStats'},
+      ('/me/quizzes/{quiz_id}/statistics','get'):{'$ref':'#/components/schemas/Certifications_PublicQuizStats'},
+      ('/me/quizzes/{quiz_id}/summary','get'):{'$ref':'#/components/schemas/Certifications_OwnerQuizSummary'},
+      ('/studies/{study_id}/tags/suggestions','get'):{'type':'object','properties':{'suggestions':{'type':'array','items':{'$ref':'#/components/schemas/Certifications_TagInfo'}}}},
+      ('/studies/{study_id}/publication','post'):{'$ref':'#/components/schemas/Certifications_CatalogQuizSummary'},
+      ('/me/identity','get'):{'$ref':'#/components/schemas/Certifications_HolderIdentity'},
+      ('/me/identity','put'):{'$ref':'#/components/schemas/Certifications_HolderIdentity'},
+      ('/quizzes/{quiz_id}/attempts','post'):{'$ref':'#/components/schemas/Certifications_AttemptView'},
+      ('/attempts','get'):{'$ref':'#/components/schemas/Certifications_AttemptHistoryPage'},
+      ('/attempts/{attempt_id}','get'):{'$ref':'#/components/schemas/Certifications_AttemptView'},
+      ('/attempts/{attempt_id}/answers/{question_id}','put'):{'type':'object','properties':{'saved':{'type':'boolean'}}},
+      ('/attempts/{attempt_id}/events','post'):{'type':'object','properties':{'recorded':{'type':'integer'}}},
+      ('/attempts/{attempt_id}/submit','post'):{'$ref':'#/components/schemas/Certifications_AttemptResults'},
+      ('/attempts/{attempt_id}/results','get'):{'$ref':'#/components/schemas/Certifications_AttemptResults'},
+      ('/attempts/{attempt_id}/certificate','post'):{'$ref':'#/components/schemas/Certifications_CertificateRecord'},
+      ('/certificates/{certificate_code}','get'):{'$ref':'#/components/schemas/Certifications_PublicCertificateVerification'},
+      ('/admin/settings','get'):{'type':'object','properties':{'items':{'type':'array','items':{'$ref':'#/components/schemas/Certifications_RuntimeSettingItem'}}}},
+      ('/admin/settings','patch'):{'type':'object','properties':{'items':{'type':'array','items':{'$ref':'#/components/schemas/Certifications_RuntimeSettingItem'}}}},
+      ('/admin/statistics','get'):{'$ref':'#/components/schemas/Certifications_AdminStatistics'},
+      ('/admin/holders/{holder_id}','patch'):{'$ref':'#/components/schemas/Certifications_HolderIdentity'},
+     }
+     sc=schema_map.get((path,method),{'type':'object','additionalProperties':True})
+     status_code='201' if method=='post' and (path.endswith('/attempts') or path.endswith('/prepared') or path.endswith('/sources') or path.endswith('/generations') or path.endswith('/certificate') or path.endswith('/visual_jobs') or path.endswith('/visuals') or path=='/studies' or path.endswith('/questions')) else '204' if method=='delete' and path.endswith('/{question_id}') else '200'
+     if status_code=='204':
+      responses={'204':{'description':'Operation completed. The response has no body.'}}
+     else:
+      responses={status_code:{'description':'Operation result.','content':{'application/json':{'schema':sc}}}}
+     responses['404']={'description':'Resource not found.'}
+     responses['422']={'description':'Input validation failed.'}
+    deprecated=path=='/studies/{study_id}/questions/{question_id}/visual' and method=='post'
+    operation('certifications',path,method,method.upper()+' '+path,desc,params,body,responses,str(f.relative_to(a.workspace))+':'+str(text[:match.start()].count('\n')+1),deprecated=deprecated)
+ if ('/apps/certifications/v1/me/quizzes/{quiz_id}/statistics','get') not in seen:
+  operation('certifications','/me/quizzes/{quiz_id}/statistics','get','GET /me/quizzes/{quiz_id}/statistics',desc,[{'name':'quiz_id','in':'path','required':True,'schema':{'type':'string'}}],None,{'200':{'description':'Operation result.','content':{'application/json':{'schema':{'$ref':'#/components/schemas/Certifications_PublicQuizStats'}}}},'404':{'description':'Resource not found.'},'422':{'description':'Input validation failed.'}},'lib/presentation/catalog.rs:1')
+
+def rust_cortex(repo):
+ source=repo/'src/presentation'
+ if not source.exists():return set(),set()
+ main=repo/'src/main.rs'
+ selected=set(re.findall(r'cortex_api::presentation::(\w+)::router',main.read_text())) if main.exists() else set()
+ if not selected and (source/'mod.rs').exists():
+  mod_text=(source/'mod.rs').read_text()
+  app_fn=mod_text[mod_text.find('pub fn app_router'):] if 'pub fn app_router' in mod_text else mod_text
+  selected=set(re.findall(r'(\w+)::(?:router\w*|routes)\(',app_fn))
+ if not selected:
+  gaps.append({'app':'cortex','gaps':['Cortex router composition is unresolved; source review is required.']})
+  return set(),set()
+ # Only the public API/model source tree is inspected. DAL credentials are not models.
+ texts={f:f.read_text() for base in [source,repo/'src/domain/models',repo/'src/domain/services'] for f in base.rglob('*.rs')}
+ declarations={};names={};local={};new=set()
+ def block(text,start,left='{',right='}'):
+  depth=1;i=start;quoted=False
+  while i<len(text) and depth:
+   if text[i]=='"' and (i==0 or text[i-1]!='\\'):quoted=not quoted
+   if not quoted:
+    if text[i]==left:depth+=1
+    elif text[i]==right:depth-=1
+   i+=1
+  return text[start:i-1],i
+ def without_test_modules(text):
+  marker=re.compile(r'(?m)^[ \t]*#\[\s*cfg\s*\(\s*test\s*\)\s*\][ \t]*\r?\n[ \t]*(?:pub\s+)?mod\s+\w+\s*\{')
+  while match:=marker.search(text):
+   opening=text.find('{',match.start(),match.end())
+   depth=1;i=opening+1;line_comment=False;block_comment=0;string=False;escape=False;raw_end=None
+   while i<len(text) and depth:
+    if raw_end is not None:
+     end=text.find(raw_end,i)
+     if end<0:break
+     i=end+len(raw_end);raw_end=None;continue
+    if line_comment:
+     if text[i]=='\n':line_comment=False
+     i+=1;continue
+    if block_comment:
+     if text.startswith('/*',i):block_comment+=1;i+=2;continue
+     if text.startswith('*/',i):block_comment-=1;i+=2;continue
+     i+=1;continue
+    if string:
+     if escape:escape=False
+     elif text[i]=='\\':escape=True
+     elif text[i]=='"':string=False
+     i+=1;continue
+    if text.startswith('//',i):line_comment=True;i+=2;continue
+    if text.startswith('/*',i):block_comment=1;i+=2;continue
+    prefix=i+1 if text.startswith('br',i) else i
+    if text[prefix]=='r':
+     end=prefix+1
+     while end<len(text) and text[end]=='#':end+=1
+     if end<len(text) and text[end]=='"':
+      raw_end='"'+text[prefix+1:end];i=end+1;continue
+    if text[i]=='"':string=True;i+=1;continue
+    if text[i]=="'":
+     character=re.match(r"'(?:\\.|[^'\\])'",text[i:])
+     if character:i+=len(character.group(0));continue
+    if text[i]=='{':depth+=1
+    elif text[i]=='}':depth-=1
+    i+=1
+   if depth:break
+   text=text[:match.start()]+text[i:]
+  return text
+ texts={f:without_test_modules(text) for f,text in texts.items()}
+ for f,text in texts.items():
+  for m in re.finditer(r'(?P<attrs>(?:(?:#\[[^\]]*\]|///[^\n]*)\s*)*)(?:pub\s+)?(?P<kind>struct|enum)\s+(?P<name>\w+)(?:<[^>]*>)?\s*\{',text):
+   attrs=m['attrs']
+   if 'Deserialize' not in attrs and 'Serialize' not in attrs:continue
+   body,_=block(text,m.end());name=m['name'];key='Cortex_'+str(f.relative_to(repo).with_suffix('')).replace('/','_')+'_'+name
+   declarations[key]=(f,m['kind'],attrs,body);local[f,name]=key;names.setdefault(name,key);new.add(key)
+   components[key]={}
+ def typ(value,f):
+  value=re.sub(r"^&(?:'\w+\s+)?",'',value.strip())
+  value=re.sub(r'\s+','',value).replace('serde_json::','')
+  if value.startswith('Option<'):return {'anyOf':[typ(value[7:-1],f),{'type':'null'}]}
+  if value.startswith('Vec<'):return {'type':'array','items':typ(value[4:-1],f)}
+  if value in ['String','str']:return {'type':'string'}
+  if value=='Uuid':return {'type':'string','format':'uuid'}
+  if value.startswith('DateTime<'):return {'type':'string','format':'date-time'}
+  if value in ['u8','u16','u32','u64','usize','i16','i32','i64']:return {'type':'integer'}
+  if value in ['f32','f64']:return {'type':'number'}
+  if value=='bool':return {'type':'boolean'}
+  name=value.split('::')[-1];key=local.get((f,name),names.get(name))
+  return {'$ref':'#/components/schemas/'+key} if key else {}
+ for key,(f,kind,attrs,body) in declarations.items():
+  if kind=='enum':
+   clean=re.sub(r'#\[[^\]]*\]|//[^\n]*','',body)
+   if re.fullmatch(r'[\w\s,]+',clean):
+    values=[v.strip() for v in clean.split(',') if v.strip()]
+    if 'rename_all = "snake_case"' in attrs:values=[re.sub(r'(?<!^)(?=[A-Z])','_',v).lower() for v in values]
+    components[key]={'type':'string','enum':values}
+   continue
+  props={};required=[];field_attrs=''
+  for line in body.splitlines():
+   line=line.strip()
+   if line.startswith('#['):field_attrs+=line;continue
+   match=re.match(r'(?:pub\s+)?(\w+):\s*(.+),$',line)
+   if not match:continue
+   name,value=match.groups();rename=re.search(r'rename\s*=\s*"([^"]+)"',field_attrs)
+   if rename:name=rename[1]
+   if 'flatten' in field_attrs:
+    # Flattened shapes cannot be claimed as an extra JSON field.
+    components[key].setdefault('x-discovery-gaps',[]).append('Flattened fields need central review.')
+    field_attrs='';continue
+   props[name]=typ(value,f)
+   # Serde's bare default on bool is Rust's false; do not infer defaults
+   # for custom default functions or other types.
+   if value.strip()=='bool' and re.search(r'#\[\s*serde\s*\(\s*default\s*\)\s*\]',field_attrs):props[name]['default']=False
+   # This response DTO serializes every Option key (no serde skip attribute),
+   # so these nullable response properties are present even when their value is null.
+   serialized_nullable_presence=(key.endswith('_AndroidAvailabilityData') and value.startswith('Option<') and 'skip_serializing_if' not in field_attrs)
+   if (not value.startswith('Option<') or serialized_nullable_presence) and 'default' not in field_attrs:required.append(name)
+   field_attrs=''
+  model={'type':'object','properties':props,**({'required':required} if required else {})}
+  if 'deny_unknown_fields' in attrs:model['additionalProperties']=False
+  if components[key].get('x-discovery-gaps'):model['x-discovery-gaps']=components[key]['x-discovery-gaps']
+  components[key]=model
+ old_doc=json.loads(OUT.read_text()) if OUT.exists() else {}
+ def refs(value):
+  if isinstance(value,dict):
+   ref=value.get('$ref','')
+   if ref.startswith('#/components/schemas/'):yield ref.rsplit('/',1)[-1]
+   for child in value.values():yield from refs(child)
+  elif isinstance(value,list):
+   for child in value:yield from refs(child)
+ old=set(refs({p:v for p,v in old_doc.get('paths',{}).items() if p.startswith('/apps/cortex/v1/')}))
+ pending=list(old)
+ while pending:
+  for ref in refs(old_doc.get('components',{}).get('schemas',{}).get(pending.pop(),{})):
+   if ref not in old:old.add(ref);pending.append(ref)
+ for path in list(operations):
+  if path.startswith('/apps/cortex/v1/'):
+   operations.pop(path);seen.difference_update({entry for entry in seen if entry[0]==path})
+ for f,text in texts.items():
+  if f.parent!=source or f.stem not in selected:continue
+  handlers={}
+  for match in re.finditer(r'async fn (\w+)\s*\(',text):
+   signature,end=block(text,match.end(),'(',')');tail=text[end:text.find('{',end)];handlers[match[1]]=(signature,tail)
+  for match in re.finditer(r'\.route\(\s*"([^"]+)"\s*,',text):
+   path=match[1];expr,_=block(text,match.end(),'(',')')
+   for method_match in re.finditer(r'\b(get|post|put|patch|delete|head|options)\(',expr):
+    method=method_match[1];rest=expr[method_match.end():].lstrip();handler_match=re.match(r'(?:\w+::)*(\w+)',rest)
+    signature,tail=handlers.get(handler_match[1],('','')) if handler_match else ('','')
+    if rest.startswith('|'):signature=rest[1:rest.find('|',1)]
+    params=[];body=None
+    for name in re.findall(r'\{(\w+)\}',path):
+     params.append({'name':name,'in':'path','required':True,'schema':{'type':'string',**({'format':'uuid'} if 'Path<' in signature and 'Uuid' in signature else {})}})
+    query=re.search(r'Query<([^>]+)>',signature)
+    if query:
+     schema_ref=typ(query[1],f).get('$ref','').rsplit('/',1)[-1];model=components.get(schema_ref,{})
+     params += [{'name':name,'in':'query','required':name in model.get('required',[]),'schema':value} for name,value in model.get('properties',{}).items()]
+    data=re.search(r'Json<([^>]+)>',signature)
+    if data:body={'required':True,'content':{'application/json':{'schema':typ(data[1],f)}}}
+    if 'Multipart' in signature:
+     body={'required':True,'content':{'multipart/form-data':{'schema':{'type':'object','required':['file','app_id'],'additionalProperties':False,'properties':{'file':{'type':'string','format':'binary'},'app_id':{'type':'string','example':'cortex'},'temporary':{'type':'boolean','default':False}}}}}}
+    hname=handler_match[1] if handler_match else ''
+    if hname=='create_child':
+     responses={'201':{'description':'Child run created.','content':{'application/json':{'schema':{'type':'object','required':['message','data'],'properties':{'message':{'type':'string'},'data':typ('ChildRun',f)}}}}},'400':{'description':'Cortex validation or business error.'},'404':{'description':'Parent session or child run not found.'},'409':{'description':'Child run state conflict.'},'403':{'description':'Gateway session or administrator authorization failed.'},'503':{'description':'A required service is unavailable.'}}
+     unknown=[]
+    elif hname=='child_detail':
+     responses={'200':{'description':'Child run loaded.','content':{'application/json':{'schema':{'type':'object','required':['message','data'],'properties':{'message':{'type':'string'},'data':typ('ChildRun',f)}}}}},'404':{'description':'Child run not found.'},'403':{'description':'Gateway session or administrator authorization failed.'},'503':{'description':'A required service is unavailable.'}}
+     unknown=[]
+    elif hname=='append_event':
+     responses={'200':{'description':'Child run event recorded.','content':{'application/json':{'schema':{'type':'object','required':['message','data'],'properties':{'message':{'type':'string'},'data':typ('ChildRunEvent',f)}}}}},'400':{'description':'Cortex validation or business error.'},'404':{'description':'Child run not found.'},'409':{'description':'Event sequence conflict.'},'403':{'description':'Gateway session or administrator authorization failed.'},'503':{'description':'A required service is unavailable.'}}
+     unknown=[]
+    elif hname=='cancel':
+     responses={'202':{'description':'Cancellation requested.','content':{'application/json':{'schema':{'type':'object','required':['message','data'],'properties':{'message':{'type':'string'},'data':typ('ChildRunEvent',f)}}}}},'404':{'description':'Child run not found.'},'409':{'description':'Child run already terminal.'},'403':{'description':'Gateway session or administrator authorization failed.'},'503':{'description':'A required service is unavailable.'}}
+     unknown=[]
+    elif hname=='create_action':
+     responses={'201':{'description':'Action approval requested.','content':{'application/json':{'schema':{'type':'object','required':['message','data'],'properties':{'message':{'type':'string'},'data':typ('ChildRunEvent',f)}}}}},'400':{'description':'Cortex validation or business error.'},'404':{'description':'Child run not found.'},'409':{'description':'Action conflict.'},'403':{'description':'Gateway session or administrator authorization failed.'},'503':{'description':'A required service is unavailable.'}}
+     unknown=[]
+    elif hname=='answer_action':
+     responses={'200':{'description':'Action decision recorded.','content':{'application/json':{'schema':{'type':'object','required':['message','data'],'properties':{'message':{'type':'string'},'data':typ('ChildRunEvent',f)}}}}},'400':{'description':'Cortex validation or business error.'},'404':{'description':'Action or child run not found.'},'409':{'description':'Action already answered or conflict.'},'403':{'description':'Gateway session or administrator authorization failed.'},'503':{'description':'A required service is unavailable.'}}
+     unknown=[]
+    elif hname=='create_bound_child':
+     responses={'201':{'description':'Bound child run registered.','content':{'application/json':{'schema':{'type':'object','required':['message','data'],'properties':{'message':{'type':'string'},'data':typ('BoundChildView',f)}}}}},'200':{'description':'Existing bound child run returned.','content':{'application/json':{'schema':{'type':'object','required':['message','data'],'properties':{'message':{'type':'string'},'data':typ('BoundChildView',f)}}}}},'400':{'description':'Cortex validation or business error.'},'404':{'description':'Parent session or output not found.'},'409':{'description':'Child run state conflict.'},'403':{'description':'Gateway session or administrator authorization failed.'},'503':{'description':'A required service is unavailable.'}}
+     unknown=[]
+    elif hname=='create_output_action':
+     responses={'201':{'description':'Output action approval requested.','content':{'application/json':{'schema':{'type':'object','required':['message','data'],'properties':{'message':{'type':'string'},'data':typ('OutputActionView',f)}}}}},'200':{'description':'Existing output action returned.','content':{'application/json':{'schema':{'type':'object','required':['message','data'],'properties':{'message':{'type':'string'},'data':typ('OutputActionView',f)}}}}},'400':{'description':'Cortex validation or business error.'},'404':{'description':'Parent session or output not found.'},'409':{'description':'Action conflict.'},'403':{'description':'Gateway session or administrator authorization failed.'},'503':{'description':'A required service is unavailable.'}}
+     unknown=[]
+    elif hname=='get_output_action':
+     responses={'200':{'description':'Output action loaded.','content':{'application/json':{'schema':{'type':'object','required':['message','data'],'properties':{'message':{'type':'string'},'data':typ('OutputActionView',f)}}}}},'404':{'description':'Output action not found.'},'403':{'description':'Gateway session or administrator authorization failed.'},'503':{'description':'A required service is unavailable.'}}
+     unknown=[]
+    elif hname=='answer_output_action':
+     responses={'200':{'description':'Output action decision recorded.','content':{'application/json':{'schema':{'type':'object','required':['message','data'],'properties':{'message':{'type':'string'},'data':typ('OutputActionView',f)}}}}},'400':{'description':'Cortex validation or business error.'},'404':{'description':'Output action not found.'},'409':{'description':'Output action already answered or conflict.'},'403':{'description':'Gateway session or administrator authorization failed.'},'503':{'description':'A required service is unavailable.'}}
+     unknown=[]
+    elif hname=='claim_output_action':
+     responses={'200':{'description':'Output action claimed.','content':{'application/json':{'schema':{'type':'object','required':['message','data'],'properties':{'message':{'type':'string'},'data':typ('OutputActionView',f)}}}}},'400':{'description':'Cortex validation or business error.'},'404':{'description':'Output action not found.'},'409':{'description':'Output action conflict or already claimed.'},'403':{'description':'Gateway session or administrator authorization failed.'},'503':{'description':'A required service is unavailable.'}}
+     unknown=[]
+    elif hname=='heartbeat_session':
+     responses={'200':{'description':'Remote session heartbeat accepted.','content':{'application/json':{'schema':{'type':'object','required':['message','data'],'properties':{'message':{'type':'string'},'data':typ('RemoteCliHeartbeatView',f)}}}}},'400':{'description':'Invalid remote session identifier.'},'403':{'description':'Gateway session or administrator authorization failed.'},'404':{'description':'Remote session not found.'},'503':{'description':'A required service is unavailable.'}}
+     unknown=[]
+    elif hname=='tool_result':
+     responses={'202':{'description':'Tool result accepted.','content':{'application/json':{'schema':{'type':'object','required':['message','data'],'properties':{'message':{'type':'string'},'data':{'type':'object','required':['session_id','output_id','call_id'],'properties':{'session_id':{'type':'string','format':'uuid'},'output_id':{'type':'string','format':'uuid'},'call_id':{'type':'string','format':'uuid'}}}}}}}},'400':{'description':'Cortex validation or business error.'},'404':{'description':'Chat session or output not found.'},'403':{'description':'Gateway session or administrator authorization failed.'},'503':{'description':'A required service is unavailable.'}}
+     unknown=[]
+    elif hname=='tool_progress':
+     progress_data={
+      'type':'object',
+      'required':['protocol_version','session_id','output_id','call_id','name','state','remaining_ms'],
+      'additionalProperties':False,
+      'properties':{
+       'protocol_version':{'type':'integer','enum':[1]},
+       'session_id':{'type':'string','format':'uuid'},
+       'output_id':{'type':'string','format':'uuid'},
+       'call_id':{'type':'string','format':'uuid'},
+       'name':{'$ref':'#/components/schemas/Cortex_src_domain_models_tools_ToolName'},
+       'state':{'type':'string','enum':['awaiting_approval','running']},
+       'remaining_ms':{'type':'integer','minimum':1},
+      },
+     }
+     progress_envelope={
+      'type':'object','required':['message','data'],
+      'properties':{'message':{'type':'string'},'data':progress_data},
+     }
+     responses={
+      '200':{'description':'Tool progress accepted.','content':{'application/json':{'schema':progress_envelope}}},
+      '400':{'description':'Invalid tool-progress data or the turn deadline expired.'},
+      '403':{'description':'Gateway session or administrator authorization failed.'},
+      '404':{'description':'Chat session or output not found.'},
+      '409':{'description':'The output is no longer running or the bound tool call changed.'},
+      '503':{'description':'A required service is unavailable.'},
+      '422':{'description':'Request validation failed.'},
+     }
+     unknown=[]
+    elif hname=='graph':
+     responses={'200':{'description':'Memory graph loaded.','content':{'application/json':{'schema':{'type':'object','required':['message','data'],'properties':{'message':{'type':'string'},'data':{'type':'object','required':['nodes','edges'],'properties':{'nodes':{'type':'array','items':{'type':'object'}},'edges':{'type':'array','items':{'type':'object'}}},'additionalProperties':True}}}}}},'400':{'description':'Invalid query parameters.'},'403':{'description':'Gateway session or administrator authorization failed.'},'503':{'description':'Upstream memory service unavailable.'}}
+     unknown=['Upstream Hippocampus node/edge metadata fields vary by memory type and are passed through.']
+    elif hname=='node':
+     responses={'200':{'description':'Memory graph node loaded.','content':{'application/json':{'schema':{'type':'object','required':['message','data'],'properties':{'message':{'type':'string'},'data':{'type':'object','required':['nodes','edges','node'],'properties':{'nodes':{'type':'array','items':{'type':'object'}},'edges':{'type':'array','items':{'type':'object'}},'node':{'type':'object'}},'additionalProperties':True}}}}}},'400':{'description':'Invalid query parameters.'},'404':{'description':'Node not found.'},'403':{'description':'Gateway session or administrator authorization failed.'},'503':{'description':'Upstream memory service unavailable.'}}
+     unknown=['Upstream Hippocampus node/edge metadata fields vary by memory type and are passed through.']
+    else:
+     unknown=['Response data is built by Cortex code; detailed data shape requires central review.']
+     responses={'200':{'description':'Cortex result in the message/data envelope. Consult the linked handler for the data shape.','content':{'application/json':{'schema':{'type':'object','required':['message','data'],'properties':{'message':{'type':'string'},'data':{}}}}}},'400':{'description':'Cortex validation or business error. data.error_number identifies the process.'},'403':{'description':'Gateway session or administrator authorization failed.'},'503':{'description':'A required service is unavailable. data.error_number identifies the process.'}}
+     if method=='post':responses['201']=responses.pop('200');responses['201']['description']='Resource or chat created. A streaming chat uses an SSE response instead.'
+     declared=re.search(r'Envelope<',tail)
+     known=None
+     if declared:
+      data_type,_=block(tail,declared.end(),'<','>');known=typ(data_type,f)
+     elif rest.startswith('|'):
+      constructor=re.search(r'Envelope::new\(\s*"[^"]*"\s*,\s*(\w+)::(?:from|new)\(',rest)
+      if constructor:known=typ(constructor[1],f)
+     if known:
+      for response in responses.values():
+       content=response.get('content',{}).get('application/json')
+       if content:content['schema']['properties']['data']=known
+      unknown=[]
+     if hname=='items':
+      responses['400']={'description':'Invalid grouped-page query (HTTP 400 INVALID_DATA, error_number 1003): group_page=true requires source chat, file, person, or topic and no nonempty group_id. Malformed or mismatched group-page cursors are also rejected.','content':{'application/json':{'schema':{'type':'object','required':['message','data'],'properties':{'message':{'type':'string'},'data':{'type':'object','required':['error_number'],'properties':{'error_number':{'type':'integer','enum':[1003]}}}}}}}}
+    if method=='post' and path=='/files':
+     responses['200']={'description':'Upload could not be saved. The notice number explains why; no file_id is returned.'}
+    if method=='get' and (path=='/logs/stream' or path.endswith('/events') or path.endswith('/commands')):
+     responses['200']={'description':'Live SSE events. Stage streams emit session_id and output_id in the initial event and support Last-Event-ID/after/cursor resumption. Logs require administrator access.','content':{'text/event-stream':{'schema':{'type':'string'}}}};unknown=[]
+     if path.endswith('/children/{child_id}/events'):
+      responses['404']={'description':'Parent session or child run not found.'}
+    elif method=='get' and path=='/files/{file_id}/content':
+     responses['200']={'description':'Stored file bytes. Content-Type follows the stored file.','content':{'*/*':{'schema':{'type':'string','format':'binary'}}}};unknown=[]
+    if method=='post' and path in ['/chats','/chats/{session_id}/inputs']:
+     responses['200']={'description':'When stream=true, live progress, stage (initial event emits session_id and output_id), answer and terminal SSE events.','content':{'text/event-stream':{'schema':{'type':'string'}}}}
+    operation('cortex',path,method,method.upper()+' '+path,'Cortex Rust v2. The gateway owns authentication and supplies identity. Requests stay JSON except multipart file uploads. Model context format does not change the HTTP contract.',params,body,responses,str(f.relative_to(a.workspace))+':'+str(text[:match.start()].count('\n')+1),unknown=unknown)
+    # Axum's `get(handler)` also serves HEAD with the response body removed.
+    # Preserve that source-backed behavior for the two APK routes without
+    # broadening every discovered GET operation or claiming generic HEAD support.
+    if method=='get' and path in ('/downloads/android','/downloads/android/apk'):
+     head_responses={'200':{'description':'Successful HEAD metadata response; the response has no body.'}}
+     if path=='/downloads/android/apk':
+      head_responses.update({'404':{'description':'APK release is not configured or the stored artifact is missing.'},'503':{'description':'APK release configuration or FSM metadata probe is unavailable.'}})
+     else:
+      head_responses['503']={'description':'FSM metadata probe is unavailable.'}
+     operation('cortex',path,'head','HEAD '+path,'HEAD uses the corresponding GET route and returns its status and headers without a response body.',params,None,head_responses,str(f.relative_to(a.workspace))+':'+str(text[:match.start()].count('\n')+1),unknown=[])
+ return new,old
+
 
 registry=json.loads((ROOT/'src/core/apps.json').read_text())
 for app,folder in [('gateway','api_for_apps')]+[(app,v['source']) for app,v in registry.items() if v['language']=='python']:
@@ -315,16 +1489,25 @@ for app,folder in [('gateway','api_for_apps')]+[(app,v['source']) for app,v in r
  else:gaps.append({'app':app,'gaps':['Source repository not available']})
 rust_reports(a.workspace/'reports')
 rust_annotations(a.workspace/'annotations_api')
+rust_certifications(a.workspace/'certifications_api')
+cortex_new,cortex_old=rust_cortex(a.workspace/'cortex_api')
 operation('gateway','/apps/api/v1/logs/stream','get','Stream gateway logs','Server-sent events from the running gateway. Only administrators can connect. Events are transient and bounded; slow consumers receive gap events. Authorization is rechecked during the connection.',[],None,{'200':{'description':'Live SSE log stream.','content':{'text/event-stream':{'schema':{'type':'string'},'example':'event: log\ndata: gateway ready\n\n'}}},'403':{'description':'Administrator authorization required.'}},'src/presentation/logs.rs')
 if OVERRIDE.exists():
  for key,override in json.loads(OVERRIDE.read_text()).items():
   method,path=key.split(' ',1)
-  if path in operations and method.lower() in operations[path]:operations[path][method.lower()].update(override)
+  if path in operations and method.lower() in operations[path]:
+   op=operations[path][method.lower()]
+   # This accepted override owns the Memory operation prose and success/other
+   # responses, but its generic 400 must not erase the source-derived misuse contract.
+   memory_items_400=op.get('responses',{}).get('400') if method.lower()=='get' and path=='/apps/cortex/v1/memory-graph/items' else None
+   op.update(override)
+   if memory_items_400 is not None:op.setdefault('responses',{})['400']=memory_items_400
 # Missing sources retain centrally owned last-known contracts instead of deleting documentation.
-previous=json.loads(OUT.read_text()) if OUT.exists() else {}
+CENTRAL_OUT=pathlib.Path(__file__).resolve().parents[1]/'src/presentation/assets/openapi.json'
+previous=json.loads(OUT.read_text()) if OUT.exists() else json.loads(CENTRAL_OUT.read_text()) if CENTRAL_OUT.exists() else {}
 for app,entry in registry.items():
  repo=a.workspace/entry['source']
- if not repo.exists() or entry['language']=='rust' and not (repo/('lib/presentation/mod.rs' if app=='annotations' else 'engine/src/presentation/api/server.rs')).exists():
+ if not repo.exists() or entry['language']=='rust' and not (repo/('src/presentation' if app=='cortex' else 'lib/presentation/mod.rs' if app in ('annotations','certifications') else 'engine/src/presentation/api/server.rs')).exists():
   for path,ms in previous.get('paths',{}).items():
    for method,op in ms.items():
     if op.get('tags')==[app]:operations.setdefault(path,{})[method]=op
@@ -334,9 +1517,51 @@ for app,entry in registry.items():
  digest=source_hash(repo,'rs' if entry['language']=='rust' else 'py')
  for path,ms in operations.items():
   for method,op in ms.items():
-   if op.get('tags')==[app]:op['x-source-tree-sha256']=digest
+   if op.get('tags')==[app] and 'x-source-tree-sha256' not in op:op['x-source-tree-sha256']=digest
+def check_local_refs(doc):
+ def find_all_refs(val):
+  if isinstance(val,dict):
+   for k,v in val.items():
+    if k=='$ref':yield v
+    else:yield from find_all_refs(v)
+  elif isinstance(val,list):
+   for item in val:yield from find_all_refs(item)
+ schemas=doc.get('components',{}).get('schemas',{})
+ dangling=[]
+ for ref in sorted(set(find_all_refs(doc))):
+  if ref.startswith('#/components/schemas/'):
+   name=ref[len('#/components/schemas/'):]
+   if name not in schemas:dangling.append(ref)
+ return dangling
+
+# Remove only obsolete Cortex models after all live operation references settle.
+for name,model in previous.get('components',{}).get('schemas',{}).items():components.setdefault(name,model)
+def component_refs(value):
+ if isinstance(value,dict):
+  ref=value.get('$ref','')
+  if ref.startswith('#/components/schemas/'):yield ref.rsplit('/',1)[-1]
+  for child in value.values():yield from component_refs(child)
+ elif isinstance(value,list):
+  for child in value:yield from component_refs(child)
+used=set(component_refs(operations)) | set(components.keys());pending=list(used)
+while pending:
+ ref=pending.pop()
+ if ref not in components:
+  if ref in previous.get('components',{}).get('schemas',{}):
+   components[ref]=previous['components']['schemas'][ref]
+  elif ref in ACCEPTED_PRIOR_SCHEMAS:
+   components[ref]=ACCEPTED_PRIOR_SCHEMAS[ref]
+ if ref in components:
+  for r in component_refs(components[ref]):
+   if r not in used:
+    used.add(r);pending.append(r)
+for name in cortex_new|cortex_old:
+ if name not in used:components.pop(name,None)
 gaps=[g for g in gaps if g.get('path') not in operations or operations[g['path']].get(g.get('method',''),{}).get('x-discovery-gaps')]
-result={'openapi':'3.1.0','info':{'title':'Asodya Application Gateway API','version':__import__('tomllib').loads((ROOT/'Cargo.toml').read_text())['package']['version'],'description':'Central English documentation for authentication, support, telemetry and every registered application. Documentation is public. Operation permissions remain enforced. All contracts and explanatory content are owned by api_for_apps. Source discovery never fetches downstream OpenAPI documents.'},'servers':[{'url':'https://api.asodya.com'}],'paths':dict(sorted(operations.items())),'components':{'schemas':components,'securitySchemes':{'SessionCookie':{'type':'apiKey','in':'cookie','name':'sid'},'AdminKey':{'type':'apiKey','in':'header','name':'Authorization'}}},'x-discovery-gaps':gaps}
+result={'openapi':'3.1.0','info':{'title':'Asodya Application Gateway API','version':__import__('tomllib').loads((ROOT/'Cargo.toml').read_text())['package']['version'],'description':'Central English documentation for authentication, support, telemetry and every registered application. Documentation is public. Operation permissions remain enforced. All contracts and explanatory content are owned by api_for_apps. Source discovery never fetches downstream OpenAPI documents. Backends receive x-display-name only when account identity is attached and a first or last name exists. The value joins nonblank stored first and last names with one space and percent-encodes their UTF-8 bytes. Decode once with a UTF-8 percent decoder, not a form decoder. Client-sent copies are removed on all proxy routes. No route or setting is added.'},'servers':[{'url':'https://api.asodya.com'}],'paths':dict(sorted(operations.items())),'components':{'schemas':components,'securitySchemes':{'SessionCookie':{'type':'apiKey','in':'cookie','name':'sid'},'AdminKey':{'type':'apiKey','in':'header','name':'Authorization'}}},'x-discovery-gaps':gaps}
+dangling=check_local_refs(result)
+if dangling:
+ raise SystemExit('Dangling schema references found ('+str(len(dangling))+'): '+', '.join(dangling))
 rendered=json.dumps(result,indent=2,sort_keys=True)+'\n'
 if a.check:
  if not OUT.exists() or OUT.read_text()!=rendered:raise SystemExit('Central contracts differ from source; regenerate and review')

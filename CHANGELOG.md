@@ -13,6 +13,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Preserve source-backed Cortex remote-session routes declared after Rust test modules.
 - Refresh the central OpenAPI artifact from the frozen producer source pins.
 
+## [1.4.1] - 2026-12-05
+
+### Fixes
+
+- Preserve the verified build-time route inventory when producer source hashes match, avoiding runtime publication of client and test route strings.
+
 ## [unreleased]
 
 - Expose Annotations v2 public, session, and admin gateway routes with streaming, Range, feedback rate limits, and updated central OpenAPI docs (#73).

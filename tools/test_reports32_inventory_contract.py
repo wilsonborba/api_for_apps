@@ -12,7 +12,7 @@ class Reports32InventoryContractTests(unittest.TestCase):
         document = json.loads(
             (ROOT / "src/presentation/assets/openapi.json").read_text()
         )
-        self.assertEqual(document["info"]["version"], "1.4.3")
+        self.assertEqual(document["info"]["version"], "1.4.5")
 
         reports_operations = [
             operation
@@ -27,7 +27,7 @@ class Reports32InventoryContractTests(unittest.TestCase):
         )
         self.assertIn("/apps/reports/v1/templates", document["paths"])
         self.assertEqual(
-            sum(len(methods) for methods in document["paths"].values()), 448
+            sum(len(methods) for methods in document["paths"].values()), 449
         )
         self.assertEqual(len(document["x-discovery-gaps"]), 3)
 

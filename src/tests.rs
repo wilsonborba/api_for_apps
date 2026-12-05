@@ -233,6 +233,47 @@ fn central_runtime_discovers_route_add_change_remove_without_service_openapi() {
     std::fs::remove_dir_all(workspace).unwrap();
 }
 
+#[test]
+fn central_runtime_keeps_verified_build_inventory_without_scanning_client_routes() {
+    let workspace = std::env::temp_dir().join(format!(
+        "asodya-verified-inventory-{}",
+        uuid::Uuid::new_v4()
+    ));
+    let repo = workspace.join("cortex_api");
+    let router = repo.join("src/presentation/chat_inputs.rs");
+    let client = repo.join("src/domain/clients/provider.rs");
+    std::fs::create_dir_all(router.parent().unwrap()).unwrap();
+    std::fs::create_dir_all(client.parent().unwrap()).unwrap();
+    std::fs::write(
+        &router,
+        "pub fn router() { Router::new().route(\"/chats\", post(create)); }\n",
+    )
+    .unwrap();
+    std::fs::write(
+        &client,
+        "fn configured_client() { Router::new().route(\"/api/generate\", post(generate)); }\n#[cfg(test)] mod tests { fn fake_router() { Router::new().route(\"/jobs/{job}\", get(fake)); } }\n",
+    )
+    .unwrap();
+    let snapshot = crate::dal::local::source_inventory::read(&repo, "rs").unwrap();
+    let hash = snapshot.sha256;
+    let path = "/apps/cortex/v1/chats";
+    let mut base = json!({"paths":{}});
+    base["paths"][path]["post"] = json!({
+        "operationId":"verified_chat_create",
+        "x-source":"cortex_api/src/presentation/chat_inputs.rs:1",
+        "x-source-tree-sha256":hash.clone()
+    });
+    let refreshed = domain::documentation::refresh(base, &workspace);
+    assert!(refreshed["paths"][path]["post"].is_object());
+    assert_eq!(
+        refreshed["paths"][path]["post"]["x-source-current-sha256"],
+        hash
+    );
+    assert!(refreshed["paths"]["/apps/cortex/v1/api/generate"].is_null());
+    assert!(refreshed["paths"]["/apps/cortex/v1/jobs/{job}"].is_null());
+    std::fs::remove_dir_all(workspace).unwrap();
+}
+
 #[tokio::test]
 async fn method_and_typed_body_contracts() {
     let s = state().await;

@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### 📚 Documentation
 
 - *(cortex)* Document CLI chat origin ([`b6655b1`](https://github.com/wilsonborba/api_for_apps/commit/b6655b1ed531697f9fbac76f7224ab2fe0d8206c))
+- *(cortex)* Publish enum defaults ([`ee50988`](https://github.com/wilsonborba/api_for_apps/commit/ee509888d813422cbe00580b64889a3d51071835))
 
 ### ⚙️ Miscellaneous Tasks
 

@@ -18617,7 +18617,7 @@
   "info": {
     "description": "Central English documentation for authentication, support, telemetry and every registered application. Documentation is public. Operation permissions remain enforced. All contracts and explanatory content are owned by api_for_apps. Source discovery never fetches downstream OpenAPI documents. Backends receive x-display-name only when account identity is attached and a first or last name exists. The value joins nonblank stored first and last names with one space and percent-encodes their UTF-8 bytes. Decode once with a UTF-8 percent decoder, not a form decoder. Client-sent copies are removed on all proxy routes. No route or setting is added.",
     "title": "Asodya Application Gateway API",
-    "version": "1.4.3"
+    "version": "1.4.4"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -54270,7 +54270,7 @@
     },
     "/user/sync/v1/oauth/start": {
       "post": {
-        "description": "Start backend-driven OAuth for the initiating application. Supported configured providers include Google, GitHub, and Microsoft/Azure. Microsoft is normalized to Azure. The response contains authorization_url for browser navigation. The gateway stores a short-lived state and PKCE verifier. Preserve the returned state and submit the provider code to the callback endpoint. This operation does not establish a browser session. Installed apps may add handoff_id, challenge and platform (same rules as log-in); they are kept inside the stored OAuth state.",
+        "description": "Start backend-driven OAuth for the initiating application. Supported configured providers include Google, GitHub, and Microsoft/Azure. Microsoft is normalized to Azure. The response contains authorization_url for browser navigation. The gateway stores a short-lived state and PKCE verifier. Navigate authorization_url unchanged. The app state is carried in the redirect_to callback query; Supabase owns its separate provider-facing state and appends the PKCE code to that preserved callback URL. Submit code and the app state from the callback query together. This operation does not establish a browser session. Installed apps may add handoff_id, challenge and platform (same rules as log-in); they are kept inside the stored OAuth state.",
         "operationId": "gateway_post__user_sync_v1_oauth_start",
         "parameters": [],
         "requestBody": {

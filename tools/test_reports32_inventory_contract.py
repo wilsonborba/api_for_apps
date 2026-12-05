@@ -12,7 +12,7 @@ class Reports32InventoryContractTests(unittest.TestCase):
         document = json.loads(
             (ROOT / "src/presentation/assets/openapi.json").read_text()
         )
-        self.assertEqual(document["info"]["version"], "1.4.5")
+        self.assertEqual(document["info"]["version"], "1.4.6")
 
         reports_operations = [
             operation

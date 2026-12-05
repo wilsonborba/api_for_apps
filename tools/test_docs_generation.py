@@ -1181,4 +1181,96 @@ pub struct ParserRegressionTarget {
    sample = paths[p][m]['x-codeSamples'][0]['source']
    self.assertIn('--header "X-CSRF-Token: <csrf>"', sample)
 
+class CortexVoiceAndRemoteCliContractTests(unittest.TestCase):
+ def test_transient_voice_and_typed_cli_progress_contracts(self):
+  with tempfile.TemporaryDirectory(prefix='cortex-voice-doc-test-') as tmp:
+   root=pathlib.Path(tmp);(root/'tools').mkdir();(root/'src/core').mkdir(parents=True);(root/'src/presentation/assets').mkdir(parents=True)
+   shutil.copy(ROOT/'tools/generate_docs.py',root/'tools/generate_docs.py');shutil.copy(ROOT/'Cargo.toml',root/'Cargo.toml')
+   for name in ('defaults.json','apps.json'):shutil.copy(ROOT/'src/core'/name,root/'src/core'/name)
+   shutil.copy(ROOT/'src/presentation/assets/gateway_contracts.json',root/'src/presentation/assets/gateway_contracts.json')
+   shutil.copy(ROOT/'src/presentation/assets/descriptions.json',root/'src/presentation/assets/descriptions.json')
+   cortex=root/'cortex_api';(cortex/'src/presentation').mkdir(parents=True);(cortex/'src/domain/services').mkdir(parents=True)
+   (cortex/'src/presentation/mod.rs').write_text('''pub fn app_router() { files::router(); remote_cli::routes(); }\n''')
+   (cortex/'src/presentation/files.rs').write_text('''
+pub fn router() -> Router {
+ Router::new().route("/voice/transcriptions", post(transcribe)).route("/files", post(upload))
+}
+async fn transcribe(form: Multipart) {}
+async fn upload(form: Multipart) {}
+''')
+   (cortex/'src/presentation/remote_cli.rs').write_text('''
+pub fn routes() -> Router {
+ Router::new().route("/remote/sessions/{id}/events", post(post_cli_event).get(ctrl_events_sse))
+}
+async fn post_cli_event(Json(req): Json<PostCliEventReq>) {}
+async fn ctrl_events_sse() {}
+#[derive(Deserialize, Serialize)]
+pub struct PostCliEventReq {
+ pub kind: RemoteEventKind,
+ pub payload: serde_json::Value,
+ pub ack_command_id: Option<u64>,
+}
+#[derive(Deserialize, Serialize)]
+pub enum RemoteEventKind { Progress }
+''')
+   (cortex/'src/domain/services/remote_cli.rs').write_text('''
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct RemoteCliEvent {
+ pub id: u64,
+ pub kind: RemoteEventKind,
+ pub payload: serde_json::Value,
+ pub created_at_ms: u64,
+}
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct CliCommandCatalog {
+ pub version: u8,
+ pub commands: Vec<CliCommandDescriptor>,
+}
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct CliCommandDescriptor {
+ pub name: String,
+ pub description: String,
+ pub remote_safe: bool,
+}
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct CliCommandResult {
+ pub version: u8,
+ pub text: String,
+}
+''')
+   result=subprocess.run(['python3',str(root/'tools/generate_docs.py'),'--workspace',str(root)],capture_output=True,text=True)
+   self.assertEqual(result.returncode,0,result.stderr)
+   spec=json.loads((root/'src/presentation/assets/openapi.json').read_text());paths=spec['paths'];schemas=spec['components']['schemas']
+   voice=paths['/apps/cortex/v1/voice/transcriptions']['post']
+   voice_fields=voice['requestBody']['content']['multipart/form-data']['schema']
+   self.assertEqual(set(voice_fields['properties']),{'file','app_id'})
+   self.assertEqual(voice_fields['required'],['file','app_id'])
+   self.assertFalse(voice_fields['additionalProperties'])
+   self.assertEqual(set(voice['responses']),{'200','400','403','413','415','422','503'})
+   self.assertIn('1063',voice['responses']['422']['description'])
+   self.assertIn('temporary',paths['/apps/cortex/v1/files']['post']['requestBody']['content']['multipart/form-data']['schema']['properties'])
+   post=paths['/apps/cortex/v1/remote/sessions/{id}/events']['post']
+   post_payload=schemas['Cortex_src_presentation_remote_cli_PostCliEventReq']['properties']['payload']['oneOf']
+   self.assertEqual(post['x-discovery-gaps'],[])
+   self.assertEqual(post_payload[0]['properties']['stage']['const'],'cli_commands_v1')
+   self.assertEqual(post_payload[1]['properties']['stage']['const'],'cli_command_result_v1')
+   self.assertEqual(post_payload[1]['properties']['status']['enum'],['completed','failed','unsupported'])
+   catalog=schemas['Cortex_src_domain_services_remote_cli_CliCommandCatalog']
+   self.assertEqual(catalog['properties']['commands']['maxItems'],16)
+   self.assertEqual(catalog['x-maxSerializedBytes'],8192)
+   command=schemas['Cortex_src_domain_services_remote_cli_CliCommandDescriptor']['properties']
+   self.assertEqual(command['name']['pattern'],'^/[a-z][a-z0-9_-]{0,31}$')
+   self.assertEqual(command['description']['x-maxUtf8Bytes'],256)
+   self.assertEqual(schemas['Cortex_src_domain_services_remote_cli_CliCommandResult']['properties']['text']['x-maxUtf8Bytes'],16384)
+   self.assertIn('same-session `command_id`',post['description'])
+   event_get=paths['/apps/cortex/v1/remote/sessions/{id}/events']['get']
+   self.assertEqual(event_get['x-event-data-schema']['$ref'],'#/components/schemas/Cortex_src_domain_services_remote_cli_RemoteCliEvent')
+   event_payload=schemas['Cortex_src_domain_services_remote_cli_RemoteCliEvent']['properties']['payload']['oneOf']
+   self.assertEqual(event_payload[0]['properties']['command_catalog']['$ref'],'#/components/schemas/Cortex_src_domain_services_remote_cli_CliCommandCatalog')
+   self.assertIn('cli_command_result_v1',event_get['description'])
+
 if __name__=='__main__':unittest.main()

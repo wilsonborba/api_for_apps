@@ -37594,7 +37594,7 @@
                 "schema": {
                   "properties": {
                     "data": {
-                      "$ref": "#/components/schemas/Cortex_src_domain_services_remote_cli_RemoteCliSessionView"
+                      "$ref": "#/components/schemas/Cortex_src_domain_services_remote_cli_RemoteCliHeartbeatView"
                     },
                     "message": {
                       "type": "string"

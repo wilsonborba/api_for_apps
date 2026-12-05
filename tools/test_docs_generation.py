@@ -1073,6 +1073,9 @@ pub struct ParserRegressionTarget {
   heartbeat=paths['/apps/cortex/v1/remote/sessions/{id}/heartbeat']['post']
   self.assertIn('200',heartbeat['responses'])
   self.assertNotIn('201',heartbeat['responses'])
+  heartbeat_data=heartbeat['responses']['200']['content']['application/json']['schema']['properties']['data']
+  self.assertEqual(heartbeat_data['$ref'],'#/components/schemas/Cortex_src_domain_services_remote_cli_RemoteCliHeartbeatView')
+  self.assertEqual(schemas['Cortex_src_domain_services_remote_cli_RemoteCliHeartbeatView']['required'],['session_id','last_seen_ms','expires_at_ms'])
 
   tool_progress=paths['/apps/cortex/v1/chats/{session_id}/outputs/{output_id}/tool-progress']['post']
   progress_body_ref=tool_progress['requestBody']['content']['application/json']['schema']['$ref'].rsplit('/',1)[-1]

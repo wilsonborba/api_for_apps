@@ -5,27 +5,48 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.5] - 2026-12-05
+
+### 📚 Documentation
+
+- *(cortex)* Describe voice and remote CLI payloads ([`2881b77`](https://github.com/wilsonborba/api_for_apps/commit/2881b7772571247f76ed3ed646b3dcc1034df975))
+- *(cortex)* Preserve remote event payload contracts ([`425fb0d`](https://github.com/wilsonborba/api_for_apps/commit/425fb0d1524dd5cf5e4b523d14db6065e5a94859))
+
+### ⚙️ Miscellaneous Tasks
+
+- *(release)* Synchronize gateway 1.4.4 release ([`2614925`](https://github.com/wilsonborba/api_for_apps/commit/26149257abf82361ecea474914717aa9d34fa5b0))
 ## [1.4.4] - 2026-12-05
 
 ### 🐛 Bug Fixes
 
 - *(auth)* Preserve OAuth state through Supabase PKCE redirects ([`5f37b5f`](https://github.com/wilsonborba/api_for_apps/commit/5f37b5f2a8fba87d909ec343cd5ed57227101a8f))
 - *(docs)* Synchronize packaged OAuth callback contract and gateway version ([`cab8f6a`](https://github.com/wilsonborba/api_for_apps/commit/cab8f6a8ad8e23496158b28365212192b35fcab2))
+- *(auth)* Integrate Google OAuth callback state recovery ([`1a1470f`](https://github.com/wilsonborba/api_for_apps/commit/1a1470fb7f677c83e40631a16725ab230cb86d01))
+- *(auth)* Validate gateway 1.4.4 OAuth callback recovery ([`daa8665`](https://github.com/wilsonborba/api_for_apps/commit/daa8665d03837f3cca8b9de45ea3dae91fe7cf39))
 
 ### ⚙️ Miscellaneous Tasks
 
+- *(release)* Synchronize gateway 1.4.3 release ([`b1fcb98`](https://github.com/wilsonborba/api_for_apps/commit/b1fcb9879c50c3162babe166e6c32443d8073141))
 - *(release)* Synchronize gateway 1.4.3 release ([`e7e969d`](https://github.com/wilsonborba/api_for_apps/commit/e7e969d656ce5ebeefc8ed75950b47d7a1494c28))
 - *(release)* Prepare gateway 1.4.4 OAuth callback recovery ([`ef0fd93`](https://github.com/wilsonborba/api_for_apps/commit/ef0fd936fda72c5d3d997aed228896d764a6b34f))
+- *(release)* Finalize gateway 1.4.4 release notes ([`67d7454`](https://github.com/wilsonborba/api_for_apps/commit/67d7454b90fc2adaab5b9d532cb617d9cfb27201))
+- *(release)* Prepare gateway 1.4.4 stable release ([`6f1d009`](https://github.com/wilsonborba/api_for_apps/commit/6f1d009f4b879fa04b88a34e2e527b90ce5149b2))
+- *(release)* Integrate gateway 1.4.4 stable release ([`1ef7313`](https://github.com/wilsonborba/api_for_apps/commit/1ef73135936ad0fed01b3a3568c024d3e50ee538))
+- *(release)* Release gateway v1.4.4 ([`9a4c6b8`](https://github.com/wilsonborba/api_for_apps/commit/9a4c6b83f8e75856acf959685f12203bc4628942))
 ## [1.4.3] - 2026-12-05
 
 ### 🐛 Bug Fixes
 
 - *(docs)* Refresh reports producer source inventory ([`aae188c`](https://github.com/wilsonborba/api_for_apps/commit/aae188cef47219ebfff88cc62df780b898800a0a))
 - *(runtime)* Exclude gateway-owned ops from producer inventory ([`66daae1`](https://github.com/wilsonborba/api_for_apps/commit/66daae1ba115e6bd2967ba071414a706644b8a67))
+- *(docs)* Integrate verified Reports 3.2 producer inventory ([`44faf04`](https://github.com/wilsonborba/api_for_apps/commit/44faf0482a501eaeeee45a35bf34e4f57e83f2f9))
+- *(docs)* Integrate gateway 1.4.3 ([`97e2e04`](https://github.com/wilsonborba/api_for_apps/commit/97e2e04fd54917a70e7c57814efe5e44a5567cc9))
 
 ### ⚙️ Miscellaneous Tasks
 
 - *(release)* Synchronize gateway 1.4.2 release ([`2835e82`](https://github.com/wilsonborba/api_for_apps/commit/2835e82194d68f450dcf7f3aa1937f1e8ca10e5d))
+- *(release)* Prepare gateway 1.4.3 stable release ([`083e282`](https://github.com/wilsonborba/api_for_apps/commit/083e28216ae1e3f291d44c1a9c340bf3b8059385))
+- *(release)* Release gateway v1.4.3 ([`a3b2217`](https://github.com/wilsonborba/api_for_apps/commit/a3b221746d2401684f7660c34741acb9d7f823ee))
 ## [1.4.2] - 2026-12-05
 
 ### 🐛 Bug Fixes

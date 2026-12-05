@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - *(cortex)* Document CLI chat origin ([`b6655b1`](https://github.com/wilsonborba/api_for_apps/commit/b6655b1ed531697f9fbac76f7224ab2fe0d8206c))
 - *(cortex)* Publish enum defaults ([`ee50988`](https://github.com/wilsonborba/api_for_apps/commit/ee509888d813422cbe00580b64889a3d51071835))
+- *(cortex)* Clarify omitted history origin ([`5ddf535`](https://github.com/wilsonborba/api_for_apps/commit/5ddf53562212b407de2444213b473e4f9a98e99e))
 
 ### ⚙️ Miscellaneous Tasks
 

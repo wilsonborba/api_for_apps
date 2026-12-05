@@ -337,7 +337,8 @@
         "description": "A required service is unavailable. data.error_number identifies the process."
       }
     },
-    "x-discovery-gaps": []
+    "x-discovery-gaps": [],
+    "description": "List chats for the authenticated owner. `chat_origin` filters history to `web` or `cli`; when omitted it defaults to `web`. This history partition does not identify or replace the authenticated owner."
   },
   "GET /apps/cortex/v1/chats/{session_id}": {
     "responses": {
@@ -612,7 +613,8 @@
         "description": "A required service is unavailable. data.error_number identifies the process."
       }
     },
-    "x-discovery-gaps": []
+    "x-discovery-gaps": [],
+    "description": "Load a caller-owned chat page. `chat_origin` defaults to `web` and must match the chat history partition; a missing or mismatched origin is reported as not found. The origin is separate from the authenticated owner."
   },
   "GET /apps/cortex/v1/chats/{session_id}/outputs/{output_id}": {
     "responses": {
@@ -2119,7 +2121,8 @@
         "description": "A required service is unavailable. data.error_number identifies the process."
       }
     },
-    "x-discovery-gaps": []
+    "x-discovery-gaps": [],
+    "description": "Create a chat for the authenticated owner. The optional JSON `chat_origin` is `web` or `cli` and defaults to `web`; it classifies chat history and does not replace the gateway-supplied owner identity. Child chats created by Remote CLI runs are automatically placed in CLI history; the child-create request has no origin field."
   },
   "POST /apps/cortex/v1/chats/{session_id}/inputs": {
     "responses": {
@@ -2255,7 +2258,8 @@
         "description": "A required service is unavailable. data.error_number identifies the process."
       }
     },
-    "x-discovery-gaps": []
+    "x-discovery-gaps": [],
+    "description": "Submit an input to a caller-owned chat. The `chat_origin` query parameter defaults to `web` and must match the chat history partition; it does not change the authenticated owner. The origin is a query parameter, not part of the input JSON body."
   },
   "POST /apps/cortex/v1/files": {
     "responses": {
@@ -3519,5 +3523,8 @@
   "GET /apps/cortex/v1/remote/sessions/{id}/events": {
     "summary": "Stream remote CLI control events",
     "description": "Open the owner-authorized server-sent event stream for remote CLI control events. Each SSE data frame is a serialized remote event. Progress events expose the same versioned `cli_commands_v1` command catalog and `cli_command_result_v1` result payload accepted by the POST event operation; see its typed payload schemas. Reconnect with the documented cursor to resume events."
+  },
+  "POST /apps/cortex/v1/remote/sessions/{session_id}/children": {
+    "description": "Create a child run for the authenticated Remote CLI session. Child chats created by these runs are automatically classified in CLI history; this request does not accept a `chat_origin` field."
   }
 }

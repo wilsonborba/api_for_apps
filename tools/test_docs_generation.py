@@ -236,12 +236,39 @@ async fn items(Query(query): Query<ItemsQuery>) -> Response { response() }
 #[serde(deny_unknown_fields)]
 pub struct NewChat {
  pub app_id: String,
+ #[serde(default = "web_origin")]
+ pub chat_origin: ChatOrigin,
  #[serde(rename = "type")]
  pub kind: PersonaType,
  #[serde(default)]
  pub stream: bool,
  pub note: Option<String>,
 }
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ChatOrigin { Web, Cli, }
+fn web_origin() -> ChatOrigin { ChatOrigin::Web }
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ListQuery {
+ #[serde(default = "web_origin")]
+ pub chat_origin: ChatOrigin,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PageQuery {
+ #[serde(default = "web_origin")]
+ pub chat_origin: ChatOrigin,
+ pub limit: Option<u32>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct OriginQuery {
+ #[serde(default = "web_origin")]
+ pub chat_origin: ChatOrigin,
+}
+#[derive(Deserialize)]
+pub struct NextInput { pub text: String, }
 #[derive(Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PersonaType { Person, Bot, }
@@ -253,7 +280,7 @@ pub enum ToolName { ViewFile, RunCommand, }
    route.write_text('''use crate::domain::models::tools::ToolName;
 #[cfg(test)]
 mod test_routes { fn router() { Router::new().route("/test-only", get(fake)); } }
-pub fn router() { Router::new().route("/chats", post(create)).route("/models", get(|| async { value() }))
+pub fn router() { Router::new().route("/chats", get(list).post(create)).route("/chats/{session_id}", get(page)).route("/chats/{session_id}/inputs", post(next)).route("/models", get(|| async { value() }))
  .route("/chats/{session_id}/outputs/{output_id}/tool-results", post(tool_result))
  .route("/chats/{session_id}/outputs/{output_id}/tool-progress", post(tool_progress)) }
 #[derive(Deserialize)]
@@ -275,6 +302,9 @@ struct ContextRequiredValue { workspace_context_file_id: Uuid, action_digest: St
 #[serde(deny_unknown_fields)]
 struct ToolProgressBody { call_id: Uuid, name: String, }
 async fn create(Json(body): Json<NewChat>) -> Response { response() }
+async fn list(Query(query): Query<ListQuery>) -> Response { response() }
+async fn page(Path(session_id): Path<Uuid>, Query(query): Query<PageQuery>) -> Response { response() }
+async fn next(Path(session_id): Path<Uuid>, Query(query): Query<OriginQuery>, Json(body): Json<NextInput>) -> Response { response() }
 async fn tool_result(Json(body): Json<ToolResultBody>) -> Response { Envelope::new("Tool result accepted", json!({"call_id":body.call_id})) }
 async fn tool_progress(Json(body): Json<ToolProgressBody>) -> Response { Envelope::new("Tool progress accepted", json!({"call_id":body.call_id})) }
 ''')
@@ -283,6 +313,19 @@ async fn tool_progress(Json(body): Json<ToolProgressBody>) -> Response { Envelop
     return json.loads((root/'src/presentation/assets/openapi.json').read_text())
    doc=generate();op=doc['paths']['/apps/cortex/v1/chats']['post'];ref=op['requestBody']['content']['application/json']['schema']['$ref'];model=doc['components']['schemas'][ref.rsplit('/',1)[-1]]
    self.assertEqual(model['required'],['app_id','type']);self.assertFalse(model['additionalProperties']);self.assertIn('stream',model['properties']);self.assertNotIn('kind',model['properties'])
+   origin_ref=model['properties']['chat_origin']['$ref'].rsplit('/',1)[-1]
+   self.assertEqual(doc['components']['schemas'][origin_ref]['enum'],['web','cli'])
+   listing=doc['paths']['/apps/cortex/v1/chats']['get']
+   list_origin=next(param for param in listing['parameters'] if param['name']=='chat_origin')
+   self.assertEqual(list_origin['schema']['$ref'],'#/components/schemas/'+origin_ref);self.assertFalse(list_origin['required'])
+   page=doc['paths']['/apps/cortex/v1/chats/{session_id}']['get']
+   page_origin=next(param for param in page['parameters'] if param['name']=='chat_origin')
+   self.assertEqual(page_origin['schema']['$ref'],'#/components/schemas/'+origin_ref)
+   next_input=doc['paths']['/apps/cortex/v1/chats/{session_id}/inputs']['post']
+   next_origin=next(param for param in next_input['parameters'] if param['name']=='chat_origin')
+   self.assertEqual(next_origin['schema']['$ref'],'#/components/schemas/'+origin_ref)
+   next_body=doc['components']['schemas'][next_input['requestBody']['content']['application/json']['schema']['$ref'].rsplit('/',1)[-1]]
+   self.assertNotIn('chat_origin',next_body['properties'])
    enum=doc['components']['schemas'][model['properties']['type']['$ref'].rsplit('/',1)[-1]];self.assertEqual(enum['enum'],['person','bot'])
    self.assertIn('/apps/cortex/v1/models',doc['paths']);self.assertNotIn('/apps/cortex/v1/worker-only',doc['paths']);self.assertNotIn('/apps/cortex/v1/test-only',doc['paths']);self.assertIn('x-discovery-gaps',op)
    result_path='/apps/cortex/v1/chats/{session_id}/outputs/{output_id}/tool-results'
@@ -301,6 +344,8 @@ async fn tool_progress(Json(body): Json<ToolProgressBody>) -> Response { Envelop
    self.assertIn('context_digest',result_data['oneOf'][1]['required'])
    progress_path='/apps/cortex/v1/chats/{session_id}/outputs/{output_id}/tool-progress'
    progress=doc['paths'][progress_path]['post']
+   for path in (result_path,progress_path):
+    self.assertNotIn('chat_origin',[param['name'] for param in doc['paths'][path].get('post',{}).get('parameters',[])])
    progress_body_ref=progress['requestBody']['content']['application/json']['schema']['$ref'].rsplit('/',1)[-1]
    progress_body=doc['components']['schemas'][progress_body_ref]
    self.assertFalse(progress_body['additionalProperties'])
@@ -1182,6 +1227,39 @@ pub struct ParserRegressionTarget {
    self.assertIn('--header "X-CSRF-Token: <csrf>"', sample)
 
 class CortexVoiceAndRemoteCliContractTests(unittest.TestCase):
+ def test_chat_origin_history_partition_contract(self):
+  doc=json.loads((ROOT/'src/presentation/assets/openapi.json').read_text())
+  paths=doc['paths'];schemas=doc['components']['schemas']
+  origin='Cortex_src_domain_models_storage_ChatOrigin'
+  self.assertEqual(schemas[origin]['enum'],['web','cli'])
+  create=paths['/apps/cortex/v1/chats']['post']
+  new_chat_ref=create['requestBody']['content']['application/json']['schema']['$ref'].rsplit('/',1)[-1]
+  new_chat=schemas[new_chat_ref]
+  self.assertEqual(new_chat['properties']['chat_origin']['$ref'],'#/components/schemas/'+origin)
+  self.assertNotIn('chat_origin',new_chat.get('required',[]))
+  self.assertIn('defaults to `web`',create['description'])
+  self.assertIn('authenticated owner',create['description'])
+  self.assertEqual(schemas['Cortex_src_domain_models_storage_Chat']['properties']['chat_origin']['$ref'],'#/components/schemas/'+origin)
+  list_op=paths['/apps/cortex/v1/chats']['get']
+  list_origin=next(p for p in list_op['parameters'] if p['name']=='chat_origin')
+  self.assertEqual(list_origin['schema']['$ref'],'#/components/schemas/'+origin);self.assertFalse(list_origin['required'])
+  page=paths['/apps/cortex/v1/chats/{session_id}']['get']
+  page_origin=next(p for p in page['parameters'] if p['name']=='chat_origin')
+  self.assertEqual(page_origin['schema']['$ref'],'#/components/schemas/'+origin);self.assertFalse(page_origin['required'])
+  next_input=paths['/apps/cortex/v1/chats/{session_id}/inputs']['post']
+  next_origin=next(p for p in next_input['parameters'] if p['name']=='chat_origin')
+  self.assertEqual(next_origin['schema']['$ref'],'#/components/schemas/'+origin);self.assertFalse(next_origin['required'])
+  body_ref=next_input['requestBody']['content']['application/json']['schema']['$ref'].rsplit('/',1)[-1]
+  self.assertNotIn('chat_origin',schemas[body_ref]['properties'])
+  for path,methods in paths.items():
+   if path.startswith('/apps/cortex/v1/chats/{session_id}/outputs/') or path.startswith('/apps/cortex/v1/remote/sessions/'):
+    for op in methods.values():
+     self.assertNotIn('chat_origin',[p['name'] for p in op.get('parameters',[])],path)
+  child=paths['/apps/cortex/v1/remote/sessions/{session_id}/children']['post']
+  child_ref=child['requestBody']['content']['application/json']['schema']['$ref'].rsplit('/',1)[-1]
+  self.assertNotIn('chat_origin',schemas[child_ref]['properties'])
+  self.assertIn('automatically classified in CLI history',child['description'])
+
  def _matches_reserved_clause(self, clause, payload):
   if clause.get('type') == 'object' and not isinstance(payload,dict):return False
   if not set(clause.get('required',[])).issubset(payload if isinstance(payload,dict) else {}):return False

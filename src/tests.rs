@@ -530,6 +530,215 @@ async fn oauth_callback_accepts_rest_tokens_and_rejects_missing_sessions() {
 }
 
 #[tokio::test]
+async fn oauth_round_trip_preserves_state_when_provider_returns_only_code() {
+    use axum::{
+        extract::Query,
+        response::Redirect,
+        routing::{get, post},
+    };
+    use std::sync::{
+        Mutex,
+        atomic::{AtomicUsize, Ordering},
+    };
+
+    let challenge = Arc::new(Mutex::new(String::new()));
+    let token_calls = Arc::new(AtomicUsize::new(0));
+    let authorize_challenge = challenge.clone();
+    let token_challenge = challenge.clone();
+    let observed_calls = token_calls.clone();
+    // Supabase owns its provider-facing state. Its PKCE callback preserves the
+    // redirect_to query and appends only the authorization code.
+    let provider = axum::Router::new()
+        .route("/auth/v1/authorize", get(move |Query(q): Query<HashMap<String, String>>| {
+            let challenge = authorize_challenge.clone();
+            async move {
+                *challenge.lock().unwrap() = q["code_challenge"].clone();
+                assert_eq!(q["code_challenge_method"], "s256");
+                let mut callback = url::Url::parse(&q["redirect_to"]).unwrap();
+                callback.query_pairs_mut().append_pair("code", "provider-code");
+                Redirect::temporary(callback.as_str())
+            }
+        }))
+        .route("/auth/v1/token", post(move |axum::Json(body): axum::Json<Value>| {
+            let challenge = token_challenge.clone();
+            let calls = observed_calls.clone();
+            async move {
+                calls.fetch_add(1, Ordering::SeqCst);
+                assert_eq!(body["auth_code"], "provider-code");
+                assert_eq!(domain::auth::pkce(body["code_verifier"].as_str().unwrap()), *challenge.lock().unwrap());
+                axum::Json(json!({"access_token":"oauth-roundtrip-access"}))
+            }
+        }))
+        .route("/auth/v1/user", get(|| async {
+            axum::Json(json!({"id":"oauth-roundtrip-user","email":"roundtrip@example.test","user_metadata":{}}))
+        }));
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let task = tokio::spawn(async move { axum::serve(listener, provider).await.unwrap() });
+    let mut s = state().await;
+    let mut values = (*s.settings.values).clone();
+    values.insert("SUPABASE_URL".into(), format!("http://{address}"));
+    values.insert("SUPABASE_SECRET_KEY".into(), "fixture".into());
+    values.insert("ENVIRONMENT".into(), "production".into());
+    values.insert(
+        "AUTH_APP_PROD_URL".into(),
+        "https://auth.example.test".into(),
+    );
+    s.settings.values = Arc::new(values);
+    let (status, started) = call(
+        s.clone(),
+        "POST",
+        "/user/sync/v1/oauth/start",
+        json!({"provider":"google","app":"reports","intent":"login"}),
+        &[],
+    )
+    .await;
+    assert_eq!(status, 200, "{started}");
+    let authorize = started["data"]["authorization_url"].as_str().unwrap();
+    let provider_client = reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
+        .unwrap();
+    let redirected = provider_client.get(authorize).send().await.unwrap();
+    assert_eq!(redirected.status(), 307);
+    let callback = url::Url::parse(redirected.headers()["location"].to_str().unwrap()).unwrap();
+    assert_eq!(
+        callback.origin().ascii_serialization(),
+        "https://auth.example.test"
+    );
+    assert_eq!(callback.path(), "/callback");
+    let params: HashMap<String, String> = callback.query_pairs().into_owned().collect();
+    let body = json!({"code":params.get("code"), "state":params.get("state")});
+    let (status, completed) = call(
+        s.clone(),
+        "POST",
+        "/user/sync/v1/oauth/callback",
+        body.clone(),
+        &[],
+    )
+    .await;
+    assert_eq!(
+        status, 200,
+        "Provider-returned callback must be exchangeable: {completed}"
+    );
+    let artifact = completed["data"].as_str().unwrap();
+    let decrypted = fernet::Fernet::new(&s.settings.get("FERNET_KEY_SECRET"))
+        .unwrap()
+        .decrypt(artifact)
+        .unwrap();
+    let payload: Value = serde_json::from_slice(&decrypted).unwrap();
+    assert_eq!(payload["app"], "reports");
+    assert_eq!(
+        call(s, "POST", "/user/sync/v1/oauth/callback", body, &[])
+            .await
+            .0,
+        400
+    );
+    assert_eq!(token_calls.load(Ordering::SeqCst), 1);
+    task.abort();
+}
+
+#[tokio::test]
+async fn oauth_start_keeps_app_state_in_configured_callback_for_each_provider() {
+    for (environment, origin) in [
+        ("production", "https://auth.example.test"),
+        ("development", "http://127.0.0.1:8100"),
+    ] {
+        for (requested, expected) in [
+            ("google", "google"),
+            ("github", "github"),
+            ("microsoft", "azure"),
+            ("azure", "azure"),
+        ] {
+            let mut s = state().await;
+            let mut values = (*s.settings.values).clone();
+            values.insert("ENVIRONMENT".into(), environment.into());
+            values.insert("AUTH_APP_PROD_URL".into(), origin.into());
+            values.insert("AUTH_APP_LOCAL_URL".into(), origin.into());
+            values.insert("SUPABASE_URL".into(), "http://127.0.0.1:1".into());
+            s.settings.values = Arc::new(values);
+            let (status, body) = call(
+                s.clone(),
+                "POST",
+                "/user/sync/v1/oauth/start",
+                json!({"provider":requested,"app":"reports"}),
+                &[],
+            )
+            .await;
+            assert_eq!(status, 200, "{environment}/{requested}: {body}");
+            let authorization =
+                url::Url::parse(body["data"]["authorization_url"].as_str().unwrap()).unwrap();
+            let outer: HashMap<String, String> = authorization.query_pairs().into_owned().collect();
+            assert_eq!(outer["provider"], expected);
+            assert!(
+                !outer.contains_key("state"),
+                "Provider-facing state belongs to Supabase"
+            );
+            let callback = url::Url::parse(&outer["redirect_to"]).unwrap();
+            assert_eq!(callback.origin().ascii_serialization(), origin);
+            assert_eq!(callback.path(), "/callback");
+            let inner: Vec<_> = callback.query_pairs().into_owned().collect();
+            assert_eq!(inner.len(), 1);
+            assert_eq!(inner[0].0, "state");
+            let saved = s
+                .cache
+                .get(&format!("oauth_state:{}", inner[0].1), false)
+                .await
+                .unwrap()
+                .unwrap();
+            assert_eq!(saved["app"], "reports");
+            assert_eq!(
+                domain::auth::pkce(saved["code_verifier"].as_str().unwrap()),
+                outer["code_challenge"]
+            );
+            assert!(
+                !body["data"]["authorization_url"]
+                    .as_str()
+                    .unwrap()
+                    .contains(saved["code_verifier"].as_str().unwrap())
+            );
+        }
+    }
+}
+
+#[tokio::test]
+async fn oauth_callback_rejects_missing_unknown_and_expired_state_before_exchange() {
+    let s = state().await;
+    s.cache
+        .set(
+            "oauth_state:expired-fixture",
+            json!({"app":"reports","code_verifier":"fixture"}),
+            0,
+            false,
+        )
+        .await
+        .unwrap();
+    for (body, message) in [
+        (
+            json!({"code":"fixture-code"}),
+            "OAuth callback is missing code or state.",
+        ),
+        (
+            json!({"state":"unknown-fixture"}),
+            "OAuth callback is missing code or state.",
+        ),
+        (
+            json!({"code":"fixture-code","state":"unknown-fixture"}),
+            "OAuth state is missing or expired.",
+        ),
+        (
+            json!({"code":"fixture-code","state":"expired-fixture"}),
+            "OAuth state is missing or expired.",
+        ),
+    ] {
+        let (status, response) =
+            call(s.clone(), "POST", "/user/sync/v1/oauth/callback", body, &[]).await;
+        assert_eq!(status, 400);
+        assert_eq!(response["message"], message);
+    }
+}
+
+#[tokio::test]
 async fn documentation_assets_support_gzip_and_identity() {
     let h = axum::http::HeaderMap::new();
     let raw = presentation::docs::asset("/docs/assets/scalar-1.76.0.js", &h);
@@ -554,6 +763,19 @@ async fn documentation_assets_support_gzip_and_identity() {
         !presentation::docs::asset("/docs/assets/scalar-1.76.0.js", &h)
             .headers()
             .contains_key("content-encoding")
+    );
+}
+
+#[test]
+fn packaged_oauth_spec_matches_gateway_release_and_runtime_description() {
+    let spec: Value =
+        serde_json::from_str(include_str!("presentation/assets/openapi.json")).unwrap();
+    let descriptions: Value =
+        serde_json::from_str(include_str!("presentation/assets/descriptions.json")).unwrap();
+    assert_eq!(spec["info"]["version"], env!("CARGO_PKG_VERSION"));
+    assert_eq!(
+        spec["paths"]["/user/sync/v1/oauth/start"]["post"]["description"],
+        descriptions["POST /user/sync/v1/oauth/start"]["description"]
     );
 }
 
@@ -2584,7 +2806,14 @@ mod native_handoff {
         let start = send(&s, "POST", "/user/sync/v1/oauth/start", json!({"provider":"google","app":"annotations","handoff_id":id,"challenge":challenge,"platform":"android"}), "203.0.113.1", None).await;
         assert_eq!(start.0, 200, "{}", start.1);
         let url = url::Url::parse(start.1["data"]["authorization_url"].as_str().unwrap()).unwrap();
-        let state = url
+        let redirect_to = url
+            .query_pairs()
+            .find(|(k, _)| k == "redirect_to")
+            .unwrap()
+            .1
+            .into_owned();
+        let state = url::Url::parse(&redirect_to)
+            .unwrap()
             .query_pairs()
             .find(|(k, _)| k == "state")
             .unwrap()

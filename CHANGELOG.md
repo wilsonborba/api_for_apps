@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.4] - 2026-12-05
+
+### 🐛 Bug Fixes
+
+- *(auth)* Preserve OAuth state through Supabase PKCE redirects ([`5f37b5f`](https://github.com/wilsonborba/api_for_apps/commit/5f37b5f2a8fba87d909ec343cd5ed57227101a8f))
+- *(docs)* Synchronize packaged OAuth callback contract and gateway version ([`cab8f6a`](https://github.com/wilsonborba/api_for_apps/commit/cab8f6a8ad8e23496158b28365212192b35fcab2))
+
+### ⚙️ Miscellaneous Tasks
+
+- *(release)* Synchronize gateway 1.4.3 release ([`e7e969d`](https://github.com/wilsonborba/api_for_apps/commit/e7e969d656ce5ebeefc8ed75950b47d7a1494c28))
+- *(release)* Prepare gateway 1.4.4 OAuth callback recovery ([`ef0fd93`](https://github.com/wilsonborba/api_for_apps/commit/ef0fd936fda72c5d3d997aed228896d764a6b34f))
 ## [1.4.3] - 2026-12-05
 
 ### 🐛 Bug Fixes

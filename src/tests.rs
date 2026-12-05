@@ -274,6 +274,42 @@ fn central_runtime_keeps_verified_build_inventory_without_scanning_client_routes
     std::fs::remove_dir_all(workspace).unwrap();
 }
 
+#[test]
+fn runtime_overrides_do_not_create_missing_paths_or_methods() {
+    let workspace =
+        std::env::temp_dir().join(format!("asodya-override-test-{}", uuid::Uuid::new_v4()));
+    let assets = workspace.join("api_for_apps/src/presentation/assets");
+    std::fs::create_dir_all(&assets).unwrap();
+    let path = "/apps/cortex/v1/live";
+    let missing = "/apps/cortex/v1/removed";
+    let overrides = json!({
+        format!("GET {path}"):{"summary":"Reviewed existing operation"},
+        format!("POST {path}"):{"summary":"No registration for this method"},
+        format!("DELETE {missing}"):{"summary":"Removed route"}
+    });
+    std::fs::write(
+        assets.join("descriptions.json"),
+        serde_json::to_vec(&overrides).unwrap(),
+    )
+    .unwrap();
+    let base = json!({"paths":{path:{"get":{"summary":"Existing","responses":{"200":{"description":"OK"}}}}}});
+    let refreshed = domain::documentation::refresh(base, &workspace);
+    assert_eq!(
+        refreshed["paths"][path]["get"]["summary"],
+        "Reviewed existing operation"
+    );
+    assert!(refreshed["paths"][path].get("post").is_none());
+    assert!(refreshed["paths"].get(missing).is_none());
+    assert!(
+        refreshed["paths"]
+            .as_object()
+            .unwrap()
+            .values()
+            .all(|methods| methods.as_object().unwrap().values().all(Value::is_object))
+    );
+    std::fs::remove_dir_all(workspace).unwrap();
+}
+
 #[tokio::test]
 async fn method_and_typed_body_contracts() {
     let s = state().await;

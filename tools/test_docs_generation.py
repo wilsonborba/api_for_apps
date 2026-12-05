@@ -229,6 +229,7 @@ async fn items(Query(query): Query<ItemsQuery>) -> Response { response() }
    repo=root/'cortex_api';(repo/'src/presentation').mkdir(parents=True);(repo/'src/domain/models').mkdir(parents=True)
    (repo/'src/main.rs').write_text('fn main() { cortex_api::presentation::chat_inputs::router(state); }')
    route=repo/'src/presentation/chat_inputs.rs';models=repo/'src/domain/models/chat.rs'
+   shutil.copy(ROOT/'src/presentation/assets/descriptions.json',root/'src/presentation/assets/descriptions.json')
    # The worker is a separate LAN binary, not part of the public Cortex router.
    (repo/'src/presentation/file_worker.rs').write_text('fn router() { Router::new().route("/worker-only", post(job)) }')
    models.write_text('''#[derive(Deserialize)]
@@ -245,8 +246,37 @@ pub struct NewChat {
 #[serde(rename_all = "snake_case")]
 pub enum PersonaType { Person, Bot, }
 ''')
-   route.write_text('''pub fn router() { Router::new().route("/chats", post(create)).route("/models", get(|| async { value() })) }
+   (repo/'src/domain/models/tools.rs').write_text('''#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ToolName { ViewFile, RunCommand, }
+''')
+   route.write_text('''use crate::domain::models::tools::ToolName;
+#[cfg(test)]
+mod test_routes { fn router() { Router::new().route("/test-only", get(fake)); } }
+pub fn router() { Router::new().route("/chats", post(create)).route("/models", get(|| async { value() }))
+ .route("/chats/{session_id}/outputs/{output_id}/tool-results", post(tool_result))
+ .route("/chats/{session_id}/outputs/{output_id}/tool-progress", post(tool_progress)) }
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ToolResultBody { call_id: Uuid, name: ToolName, result: ToolResultValue, }
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum ToolResultValue { Output(ToolOutputValue), ContextRequired(ToolContextRequiredValue), }
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ToolOutputValue { output: String, }
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ToolContextRequiredValue { context_required: ContextRequiredValue, }
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ContextRequiredValue { workspace_context_file_id: Uuid, action_digest: String, }
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ToolProgressBody { call_id: Uuid, name: String, }
 async fn create(Json(body): Json<NewChat>) -> Response { response() }
+async fn tool_result(Json(body): Json<ToolResultBody>) -> Response { Envelope::new("Tool result accepted", json!({"call_id":body.call_id})) }
+async fn tool_progress(Json(body): Json<ToolProgressBody>) -> Response { Envelope::new("Tool progress accepted", json!({"call_id":body.call_id})) }
 ''')
    def generate():
     subprocess.run(['python3',str(root/'tools/generate_docs.py'),'--workspace',str(root)],check=True,capture_output=True)
@@ -254,7 +284,31 @@ async fn create(Json(body): Json<NewChat>) -> Response { response() }
    doc=generate();op=doc['paths']['/apps/cortex/v1/chats']['post'];ref=op['requestBody']['content']['application/json']['schema']['$ref'];model=doc['components']['schemas'][ref.rsplit('/',1)[-1]]
    self.assertEqual(model['required'],['app_id','type']);self.assertFalse(model['additionalProperties']);self.assertIn('stream',model['properties']);self.assertNotIn('kind',model['properties'])
    enum=doc['components']['schemas'][model['properties']['type']['$ref'].rsplit('/',1)[-1]];self.assertEqual(enum['enum'],['person','bot'])
-   self.assertIn('/apps/cortex/v1/models',doc['paths']);self.assertNotIn('/apps/cortex/v1/worker-only',doc['paths']);self.assertIn('x-discovery-gaps',op)
+   self.assertIn('/apps/cortex/v1/models',doc['paths']);self.assertNotIn('/apps/cortex/v1/worker-only',doc['paths']);self.assertNotIn('/apps/cortex/v1/test-only',doc['paths']);self.assertIn('x-discovery-gaps',op)
+   result_path='/apps/cortex/v1/chats/{session_id}/outputs/{output_id}/tool-results'
+   result_op=doc['paths'][result_path]['post']
+   result_body=result_op['requestBody']['content']['application/json']['schema']
+   self.assertFalse(result_body['additionalProperties'])
+   self.assertEqual(result_body['properties']['result']['oneOf'][0]['properties']['output']['x-max-utf8-bytes'],32768)
+   variants=result_body['properties']['result']['oneOf']
+   self.assertEqual(len(variants),2)
+   self.assertEqual(variants[0]['required'],['output'])
+   self.assertEqual(variants[1]['required'],['context_required'])
+   context=variants[1]['properties']['context_required']
+   self.assertEqual(context['required'],['workspace_context_file_id','action_digest'])
+   result_data=result_op['responses']['202']['content']['application/json']['schema']['properties']['data']
+   self.assertEqual(len(result_data['oneOf']),2)
+   self.assertIn('context_digest',result_data['oneOf'][1]['required'])
+   progress_path='/apps/cortex/v1/chats/{session_id}/outputs/{output_id}/tool-progress'
+   progress=doc['paths'][progress_path]['post']
+   progress_body_ref=progress['requestBody']['content']['application/json']['schema']['$ref'].rsplit('/',1)[-1]
+   progress_body=doc['components']['schemas'][progress_body_ref]
+   self.assertFalse(progress_body['additionalProperties'])
+   self.assertIn('call_id',progress_body['required'])
+   progress_data=progress['responses']['200']['content']['application/json']['schema']['properties']['data']
+   self.assertEqual(progress_data['properties']['state']['enum'],['awaiting_approval','running'])
+   self.assertEqual(progress_data['properties']['remaining_ms']['minimum'],1)
+   self.assertEqual(progress.get('x-discovery-gaps',[]),[])
    models.write_text(models.read_text().replace(' pub app_id: String,',' pub app_id: String,\n pub question: String,'))
    route.write_text(route.read_text().replace('"/chats"','"/questions"'))
    doc=generate();self.assertNotIn('/apps/cortex/v1/chats',doc['paths']);self.assertIn('/apps/cortex/v1/questions',doc['paths']);self.assertIn('question',doc['components']['schemas'][ref.rsplit('/',1)[-1]]['required'])
@@ -1002,8 +1056,34 @@ pub struct ParserRegressionTarget {
 
   tool_res=paths['/apps/cortex/v1/chats/{session_id}/outputs/{output_id}/tool-results']['post']
   self.assertIn('202',tool_res['responses'])
-  self.assertEqual(tool_res['responses']['202']['content']['application/json']['schema']['properties']['data']['required'],['session_id','output_id','call_id'])
-  self.assertNotIn('x-discovery-gaps',tool_res)
+  result_body=tool_res['requestBody']['content']['application/json']['schema']
+  self.assertFalse(result_body['additionalProperties'])
+  self.assertEqual(result_body['properties']['result']['oneOf'][0]['properties']['output']['x-max-utf8-bytes'],32768)
+  self.assertEqual(result_body['required'],['call_id','name','result'])
+  self.assertEqual([variant['required'] for variant in result_body['properties']['result']['oneOf']],[['output'],['context_required']])
+  context_body=result_body['properties']['result']['oneOf'][1]['properties']['context_required']
+  self.assertFalse(context_body['additionalProperties'])
+  self.assertEqual(context_body['required'],['workspace_context_file_id','action_digest'])
+  result_data=tool_res['responses']['202']['content']['application/json']['schema']['properties']['data']
+  self.assertEqual(len(result_data['oneOf']),2)
+  self.assertEqual(result_data['oneOf'][0]['required'],['session_id','output_id','call_id'])
+  self.assertEqual(result_data['oneOf'][1]['required'],['protocol_version','session_id','output_id','call_id','name','disposition','action_digest','context_digest'])
+  self.assertEqual(tool_res.get('x-discovery-gaps',[]),[])
+
+  heartbeat=paths['/apps/cortex/v1/remote/sessions/{id}/heartbeat']['post']
+  self.assertIn('200',heartbeat['responses'])
+  self.assertNotIn('201',heartbeat['responses'])
+  heartbeat_data=heartbeat['responses']['200']['content']['application/json']['schema']['properties']['data']
+  self.assertEqual(heartbeat_data['$ref'],'#/components/schemas/Cortex_src_domain_services_remote_cli_RemoteCliHeartbeatView')
+  self.assertEqual(schemas['Cortex_src_domain_services_remote_cli_RemoteCliHeartbeatView']['required'],['session_id','last_seen_ms','expires_at_ms'])
+
+  tool_progress=paths['/apps/cortex/v1/chats/{session_id}/outputs/{output_id}/tool-progress']['post']
+  progress_body_ref=tool_progress['requestBody']['content']['application/json']['schema']['$ref'].rsplit('/',1)[-1]
+  self.assertEqual(schemas[progress_body_ref]['required'],['call_id','name'])
+  progress_data=tool_progress['responses']['200']['content']['application/json']['schema']['properties']['data']
+  self.assertEqual(progress_data['properties']['state']['enum'],['awaiting_approval','running'])
+  self.assertEqual(progress_data['properties']['remaining_ms']['minimum'],1)
+  self.assertEqual(tool_progress.get('x-discovery-gaps',[]),[])
 
   mg=paths['/apps/cortex/v1/memory-graph']['get']
   self.assertIn('x-discovery-gaps',mg)

@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.0] - 2026-12-05
+
+### Documentation
+
+- Document Cortex output-bound tool progress and strict tool result/context deferral contracts.
+- Preserve source-backed Cortex remote-session routes declared after Rust test modules.
+- Refresh the central OpenAPI artifact from the frozen producer source pins.
+
 ## [unreleased]
 
 - Expose Annotations v2 public, session, and admin gateway routes with streaming, Range, feedback rate limits, and updated central OpenAPI docs (#73).

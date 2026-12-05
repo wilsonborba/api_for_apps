@@ -180,6 +180,36 @@ pub fn refresh(mut spec: Value, workspace: &Path) -> Value {
                 continue;
             }
         };
+        let app_prefix = format!("/apps/{app}/v1");
+        let published: Vec<(String, String, Option<String>)> = spec["paths"]
+            .as_object()
+            .into_iter()
+            .flat_map(|paths| paths.iter())
+            .filter(|(path, _)| path.starts_with(&app_prefix))
+            .flat_map(|(path, methods)| {
+                methods.as_object().into_iter().flat_map(move |methods| {
+                    methods.iter().map(move |(method, operation)| {
+                        (
+                            path.clone(),
+                            method.clone(),
+                            operation["x-source-tree-sha256"]
+                                .as_str()
+                                .map(str::to_owned),
+                        )
+                    })
+                })
+            })
+            .collect();
+        let verified_inventory = !published.is_empty()
+            && published
+                .iter()
+                .all(|(_, _, hash)| hash.as_deref() == Some(snapshot.sha256.as_str()));
+        if verified_inventory {
+            for (path, method, _) in published {
+                spec["paths"][path][method]["x-source-current-sha256"] = json!(snapshot.sha256);
+            }
+            continue;
+        }
         let mut found: HashSet<(String, String)> = HashSet::new();
         let mut scanned = HashSet::new();
         for source in snapshot.files {

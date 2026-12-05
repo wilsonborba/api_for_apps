@@ -8790,7 +8790,267 @@
         ],
         "type": "object"
       },
+      "Cortex_src_domain_services_remote_cli_CliCommandCatalog": {
+        "additionalProperties": false,
+        "properties": {
+          "commands": {
+            "items": {
+              "$ref": "#/components/schemas/Cortex_src_domain_services_remote_cli_CliCommandDescriptor"
+            },
+            "maxItems": 16,
+            "type": "array"
+          },
+          "version": {
+            "const": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "commands"
+        ],
+        "type": "object",
+        "x-maxSerializedBytes": 8192
+      },
+      "Cortex_src_domain_services_remote_cli_CliCommandDescriptor": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "description": "Trimmed nonempty text; control characters are rejected.",
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string",
+            "x-maxUtf8Bytes": 256,
+            "x-trimmed": true
+          },
+          "name": {
+            "maxLength": 33,
+            "pattern": "^/[a-z][a-z0-9_-]{0,31}$",
+            "type": "string"
+          },
+          "remote_safe": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "description",
+          "remote_safe"
+        ],
+        "type": "object"
+      },
+      "Cortex_src_domain_services_remote_cli_CliCommandResult": {
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "description": "Multiline output permits line-feed and tab; other control characters are rejected.",
+            "maxLength": 16384,
+            "minLength": 1,
+            "type": "string",
+            "x-maxUtf8Bytes": 16384
+          },
+          "version": {
+            "const": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "text"
+        ],
+        "type": "object"
+      },
       "Cortex_src_domain_services_remote_cli_RemoteCliEvent": {
+        "allOf": [
+          {
+            "else": {
+              "properties": {
+                "payload": {
+                  "not": {
+                    "anyOf": [
+                      {
+                        "properties": {
+                          "stage": {
+                            "const": "cli_commands_v1"
+                          }
+                        },
+                        "required": [
+                          "stage"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "properties": {
+                          "stage": {
+                            "const": "cli_command_result_v1"
+                          }
+                        },
+                        "required": [
+                          "stage"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "required": [
+                          "command_catalog"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "required": [
+                          "command_result"
+                        ],
+                        "type": "object"
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            "if": {
+              "properties": {
+                "kind": {
+                  "const": "progress"
+                }
+              },
+              "required": [
+                "kind"
+              ]
+            },
+            "then": {
+              "properties": {
+                "payload": {
+                  "oneOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "command_catalog": {
+                          "$ref": "#/components/schemas/Cortex_src_domain_services_remote_cli_CliCommandCatalog"
+                        },
+                        "message": {
+                          "const": "CLI commands available",
+                          "type": "string"
+                        },
+                        "stage": {
+                          "const": "cli_commands_v1",
+                          "type": "string"
+                        },
+                        "turn_id": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Optional turn identifier associated with this event."
+                        }
+                      },
+                      "required": [
+                        "stage",
+                        "message",
+                        "command_catalog"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "command_id": {
+                          "maximum": 9223372036854775807,
+                          "minimum": 1,
+                          "type": "integer"
+                        },
+                        "command_result": {
+                          "$ref": "#/components/schemas/Cortex_src_domain_services_remote_cli_CliCommandResult"
+                        },
+                        "message": {
+                          "description": "Short single-line status label.",
+                          "maxLength": 256,
+                          "type": "string",
+                          "x-maxUtf8Bytes": 256,
+                          "x-singleLine": true
+                        },
+                        "stage": {
+                          "const": "cli_command_result_v1",
+                          "type": "string"
+                        },
+                        "status": {
+                          "enum": [
+                            "completed",
+                            "failed",
+                            "unsupported"
+                          ],
+                          "type": "string"
+                        },
+                        "turn_id": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Optional turn identifier associated with this event."
+                        }
+                      },
+                      "required": [
+                        "stage",
+                        "message",
+                        "command_id",
+                        "status"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "Any JSON payload for ordinary progress events, excluding fields and stage names reserved for the typed CLI payloads.",
+                      "not": {
+                        "anyOf": [
+                          {
+                            "properties": {
+                              "stage": {
+                                "const": "cli_commands_v1"
+                              }
+                            },
+                            "required": [
+                              "stage"
+                            ],
+                            "type": "object"
+                          },
+                          {
+                            "properties": {
+                              "stage": {
+                                "const": "cli_command_result_v1"
+                              }
+                            },
+                            "required": [
+                              "stage"
+                            ],
+                            "type": "object"
+                          },
+                          {
+                            "required": [
+                              "command_catalog"
+                            ],
+                            "type": "object"
+                          },
+                          {
+                            "required": [
+                              "command_result"
+                            ],
+                            "type": "object"
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        ],
         "properties": {
           "created_at_ms": {
             "type": "integer"
@@ -9692,6 +9952,196 @@
         "type": "object"
       },
       "Cortex_src_presentation_remote_cli_PostCliEventReq": {
+        "allOf": [
+          {
+            "else": {
+              "properties": {
+                "payload": {
+                  "not": {
+                    "anyOf": [
+                      {
+                        "properties": {
+                          "stage": {
+                            "const": "cli_commands_v1"
+                          }
+                        },
+                        "required": [
+                          "stage"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "properties": {
+                          "stage": {
+                            "const": "cli_command_result_v1"
+                          }
+                        },
+                        "required": [
+                          "stage"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "required": [
+                          "command_catalog"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "required": [
+                          "command_result"
+                        ],
+                        "type": "object"
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            "if": {
+              "properties": {
+                "kind": {
+                  "const": "progress"
+                }
+              },
+              "required": [
+                "kind"
+              ]
+            },
+            "then": {
+              "properties": {
+                "payload": {
+                  "oneOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "command_catalog": {
+                          "$ref": "#/components/schemas/Cortex_src_domain_services_remote_cli_CliCommandCatalog"
+                        },
+                        "message": {
+                          "const": "CLI commands available",
+                          "type": "string"
+                        },
+                        "stage": {
+                          "const": "cli_commands_v1",
+                          "type": "string"
+                        },
+                        "turn_id": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Optional turn identifier associated with this event."
+                        }
+                      },
+                      "required": [
+                        "stage",
+                        "message",
+                        "command_catalog"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "command_id": {
+                          "maximum": 9223372036854775807,
+                          "minimum": 1,
+                          "type": "integer"
+                        },
+                        "command_result": {
+                          "$ref": "#/components/schemas/Cortex_src_domain_services_remote_cli_CliCommandResult"
+                        },
+                        "message": {
+                          "description": "Short single-line status label.",
+                          "maxLength": 256,
+                          "type": "string",
+                          "x-maxUtf8Bytes": 256,
+                          "x-singleLine": true
+                        },
+                        "stage": {
+                          "const": "cli_command_result_v1",
+                          "type": "string"
+                        },
+                        "status": {
+                          "enum": [
+                            "completed",
+                            "failed",
+                            "unsupported"
+                          ],
+                          "type": "string"
+                        },
+                        "turn_id": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Optional turn identifier associated with this event."
+                        }
+                      },
+                      "required": [
+                        "stage",
+                        "message",
+                        "command_id",
+                        "status"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "Any JSON payload for ordinary progress events, excluding fields and stage names reserved for the typed CLI payloads.",
+                      "not": {
+                        "anyOf": [
+                          {
+                            "properties": {
+                              "stage": {
+                                "const": "cli_commands_v1"
+                              }
+                            },
+                            "required": [
+                              "stage"
+                            ],
+                            "type": "object"
+                          },
+                          {
+                            "properties": {
+                              "stage": {
+                                "const": "cli_command_result_v1"
+                              }
+                            },
+                            "required": [
+                              "stage"
+                            ],
+                            "type": "object"
+                          },
+                          {
+                            "required": [
+                              "command_catalog"
+                            ],
+                            "type": "object"
+                          },
+                          {
+                            "required": [
+                              "command_result"
+                            ],
+                            "type": "object"
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        ],
         "properties": {
           "ack_command_id": {
             "anyOf": [
@@ -18617,7 +19067,7 @@
   "info": {
     "description": "Central English documentation for authentication, support, telemetry and every registered application. Documentation is public. Operation permissions remain enforced. All contracts and explanatory content are owned by api_for_apps. Source discovery never fetches downstream OpenAPI documents. Backends receive x-display-name only when account identity is attached and a first or last name exists. The value joins nonblank stored first and last names with one space and percent-encodes their UTF-8 bytes. Decode once with a UTF-8 percent decoder, not a form decoder. Client-sent copies are removed on all proxy routes. No route or setting is added.",
     "title": "Asodya Application Gateway API",
-    "version": "1.4.4"
+    "version": "1.4.5"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -32870,7 +33320,7 @@
         ],
         "x-discovery-gaps": [],
         "x-source": "cortex_api/src/presentation/chats.rs:33",
-        "x-source-tree-sha256": "3e39f6475397f6f65b94033283c01ebda80da398efa4fe31a5c8224b5650f088"
+        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
       },
       "post": {
         "description": "POST /chats. This operation belongs to cortex. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nCortex Rust v2. The gateway owns authentication and supplies identity. Requests stay JSON except multipart file uploads. Model context format does not change the HTTP contract.",
@@ -33048,7 +33498,7 @@
         ],
         "x-discovery-gaps": [],
         "x-source": "cortex_api/src/presentation/chat_inputs.rs:33",
-        "x-source-tree-sha256": "3e39f6475397f6f65b94033283c01ebda80da398efa4fe31a5c8224b5650f088"
+        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
       }
     },
     "/apps/cortex/v1/chats/{session_id}": {
@@ -33139,7 +33589,7 @@
         ],
         "x-discovery-gaps": [],
         "x-source": "cortex_api/src/presentation/chat_delete.rs:20",
-        "x-source-tree-sha256": "3e39f6475397f6f65b94033283c01ebda80da398efa4fe31a5c8224b5650f088"
+        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
       },
       "get": {
         "description": "GET /chats/{session_id}. This operation belongs to cortex. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nCortex Rust v2. The gateway owns authentication and supplies identity. Requests stay JSON except multipart file uploads. Model context format does not change the HTTP contract.",
@@ -33477,7 +33927,7 @@
         ],
         "x-discovery-gaps": [],
         "x-source": "cortex_api/src/presentation/chats.rs:34",
-        "x-source-tree-sha256": "3e39f6475397f6f65b94033283c01ebda80da398efa4fe31a5c8224b5650f088"
+        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
       },
       "patch": {
         "description": "PATCH /chats/{session_id}. This operation belongs to cortex. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nCortex Rust v2. The gateway owns authentication and supplies identity. Requests stay JSON except multipart file uploads. Model context format does not change the HTTP contract.",
@@ -33613,7 +34063,7 @@
         ],
         "x-discovery-gaps": [],
         "x-source": "cortex_api/src/presentation/chats.rs:34",
-        "x-source-tree-sha256": "3e39f6475397f6f65b94033283c01ebda80da398efa4fe31a5c8224b5650f088"
+        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
       }
     },
     "/apps/cortex/v1/chats/{session_id}/inputs": {
@@ -33802,7 +34252,7 @@
         ],
         "x-discovery-gaps": [],
         "x-source": "cortex_api/src/presentation/chat_inputs.rs:34",
-        "x-source-tree-sha256": "3e39f6475397f6f65b94033283c01ebda80da398efa4fe31a5c8224b5650f088"
+        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
       }
     },
     "/apps/cortex/v1/chats/{session_id}/outputs/{output_id}": {
@@ -33991,7 +34441,7 @@
         ],
         "x-discovery-gaps": [],
         "x-source": "cortex_api/src/presentation/chats.rs:35",
-        "x-source-tree-sha256": "3e39f6475397f6f65b94033283c01ebda80da398efa4fe31a5c8224b5650f088"
+        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
       },
       "patch": {
         "description": "PATCH /chats/{session_id}/outputs/{output_id}. This operation belongs to cortex. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nCortex Rust v2. The gateway owns authentication and supplies identity. Requests stay JSON except multipart file uploads. Model context format does not change the HTTP contract.",
@@ -34101,7 +34551,7 @@
         ],
         "x-discovery-gaps": [],
         "x-source": "cortex_api/src/presentation/chat_inputs.rs:39",
-        "x-source-tree-sha256": "3e39f6475397f6f65b94033283c01ebda80da398efa4fe31a5c8224b5650f088"
+        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
       }
     },
     "/apps/cortex/v1/chats/{session_id}/outputs/{output_id}/events": {
@@ -34182,7 +34632,7 @@
           }
         ],
         "x-source": "cortex_api/src/presentation/chat_inputs.rs:35",
-        "x-source-tree-sha256": "3e39f6475397f6f65b94033283c01ebda80da398efa4fe31a5c8224b5650f088"
+        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
       }
     },
     "/apps/cortex/v1/chats/{session_id}/outputs/{output_id}/inspection": {
@@ -34335,7 +34785,7 @@
         ],
         "x-discovery-gaps": [],
         "x-source": "cortex_api/src/presentation/chats.rs:36",
-        "x-source-tree-sha256": "3e39f6475397f6f65b94033283c01ebda80da398efa4fe31a5c8224b5650f088"
+        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
       }
     },
     "/apps/cortex/v1/chats/{session_id}/outputs/{output_id}/tool-progress": {
@@ -34487,7 +34937,7 @@
         ],
         "x-discovery-gaps": [],
         "x-source": "cortex_api/src/presentation/chat_inputs.rs:47",
-        "x-source-tree-sha256": "3e39f6475397f6f65b94033283c01ebda80da398efa4fe31a5c8224b5650f088"
+        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
       }
     },
     "/apps/cortex/v1/chats/{session_id}/outputs/{output_id}/tool-results": {
@@ -34741,7 +35191,7 @@
         ],
         "x-discovery-gaps": [],
         "x-source": "cortex_api/src/presentation/chat_inputs.rs:43",
-        "x-source-tree-sha256": "3e39f6475397f6f65b94033283c01ebda80da398efa4fe31a5c8224b5650f088"
+        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
       }
     },
     "/apps/cortex/v1/downloads/android": {
@@ -34810,7 +35260,7 @@
         ],
         "x-discovery-gaps": [],
         "x-source": "cortex_api/src/presentation/android_downloads.rs:63",
-        "x-source-tree-sha256": "3e39f6475397f6f65b94033283c01ebda80da398efa4fe31a5c8224b5650f088"
+        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
       },
       "head": {
         "description": "Performs the availability probe without returning a response body. It follows the GET route status behavior: 200 for configured availability or an unavailable release pointer; 503 for invalid configuration or a blocked FSM probe.",
@@ -34839,7 +35289,7 @@
         ],
         "x-discovery-gaps": [],
         "x-source": "cortex_api/src/presentation/android_downloads.rs:63",
-        "x-source-tree-sha256": "3e39f6475397f6f65b94033283c01ebda80da398efa4fe31a5c8224b5650f088"
+        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
       }
     },
     "/apps/cortex/v1/downloads/android/apk": {
@@ -34964,7 +35414,7 @@
         ],
         "x-discovery-gaps": [],
         "x-source": "cortex_api/src/presentation/android_downloads.rs:64",
-        "x-source-tree-sha256": "3e39f6475397f6f65b94033283c01ebda80da398efa4fe31a5c8224b5650f088"
+        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
       },
       "head": {
         "description": "Probes the configured FSM artifact and returns the GET download status and metadata/security headers without a response body. No Range/206 behavior is promised.",
@@ -35041,7 +35491,7 @@
         ],
         "x-discovery-gaps": [],
         "x-source": "cortex_api/src/presentation/android_downloads.rs:64",
-        "x-source-tree-sha256": "3e39f6475397f6f65b94033283c01ebda80da398efa4fe31a5c8224b5650f088"
+        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
       }
     },
     "/apps/cortex/v1/files": {
@@ -35173,8 +35623,8 @@
           }
         ],
         "x-discovery-gaps": [],
-        "x-source": "cortex_api/src/presentation/files.rs:25",
-        "x-source-tree-sha256": "3e39f6475397f6f65b94033283c01ebda80da398efa4fe31a5c8224b5650f088"
+        "x-source": "cortex_api/src/presentation/files.rs:28",
+        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
       }
     },
     "/apps/cortex/v1/files/{file_id}/content": {
@@ -35238,8 +35688,8 @@
             "source": "curl --request GET 'https://api.asodya.com/apps/cortex/v1/files/{file_id}/content' \\\n  --cookie \"sid=<session>; csrf=<csrf>\""
           }
         ],
-        "x-source": "cortex_api/src/presentation/files.rs:26",
-        "x-source-tree-sha256": "3e39f6475397f6f65b94033283c01ebda80da398efa4fe31a5c8224b5650f088"
+        "x-source": "cortex_api/src/presentation/files.rs:33",
+        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
       }
     },
     "/apps/cortex/v1/logs/stream": {
@@ -35289,7 +35739,7 @@
           }
         ],
         "x-source": "cortex_api/src/presentation/logs.rs:14",
-        "x-source-tree-sha256": "3e39f6475397f6f65b94033283c01ebda80da398efa4fe31a5c8224b5650f088"
+        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
       }
     },
     "/apps/cortex/v1/memory-graph": {
@@ -35412,7 +35862,7 @@
           "Upstream Hippocampus node/edge metadata fields vary by memory type and are passed through."
         ],
         "x-source": "cortex_api/src/presentation/memory_graph.rs:26",
-        "x-source-tree-sha256": "3e39f6475397f6f65b94033283c01ebda80da398efa4fe31a5c8224b5650f088"
+        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
       }
     },
     "/apps/cortex/v1/memory-graph/items": {
@@ -35629,7 +36079,7 @@
         ],
         "x-discovery-gaps": [],
         "x-source": "cortex_api/src/presentation/memory_graph.rs:28",
-        "x-source-tree-sha256": "3e39f6475397f6f65b94033283c01ebda80da398efa4fe31a5c8224b5650f088"
+        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
       }
     },
     "/apps/cortex/v1/memory-graph/nodes/{node_id}": {
@@ -35726,7 +36176,7 @@
         ],
         "x-discovery-gaps": [],
         "x-source": "cortex_api/src/presentation/memory_graph.rs:29",
-        "x-source-tree-sha256": "3e39f6475397f6f65b94033283c01ebda80da398efa4fe31a5c8224b5650f088"
+        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
       },
       "get": {
         "description": "GET /memory-graph/nodes/{node_id}. This operation belongs to cortex. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nCortex Rust v2. The gateway owns authentication and supplies identity. Requests stay JSON except multipart file uploads. Model context format does not change the HTTP contract.",
@@ -35859,7 +36309,7 @@
           "Upstream Hippocampus node/edge metadata fields vary by memory type and are passed through."
         ],
         "x-source": "cortex_api/src/presentation/memory_graph.rs:29",
-        "x-source-tree-sha256": "3e39f6475397f6f65b94033283c01ebda80da398efa4fe31a5c8224b5650f088"
+        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
       }
     },
     "/apps/cortex/v1/memory-graph/overview": {
@@ -36071,7 +36521,7 @@
         ],
         "x-discovery-gaps": [],
         "x-source": "cortex_api/src/presentation/memory_graph.rs:27",
-        "x-source-tree-sha256": "3e39f6475397f6f65b94033283c01ebda80da398efa4fe31a5c8224b5650f088"
+        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
       }
     },
     "/apps/cortex/v1/models": {
@@ -36130,7 +36580,7 @@
           }
         ],
         "x-source": "cortex_api/src/presentation/models.rs:15",
-        "x-source-tree-sha256": "3e39f6475397f6f65b94033283c01ebda80da398efa4fe31a5c8224b5650f088"
+        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
       }
     },
     "/apps/cortex/v1/personas": {
@@ -36231,7 +36681,7 @@
           }
         ],
         "x-source": "cortex_api/src/presentation/personas.rs:19",
-        "x-source-tree-sha256": "3e39f6475397f6f65b94033283c01ebda80da398efa4fe31a5c8224b5650f088"
+        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
       },
       "post": {
         "description": "POST /personas. This operation belongs to cortex. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nCortex Rust v2. The gateway owns authentication and supplies identity. Requests stay JSON except multipart file uploads. Model context format does not change the HTTP contract.",
@@ -36341,7 +36791,7 @@
         ],
         "x-discovery-gaps": [],
         "x-source": "cortex_api/src/presentation/personas.rs:19",
-        "x-source-tree-sha256": "3e39f6475397f6f65b94033283c01ebda80da398efa4fe31a5c8224b5650f088"
+        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
       }
     },
     "/apps/cortex/v1/personas/schemas/{type}": {
@@ -36455,7 +36905,7 @@
         ],
         "x-discovery-gaps": [],
         "x-source": "cortex_api/src/presentation/personas.rs:20",
-        "x-source-tree-sha256": "3e39f6475397f6f65b94033283c01ebda80da398efa4fe31a5c8224b5650f088"
+        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
       }
     },
     "/apps/cortex/v1/personas/{persona_id}": {
@@ -36552,7 +37002,7 @@
         ],
         "x-discovery-gaps": [],
         "x-source": "cortex_api/src/presentation/personas.rs:21",
-        "x-source-tree-sha256": "3e39f6475397f6f65b94033283c01ebda80da398efa4fe31a5c8224b5650f088"
+        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
       },
       "get": {
         "description": "GET /personas/{persona_id}. This operation belongs to cortex. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nCortex Rust v2. The gateway owns authentication and supplies identity. Requests stay JSON except multipart file uploads. Model context format does not change the HTTP contract.",
@@ -36626,7 +37076,7 @@
           }
         ],
         "x-source": "cortex_api/src/presentation/personas.rs:21",
-        "x-source-tree-sha256": "3e39f6475397f6f65b94033283c01ebda80da398efa4fe31a5c8224b5650f088"
+        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
       },
       "patch": {
         "description": "PATCH /personas/{persona_id}. This operation belongs to cortex. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nCortex Rust v2. The gateway owns authentication and supplies identity. Requests stay JSON except multipart file uploads. Model context format does not change the HTTP contract.",
@@ -36719,7 +37169,7 @@
           }
         ],
         "x-source": "cortex_api/src/presentation/personas.rs:21",
-        "x-source-tree-sha256": "3e39f6475397f6f65b94033283c01ebda80da398efa4fe31a5c8224b5650f088"
+        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
       }
     },
     "/apps/cortex/v1/remote/sessions": {
@@ -36817,7 +37267,7 @@
         ],
         "x-discovery-gaps": [],
         "x-source": "cortex_api/src/presentation/remote_cli.rs:113",
-        "x-source-tree-sha256": "3e39f6475397f6f65b94033283c01ebda80da398efa4fe31a5c8224b5650f088"
+        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
       },
       "post": {
         "description": "POST /remote/sessions. This operation belongs to cortex. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nCortex Rust v2. The gateway owns authentication and supplies identity. Requests stay JSON except multipart file uploads. Model context format does not change the HTTP contract.",
@@ -36922,7 +37372,7 @@
         ],
         "x-discovery-gaps": [],
         "x-source": "cortex_api/src/presentation/remote_cli.rs:113",
-        "x-source-tree-sha256": "3e39f6475397f6f65b94033283c01ebda80da398efa4fe31a5c8224b5650f088"
+        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
       }
     },
     "/apps/cortex/v1/remote/sessions/{id}": {
@@ -37011,7 +37461,7 @@
         ],
         "x-discovery-gaps": [],
         "x-source": "cortex_api/src/presentation/remote_cli.rs:117",
-        "x-source-tree-sha256": "3e39f6475397f6f65b94033283c01ebda80da398efa4fe31a5c8224b5650f088"
+        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
       }
     },
     "/apps/cortex/v1/remote/sessions/{id}/approvals/{approval_id}": {
@@ -37145,7 +37595,7 @@
         ],
         "x-discovery-gaps": [],
         "x-source": "cortex_api/src/presentation/remote_cli.rs:125",
-        "x-source-tree-sha256": "3e39f6475397f6f65b94033283c01ebda80da398efa4fe31a5c8224b5650f088"
+        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
       }
     },
     "/apps/cortex/v1/remote/sessions/{id}/cancel": {
@@ -37268,7 +37718,7 @@
         ],
         "x-discovery-gaps": [],
         "x-source": "cortex_api/src/presentation/remote_cli.rs:129",
-        "x-source-tree-sha256": "3e39f6475397f6f65b94033283c01ebda80da398efa4fe31a5c8224b5650f088"
+        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
       }
     },
     "/apps/cortex/v1/remote/sessions/{id}/commands": {
@@ -37354,12 +37804,12 @@
           }
         ],
         "x-source": "cortex_api/src/presentation/remote_cli.rs:119",
-        "x-source-tree-sha256": "3e39f6475397f6f65b94033283c01ebda80da398efa4fe31a5c8224b5650f088"
+        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
       }
     },
     "/apps/cortex/v1/remote/sessions/{id}/events": {
       "get": {
-        "description": "GET /remote/sessions/{id}/events. This operation belongs to cortex. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nCortex Rust v2. The gateway owns authentication and supplies identity. Requests stay JSON except multipart file uploads. Model context format does not change the HTTP contract.",
+        "description": "Open the owner-authorized server-sent event stream for remote CLI control events. Each SSE data frame is a serialized remote event. Progress events expose the same versioned `cli_commands_v1` command catalog and `cli_command_result_v1` result payload accepted by the POST event operation; see its typed payload schemas. Reconnect with the documented cursor to resume events.",
         "operationId": "cortex_get__remote_sessions__id__events",
         "parameters": [
           {
@@ -37427,7 +37877,7 @@
             "SessionCookie": []
           }
         ],
-        "summary": "GET /remote/sessions/{id}/events",
+        "summary": "Stream remote CLI control events",
         "tags": [
           "cortex"
         ],
@@ -37439,11 +37889,99 @@
             "source": "curl --request GET 'https://api.asodya.com/apps/cortex/v1/remote/sessions/{id}/events' \\\n  --cookie \"sid=<session>; csrf=<csrf>\""
           }
         ],
+        "x-event-data-schema": {
+          "$ref": "#/components/schemas/Cortex_src_domain_services_remote_cli_RemoteCliEvent"
+        },
+        "x-remote-cli-progress-payloads": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "command_catalog": {
+                "$ref": "#/components/schemas/Cortex_src_domain_services_remote_cli_CliCommandCatalog"
+              },
+              "message": {
+                "const": "CLI commands available",
+                "type": "string"
+              },
+              "stage": {
+                "const": "cli_commands_v1",
+                "type": "string"
+              },
+              "turn_id": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Optional turn identifier associated with this event."
+              }
+            },
+            "required": [
+              "stage",
+              "message",
+              "command_catalog"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "command_id": {
+                "maximum": 9223372036854775807,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "command_result": {
+                "$ref": "#/components/schemas/Cortex_src_domain_services_remote_cli_CliCommandResult"
+              },
+              "message": {
+                "description": "Short single-line status label.",
+                "maxLength": 256,
+                "type": "string",
+                "x-maxUtf8Bytes": 256,
+                "x-singleLine": true
+              },
+              "stage": {
+                "const": "cli_command_result_v1",
+                "type": "string"
+              },
+              "status": {
+                "enum": [
+                  "completed",
+                  "failed",
+                  "unsupported"
+                ],
+                "type": "string"
+              },
+              "turn_id": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Optional turn identifier associated with this event."
+              }
+            },
+            "required": [
+              "stage",
+              "message",
+              "command_id",
+              "status"
+            ],
+            "type": "object"
+          }
+        ],
         "x-source": "cortex_api/src/presentation/remote_cli.rs:120",
-        "x-source-tree-sha256": "3e39f6475397f6f65b94033283c01ebda80da398efa4fe31a5c8224b5650f088"
+        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
       },
       "post": {
-        "description": "POST /remote/sessions/{id}/events. This operation belongs to cortex. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nCortex Rust v2. The gateway owns authentication and supplies identity. Requests stay JSON except multipart file uploads. Model context format does not change the HTTP contract.",
+        "description": "Append a typed event to the owner-authorized remote CLI session. A `progress` event may carry `cli_commands_v1` with the versioned `command_catalog`, or `cli_command_result_v1` with a positive same-session `command_id`, status `completed`, `failed`, or `unsupported`, and optional version 1 `command_result.text` (up to 16 KiB UTF-8). The result text preserves multiline command output; `message` remains a short single-line label. These event shapes are also sent on the GET event stream.",
         "operationId": "cortex_post__remote_sessions__id__events",
         "parameters": [
           {
@@ -37547,7 +38085,7 @@
             "SessionCookie": []
           }
         ],
-        "summary": "POST /remote/sessions/{id}/events",
+        "summary": "Record a remote CLI event",
         "tags": [
           "cortex"
         ],
@@ -37560,8 +38098,93 @@
           }
         ],
         "x-discovery-gaps": [],
+        "x-remote-cli-progress-payloads": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "command_catalog": {
+                "$ref": "#/components/schemas/Cortex_src_domain_services_remote_cli_CliCommandCatalog"
+              },
+              "message": {
+                "const": "CLI commands available",
+                "type": "string"
+              },
+              "stage": {
+                "const": "cli_commands_v1",
+                "type": "string"
+              },
+              "turn_id": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Optional turn identifier associated with this event."
+              }
+            },
+            "required": [
+              "stage",
+              "message",
+              "command_catalog"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "command_id": {
+                "maximum": 9223372036854775807,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "command_result": {
+                "$ref": "#/components/schemas/Cortex_src_domain_services_remote_cli_CliCommandResult"
+              },
+              "message": {
+                "description": "Short single-line status label.",
+                "maxLength": 256,
+                "type": "string",
+                "x-maxUtf8Bytes": 256,
+                "x-singleLine": true
+              },
+              "stage": {
+                "const": "cli_command_result_v1",
+                "type": "string"
+              },
+              "status": {
+                "enum": [
+                  "completed",
+                  "failed",
+                  "unsupported"
+                ],
+                "type": "string"
+              },
+              "turn_id": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Optional turn identifier associated with this event."
+              }
+            },
+            "required": [
+              "stage",
+              "message",
+              "command_id",
+              "status"
+            ],
+            "type": "object"
+          }
+        ],
         "x-source": "cortex_api/src/presentation/remote_cli.rs:120",
-        "x-source-tree-sha256": "3e39f6475397f6f65b94033283c01ebda80da398efa4fe31a5c8224b5650f088"
+        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
       }
     },
     "/apps/cortex/v1/remote/sessions/{id}/heartbeat": {
@@ -37641,7 +38264,7 @@
           }
         ],
         "x-source": "cortex_api/src/presentation/remote_cli.rs:118",
-        "x-source-tree-sha256": "3e39f6475397f6f65b94033283c01ebda80da398efa4fe31a5c8224b5650f088"
+        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
       }
     },
     "/apps/cortex/v1/remote/sessions/{id}/prompts": {
@@ -37764,7 +38387,7 @@
         ],
         "x-discovery-gaps": [],
         "x-source": "cortex_api/src/presentation/remote_cli.rs:124",
-        "x-source-tree-sha256": "3e39f6475397f6f65b94033283c01ebda80da398efa4fe31a5c8224b5650f088"
+        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
       }
     },
     "/apps/cortex/v1/remote/sessions/{remote_session_id}/outputs/{chat_session_id}/{output_id}/actions": {
@@ -37898,7 +38521,7 @@
           }
         ],
         "x-source": "cortex_api/src/presentation/agent_runs.rs:339",
-        "x-source-tree-sha256": "3e39f6475397f6f65b94033283c01ebda80da398efa4fe31a5c8224b5650f088"
+        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
       }
     },
     "/apps/cortex/v1/remote/sessions/{remote_session_id}/outputs/{chat_session_id}/{output_id}/actions/{action_id}": {
@@ -37994,7 +38617,7 @@
           }
         ],
         "x-source": "cortex_api/src/presentation/agent_runs.rs:343",
-        "x-source-tree-sha256": "3e39f6475397f6f65b94033283c01ebda80da398efa4fe31a5c8224b5650f088"
+        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
       }
     },
     "/apps/cortex/v1/remote/sessions/{remote_session_id}/outputs/{chat_session_id}/{output_id}/actions/{action_id}/answer": {
@@ -38115,7 +38738,7 @@
           }
         ],
         "x-source": "cortex_api/src/presentation/agent_runs.rs:347",
-        "x-source-tree-sha256": "3e39f6475397f6f65b94033283c01ebda80da398efa4fe31a5c8224b5650f088"
+        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
       }
     },
     "/apps/cortex/v1/remote/sessions/{remote_session_id}/outputs/{chat_session_id}/{output_id}/actions/{action_id}/claim": {
@@ -38236,7 +38859,7 @@
           }
         ],
         "x-source": "cortex_api/src/presentation/agent_runs.rs:351",
-        "x-source-tree-sha256": "3e39f6475397f6f65b94033283c01ebda80da398efa4fe31a5c8224b5650f088"
+        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
       }
     },
     "/apps/cortex/v1/remote/sessions/{remote_session_id}/outputs/{chat_session_id}/{output_id}/children": {
@@ -38370,7 +38993,7 @@
           }
         ],
         "x-source": "cortex_api/src/presentation/agent_runs.rs:327",
-        "x-source-tree-sha256": "3e39f6475397f6f65b94033283c01ebda80da398efa4fe31a5c8224b5650f088"
+        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
       }
     },
     "/apps/cortex/v1/remote/sessions/{remote_session_id}/outputs/{chat_session_id}/{output_id}/children/{child_id}": {
@@ -38467,7 +39090,7 @@
           "Response data is built by Cortex code; detailed data shape requires central review."
         ],
         "x-source": "cortex_api/src/presentation/agent_runs.rs:331",
-        "x-source-tree-sha256": "3e39f6475397f6f65b94033283c01ebda80da398efa4fe31a5c8224b5650f088"
+        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
       }
     },
     "/apps/cortex/v1/remote/sessions/{remote_session_id}/outputs/{chat_session_id}/{output_id}/children/{child_id}/events": {
@@ -38569,7 +39192,7 @@
           }
         ],
         "x-source": "cortex_api/src/presentation/agent_runs.rs:335",
-        "x-source-tree-sha256": "3e39f6475397f6f65b94033283c01ebda80da398efa4fe31a5c8224b5650f088"
+        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
       }
     },
     "/apps/cortex/v1/remote/sessions/{session_id}/children": {
@@ -38663,7 +39286,7 @@
           }
         ],
         "x-source": "cortex_api/src/presentation/agent_runs.rs:165",
-        "x-source-tree-sha256": "3e39f6475397f6f65b94033283c01ebda80da398efa4fe31a5c8224b5650f088"
+        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
       }
     },
     "/apps/cortex/v1/remote/sessions/{session_id}/children/{child_id}": {
@@ -38741,7 +39364,7 @@
           }
         ],
         "x-source": "cortex_api/src/presentation/agent_runs.rs:166",
-        "x-source-tree-sha256": "3e39f6475397f6f65b94033283c01ebda80da398efa4fe31a5c8224b5650f088"
+        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
       }
     },
     "/apps/cortex/v1/remote/sessions/{session_id}/children/{child_id}/actions": {
@@ -38844,7 +39467,7 @@
           }
         ],
         "x-source": "cortex_api/src/presentation/agent_runs.rs:178",
-        "x-source-tree-sha256": "3e39f6475397f6f65b94033283c01ebda80da398efa4fe31a5c8224b5650f088"
+        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
       }
     },
     "/apps/cortex/v1/remote/sessions/{session_id}/children/{child_id}/actions/{action_id}/answer": {
@@ -38956,7 +39579,7 @@
           }
         ],
         "x-source": "cortex_api/src/presentation/agent_runs.rs:182",
-        "x-source-tree-sha256": "3e39f6475397f6f65b94033283c01ebda80da398efa4fe31a5c8224b5650f088"
+        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
       }
     },
     "/apps/cortex/v1/remote/sessions/{session_id}/children/{child_id}/cancel": {
@@ -39046,7 +39669,7 @@
           }
         ],
         "x-source": "cortex_api/src/presentation/agent_runs.rs:174",
-        "x-source-tree-sha256": "3e39f6475397f6f65b94033283c01ebda80da398efa4fe31a5c8224b5650f088"
+        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
       }
     },
     "/apps/cortex/v1/remote/sessions/{session_id}/children/{child_id}/events": {
@@ -39130,7 +39753,7 @@
           }
         ],
         "x-source": "cortex_api/src/presentation/agent_runs.rs:170",
-        "x-source-tree-sha256": "3e39f6475397f6f65b94033283c01ebda80da398efa4fe31a5c8224b5650f088"
+        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
       },
       "post": {
         "description": "POST /remote/sessions/{session_id}/children/{child_id}/events. This operation belongs to cortex. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nCortex Rust v2. The gateway owns authentication and supplies identity. Requests stay JSON except multipart file uploads. Model context format does not change the HTTP contract.",
@@ -39231,7 +39854,7 @@
           }
         ],
         "x-source": "cortex_api/src/presentation/agent_runs.rs:170",
-        "x-source-tree-sha256": "3e39f6475397f6f65b94033283c01ebda80da398efa4fe31a5c8224b5650f088"
+        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
       }
     },
     "/apps/cortex/v1/telemetry/events": {
@@ -39309,7 +39932,7 @@
           }
         ],
         "x-source": "cortex_api/src/presentation/telemetry_reads.rs:20",
-        "x-source-tree-sha256": "3e39f6475397f6f65b94033283c01ebda80da398efa4fe31a5c8224b5650f088"
+        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
       }
     },
     "/apps/cortex/v1/telemetry/stats": {
@@ -39371,7 +39994,7 @@
           }
         ],
         "x-source": "cortex_api/src/presentation/telemetry_reads.rs:19",
-        "x-source-tree-sha256": "3e39f6475397f6f65b94033283c01ebda80da398efa4fe31a5c8224b5650f088"
+        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
       }
     },
     "/apps/cortex/v1/telemetry/timing": {
@@ -39433,7 +40056,7 @@
           }
         ],
         "x-source": "cortex_api/src/presentation/telemetry_reads.rs:18",
-        "x-source-tree-sha256": "3e39f6475397f6f65b94033283c01ebda80da398efa4fe31a5c8224b5650f088"
+        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
       }
     },
     "/apps/cortex/v1/telemetry/usage": {
@@ -39492,7 +40115,118 @@
           }
         ],
         "x-source": "cortex_api/src/presentation/telemetry.rs:27",
-        "x-source-tree-sha256": "3e39f6475397f6f65b94033283c01ebda80da398efa4fe31a5c8224b5650f088"
+        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
+      }
+    },
+    "/apps/cortex/v1/voice/transcriptions": {
+      "post": {
+        "description": "Send one audio file with `app_id` as multipart form data. The gateway supplies the authenticated caller identity. A successful response is HTTP 200 with `data.text`. This endpoint returns text only: it does not create a file or memory record. Empty/no-speech input returns 422 (process 1063). Other documented failures are 400 invalid input, 403 authorization failure, 413 size or duration limit, 415 unsupported media, and 503 worker/service unavailable.",
+        "operationId": "cortex_post__voice_transcriptions",
+        "parameters": [
+          {
+            "description": "Required for cookie-authenticated mutation requests. Must equal the csrf cookie and session token. Administrative API-key calls bypass CSRF.",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "app_id": {
+                    "example": "cortex",
+                    "type": "string"
+                  },
+                  "file": {
+                    "format": "binary",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file",
+                  "app_id"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "properties": {
+                        "text": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "text"
+                      ],
+                      "type": "object"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "message",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Audio was transcribed. No file or memory record is created."
+          },
+          "400": {
+            "description": "Malformed multipart data, missing fields, or invalid app identity."
+          },
+          "403": {
+            "description": "Gateway session or app authorization failed."
+          },
+          "413": {
+            "description": "Uploaded audio exceeds the configured request or audio duration limit."
+          },
+          "415": {
+            "description": "The uploaded file is not a supported audio type."
+          },
+          "422": {
+            "description": "Audio contained no recognizable speech (process 1063)."
+          },
+          "503": {
+            "description": "The transcription worker or required service is unavailable."
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "Transcribe an audio upload without saving it",
+        "tags": [
+          "cortex"
+        ],
+        "x-access-level": "session",
+        "x-codeSamples": [
+          {
+            "label": "cURL",
+            "lang": "Shell",
+            "source": "curl --request POST 'https://api.asodya.com/apps/cortex/v1/voice/transcriptions' \\\n  --cookie \"sid=<session>; csrf=<csrf>\" \\\n  --header \"X-CSRF-Token: <csrf>\""
+          }
+        ],
+        "x-source": "cortex_api/src/presentation/files.rs:29",
+        "x-source-tree-sha256": "69e4849cb0a742bfcc75e46bfacc913a5ec362e83b51d36b1b382d9fea77adca"
       }
     },
     "/apps/domain/v1/categories": {

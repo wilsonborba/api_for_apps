@@ -1182,6 +1182,13 @@ pub struct ParserRegressionTarget {
    self.assertIn('--header "X-CSRF-Token: <csrf>"', sample)
 
 class CortexVoiceAndRemoteCliContractTests(unittest.TestCase):
+ def _matches_reserved_clause(self, clause, payload):
+  if clause.get('type') == 'object' and not isinstance(payload,dict):return False
+  if not set(clause.get('required',[])).issubset(payload if isinstance(payload,dict) else {}):return False
+  for key,expected in clause.get('properties',{}).items():
+   if key in payload and 'const' in expected and payload[key]!=expected['const']:return False
+  return True
+
  def test_transient_voice_and_typed_cli_progress_contracts(self):
   with tempfile.TemporaryDirectory(prefix='cortex-voice-doc-test-') as tmp:
    root=pathlib.Path(tmp);(root/'tools').mkdir();(root/'src/core').mkdir(parents=True);(root/'src/presentation/assets').mkdir(parents=True)
@@ -1211,7 +1218,8 @@ pub struct PostCliEventReq {
  pub ack_command_id: Option<u64>,
 }
 #[derive(Deserialize, Serialize)]
-pub enum RemoteEventKind { Progress }
+#[serde(rename_all = "snake_case")]
+ pub enum RemoteEventKind { Prompt, Progress, AnswerPart }
 ''')
    (cortex/'src/domain/services/remote_cli.rs').write_text('''
 #[derive(Deserialize, Serialize)]
@@ -1254,11 +1262,45 @@ pub struct CliCommandResult {
    self.assertIn('1063',voice['responses']['422']['description'])
    self.assertIn('temporary',paths['/apps/cortex/v1/files']['post']['requestBody']['content']['multipart/form-data']['schema']['properties'])
    post=paths['/apps/cortex/v1/remote/sessions/{id}/events']['post']
-   post_payload=schemas['Cortex_src_presentation_remote_cli_PostCliEventReq']['properties']['payload']['oneOf']
+   post_schema=schemas['Cortex_src_presentation_remote_cli_PostCliEventReq']
+   post_contract=post_schema['allOf'][-1]
+   self.assertEqual(post_contract['if']['properties']['kind']['const'],'progress')
+   self.assertEqual(post_schema['properties']['payload'],{})
+   post_payload=post_contract['then']['properties']['payload']['oneOf']
    self.assertEqual(post['x-discovery-gaps'],[])
    self.assertEqual(post_payload[0]['properties']['stage']['const'],'cli_commands_v1')
    self.assertEqual(post_payload[1]['properties']['stage']['const'],'cli_command_result_v1')
    self.assertEqual(post_payload[1]['properties']['status']['enum'],['completed','failed','unsupported'])
+   for branch in post_payload[:2]:
+    self.assertEqual(branch['properties']['turn_id']['anyOf'],[{'type':'string'},{'type':'null'}])
+    self.assertNotIn('turn_id',branch['required'])
+    self.assertFalse(branch['additionalProperties'])
+   progress_other=post_payload[2]
+   self.assertNotIn('type',progress_other)
+   self.assertIn({'type':'object','required':['command_catalog']},progress_other['not']['anyOf'])
+   self.assertIn({'type':'object','required':['command_result']},progress_other['not']['anyOf'])
+   self.assertIn({'type':'object','required':['stage'],'properties':{'stage':{'const':'cli_commands_v1'}}},progress_other['not']['anyOf'])
+   reserved_filters=progress_other['not']['anyOf']
+   for invalid in (
+    {'stage':'cli_commands_v1'},
+    {'stage':'cli_command_result_v1'},
+    {'command_catalog':{}},
+    {'command_result':{}},
+   ):
+    self.assertTrue(any(self._matches_reserved_clause(rule,invalid) for rule in reserved_filters),invalid)
+   for ordinary in ('plain text',17,['legacy','payload'],{'existing':'open payload'}):
+    self.assertFalse(any(self._matches_reserved_clause(rule,ordinary) for rule in reserved_filters),ordinary)
+   non_progress=post_contract['else']['properties']['payload']['not']['anyOf']
+   self.assertIn({'type':'object','required':['command_catalog']},non_progress)
+   self.assertIn({'type':'object','required':['command_result']},non_progress)
+   self.assertIn({'type':'object','required':['stage'],'properties':{'stage':{'const':'cli_command_result_v1'}}},non_progress)
+   for wrong_kind_payload in (
+    {'stage':'cli_commands_v1'},
+    {'stage':'cli_command_result_v1'},
+    {'command_catalog':{}},
+    {'command_result':{}},
+   ):
+    self.assertTrue(any(self._matches_reserved_clause(rule,wrong_kind_payload) for rule in non_progress))
    catalog=schemas['Cortex_src_domain_services_remote_cli_CliCommandCatalog']
    self.assertEqual(catalog['properties']['commands']['maxItems'],16)
    self.assertEqual(catalog['x-maxSerializedBytes'],8192)
@@ -1269,8 +1311,14 @@ pub struct CliCommandResult {
    self.assertIn('same-session `command_id`',post['description'])
    event_get=paths['/apps/cortex/v1/remote/sessions/{id}/events']['get']
    self.assertEqual(event_get['x-event-data-schema']['$ref'],'#/components/schemas/Cortex_src_domain_services_remote_cli_RemoteCliEvent')
-   event_payload=schemas['Cortex_src_domain_services_remote_cli_RemoteCliEvent']['properties']['payload']['oneOf']
+   event_schema=schemas['Cortex_src_domain_services_remote_cli_RemoteCliEvent']
+   event_contract=event_schema['allOf'][-1]
+   self.assertEqual(event_contract['if']['properties']['kind']['const'],'progress')
+   self.assertEqual(event_schema['properties']['payload'],{})
+   event_payload=event_contract['then']['properties']['payload']['oneOf']
    self.assertEqual(event_payload[0]['properties']['command_catalog']['$ref'],'#/components/schemas/Cortex_src_domain_services_remote_cli_CliCommandCatalog')
+   self.assertEqual(event_payload[1]['properties']['turn_id'],post_payload[1]['properties']['turn_id'])
+   self.assertIn({'type':'object','required':['command_result']},event_contract['else']['properties']['payload']['not']['anyOf'])
    self.assertIn('cli_command_result_v1',event_get['description'])
 
 if __name__=='__main__':unittest.main()

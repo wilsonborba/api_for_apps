@@ -8861,6 +8861,196 @@
         "type": "object"
       },
       "Cortex_src_domain_services_remote_cli_RemoteCliEvent": {
+        "allOf": [
+          {
+            "else": {
+              "properties": {
+                "payload": {
+                  "not": {
+                    "anyOf": [
+                      {
+                        "properties": {
+                          "stage": {
+                            "const": "cli_commands_v1"
+                          }
+                        },
+                        "required": [
+                          "stage"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "properties": {
+                          "stage": {
+                            "const": "cli_command_result_v1"
+                          }
+                        },
+                        "required": [
+                          "stage"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "required": [
+                          "command_catalog"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "required": [
+                          "command_result"
+                        ],
+                        "type": "object"
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            "if": {
+              "properties": {
+                "kind": {
+                  "const": "progress"
+                }
+              },
+              "required": [
+                "kind"
+              ]
+            },
+            "then": {
+              "properties": {
+                "payload": {
+                  "oneOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "command_catalog": {
+                          "$ref": "#/components/schemas/Cortex_src_domain_services_remote_cli_CliCommandCatalog"
+                        },
+                        "message": {
+                          "const": "CLI commands available",
+                          "type": "string"
+                        },
+                        "stage": {
+                          "const": "cli_commands_v1",
+                          "type": "string"
+                        },
+                        "turn_id": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Optional turn identifier associated with this event."
+                        }
+                      },
+                      "required": [
+                        "stage",
+                        "message",
+                        "command_catalog"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "command_id": {
+                          "maximum": 9223372036854775807,
+                          "minimum": 1,
+                          "type": "integer"
+                        },
+                        "command_result": {
+                          "$ref": "#/components/schemas/Cortex_src_domain_services_remote_cli_CliCommandResult"
+                        },
+                        "message": {
+                          "description": "Short single-line status label.",
+                          "maxLength": 256,
+                          "type": "string",
+                          "x-maxUtf8Bytes": 256,
+                          "x-singleLine": true
+                        },
+                        "stage": {
+                          "const": "cli_command_result_v1",
+                          "type": "string"
+                        },
+                        "status": {
+                          "enum": [
+                            "completed",
+                            "failed",
+                            "unsupported"
+                          ],
+                          "type": "string"
+                        },
+                        "turn_id": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Optional turn identifier associated with this event."
+                        }
+                      },
+                      "required": [
+                        "stage",
+                        "message",
+                        "command_id",
+                        "status"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "Any JSON payload for ordinary progress events, excluding fields and stage names reserved for the typed CLI payloads.",
+                      "not": {
+                        "anyOf": [
+                          {
+                            "properties": {
+                              "stage": {
+                                "const": "cli_commands_v1"
+                              }
+                            },
+                            "required": [
+                              "stage"
+                            ],
+                            "type": "object"
+                          },
+                          {
+                            "properties": {
+                              "stage": {
+                                "const": "cli_command_result_v1"
+                              }
+                            },
+                            "required": [
+                              "stage"
+                            ],
+                            "type": "object"
+                          },
+                          {
+                            "required": [
+                              "command_catalog"
+                            ],
+                            "type": "object"
+                          },
+                          {
+                            "required": [
+                              "command_result"
+                            ],
+                            "type": "object"
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        ],
         "properties": {
           "created_at_ms": {
             "type": "integer"
@@ -8871,99 +9061,7 @@
           "kind": {
             "$ref": "#/components/schemas/Cortex_src_domain_services_remote_cli_RemoteEventKind"
           },
-          "payload": {
-            "oneOf": [
-              {
-                "additionalProperties": false,
-                "properties": {
-                  "command_catalog": {
-                    "$ref": "#/components/schemas/Cortex_src_domain_services_remote_cli_CliCommandCatalog"
-                  },
-                  "message": {
-                    "const": "CLI commands available",
-                    "type": "string"
-                  },
-                  "stage": {
-                    "const": "cli_commands_v1",
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "stage",
-                  "message",
-                  "command_catalog"
-                ],
-                "type": "object"
-              },
-              {
-                "additionalProperties": false,
-                "properties": {
-                  "command_id": {
-                    "maximum": 9223372036854775807,
-                    "minimum": 1,
-                    "type": "integer"
-                  },
-                  "command_result": {
-                    "$ref": "#/components/schemas/Cortex_src_domain_services_remote_cli_CliCommandResult"
-                  },
-                  "message": {
-                    "description": "Short single-line status label.",
-                    "maxLength": 256,
-                    "type": "string",
-                    "x-maxUtf8Bytes": 256,
-                    "x-singleLine": true
-                  },
-                  "stage": {
-                    "const": "cli_command_result_v1",
-                    "type": "string"
-                  },
-                  "status": {
-                    "enum": [
-                      "completed",
-                      "failed",
-                      "unsupported"
-                    ],
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "stage",
-                  "message",
-                  "command_id",
-                  "status"
-                ],
-                "type": "object"
-              },
-              {
-                "description": "Payload for other RemoteEventKind variants.",
-                "not": {
-                  "anyOf": [
-                    {
-                      "properties": {
-                        "stage": {
-                          "const": "cli_commands_v1"
-                        }
-                      },
-                      "required": [
-                        "stage"
-                      ]
-                    },
-                    {
-                      "properties": {
-                        "stage": {
-                          "const": "cli_command_result_v1"
-                        }
-                      },
-                      "required": [
-                        "stage"
-                      ]
-                    }
-                  ]
-                },
-                "type": "object"
-              }
-            ]
-          }
+          "payload": {}
         },
         "required": [
           "id",
@@ -9854,6 +9952,196 @@
         "type": "object"
       },
       "Cortex_src_presentation_remote_cli_PostCliEventReq": {
+        "allOf": [
+          {
+            "else": {
+              "properties": {
+                "payload": {
+                  "not": {
+                    "anyOf": [
+                      {
+                        "properties": {
+                          "stage": {
+                            "const": "cli_commands_v1"
+                          }
+                        },
+                        "required": [
+                          "stage"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "properties": {
+                          "stage": {
+                            "const": "cli_command_result_v1"
+                          }
+                        },
+                        "required": [
+                          "stage"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "required": [
+                          "command_catalog"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "required": [
+                          "command_result"
+                        ],
+                        "type": "object"
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            "if": {
+              "properties": {
+                "kind": {
+                  "const": "progress"
+                }
+              },
+              "required": [
+                "kind"
+              ]
+            },
+            "then": {
+              "properties": {
+                "payload": {
+                  "oneOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "command_catalog": {
+                          "$ref": "#/components/schemas/Cortex_src_domain_services_remote_cli_CliCommandCatalog"
+                        },
+                        "message": {
+                          "const": "CLI commands available",
+                          "type": "string"
+                        },
+                        "stage": {
+                          "const": "cli_commands_v1",
+                          "type": "string"
+                        },
+                        "turn_id": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Optional turn identifier associated with this event."
+                        }
+                      },
+                      "required": [
+                        "stage",
+                        "message",
+                        "command_catalog"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "command_id": {
+                          "maximum": 9223372036854775807,
+                          "minimum": 1,
+                          "type": "integer"
+                        },
+                        "command_result": {
+                          "$ref": "#/components/schemas/Cortex_src_domain_services_remote_cli_CliCommandResult"
+                        },
+                        "message": {
+                          "description": "Short single-line status label.",
+                          "maxLength": 256,
+                          "type": "string",
+                          "x-maxUtf8Bytes": 256,
+                          "x-singleLine": true
+                        },
+                        "stage": {
+                          "const": "cli_command_result_v1",
+                          "type": "string"
+                        },
+                        "status": {
+                          "enum": [
+                            "completed",
+                            "failed",
+                            "unsupported"
+                          ],
+                          "type": "string"
+                        },
+                        "turn_id": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Optional turn identifier associated with this event."
+                        }
+                      },
+                      "required": [
+                        "stage",
+                        "message",
+                        "command_id",
+                        "status"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "Any JSON payload for ordinary progress events, excluding fields and stage names reserved for the typed CLI payloads.",
+                      "not": {
+                        "anyOf": [
+                          {
+                            "properties": {
+                              "stage": {
+                                "const": "cli_commands_v1"
+                              }
+                            },
+                            "required": [
+                              "stage"
+                            ],
+                            "type": "object"
+                          },
+                          {
+                            "properties": {
+                              "stage": {
+                                "const": "cli_command_result_v1"
+                              }
+                            },
+                            "required": [
+                              "stage"
+                            ],
+                            "type": "object"
+                          },
+                          {
+                            "required": [
+                              "command_catalog"
+                            ],
+                            "type": "object"
+                          },
+                          {
+                            "required": [
+                              "command_result"
+                            ],
+                            "type": "object"
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        ],
         "properties": {
           "ack_command_id": {
             "anyOf": [
@@ -9868,99 +10156,7 @@
           "kind": {
             "$ref": "#/components/schemas/Cortex_src_domain_services_remote_cli_RemoteEventKind"
           },
-          "payload": {
-            "oneOf": [
-              {
-                "additionalProperties": false,
-                "properties": {
-                  "command_catalog": {
-                    "$ref": "#/components/schemas/Cortex_src_domain_services_remote_cli_CliCommandCatalog"
-                  },
-                  "message": {
-                    "const": "CLI commands available",
-                    "type": "string"
-                  },
-                  "stage": {
-                    "const": "cli_commands_v1",
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "stage",
-                  "message",
-                  "command_catalog"
-                ],
-                "type": "object"
-              },
-              {
-                "additionalProperties": false,
-                "properties": {
-                  "command_id": {
-                    "maximum": 9223372036854775807,
-                    "minimum": 1,
-                    "type": "integer"
-                  },
-                  "command_result": {
-                    "$ref": "#/components/schemas/Cortex_src_domain_services_remote_cli_CliCommandResult"
-                  },
-                  "message": {
-                    "description": "Short single-line status label.",
-                    "maxLength": 256,
-                    "type": "string",
-                    "x-maxUtf8Bytes": 256,
-                    "x-singleLine": true
-                  },
-                  "stage": {
-                    "const": "cli_command_result_v1",
-                    "type": "string"
-                  },
-                  "status": {
-                    "enum": [
-                      "completed",
-                      "failed",
-                      "unsupported"
-                    ],
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "stage",
-                  "message",
-                  "command_id",
-                  "status"
-                ],
-                "type": "object"
-              },
-              {
-                "description": "Payload for other RemoteEventKind variants.",
-                "not": {
-                  "anyOf": [
-                    {
-                      "properties": {
-                        "stage": {
-                          "const": "cli_commands_v1"
-                        }
-                      },
-                      "required": [
-                        "stage"
-                      ]
-                    },
-                    {
-                      "properties": {
-                        "stage": {
-                          "const": "cli_command_result_v1"
-                        }
-                      },
-                      "required": [
-                        "stage"
-                      ]
-                    }
-                  ]
-                },
-                "type": "object"
-              }
-            ]
-          }
+          "payload": {}
         },
         "required": [
           "kind",
@@ -37710,6 +37906,17 @@
               "stage": {
                 "const": "cli_commands_v1",
                 "type": "string"
+              },
+              "turn_id": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Optional turn identifier associated with this event."
               }
             },
             "required": [
@@ -37748,6 +37955,17 @@
                   "unsupported"
                 ],
                 "type": "string"
+              },
+              "turn_id": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Optional turn identifier associated with this event."
               }
             },
             "required": [
@@ -37894,6 +38112,17 @@
               "stage": {
                 "const": "cli_commands_v1",
                 "type": "string"
+              },
+              "turn_id": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Optional turn identifier associated with this event."
               }
             },
             "required": [
@@ -37932,6 +38161,17 @@
                   "unsupported"
                 ],
                 "type": "string"
+              },
+              "turn_id": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Optional turn identifier associated with this event."
               }
             },
             "required": [

@@ -436,6 +436,12 @@ async fn oauth_start(s: &State, v: &Value) -> Response {
     };
     let state = auth::token(32);
     let verifier = auth::token(64);
+    let Ok(mut redirect_to) = url::Url::parse(&s.settings.auth_url(false)) else {
+        return response(503, "OAuth callback URL is not configured.", Value::Null);
+    };
+    // Supabase owns the provider-facing state. Its PKCE redirect appends code
+    // to redirect_to, so our cache lookup state must travel in that URL.
+    redirect_to.query_pairs_mut().append_pair("state", &state);
     let mut val = json!({"provider":p,"app":app,"intent":v["intent"].as_str().unwrap_or("login"),"code_verifier":verifier,"created_at":auth::now()});
     if let Some(handoff) = handoff {
         val["handoff_id"] = json!(handoff.id);
@@ -462,8 +468,7 @@ async fn oauth_start(s: &State, v: &Value) -> Response {
     {
         let mut q = u.query_pairs_mut();
         q.append_pair("provider", p)
-            .append_pair("redirect_to", &s.settings.auth_url(false))
-            .append_pair("state", &state)
+            .append_pair("redirect_to", redirect_to.as_str())
             .append_pair("flow_type", "pkce")
             .append_pair("code_challenge", &auth::pkce(&verifier))
             .append_pair("code_challenge_method", "s256");

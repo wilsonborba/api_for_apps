@@ -244,9 +244,9 @@ pub struct NewChat {
  pub stream: bool,
  pub note: Option<String>,
 }
-#[derive(Deserialize)]
+#[derive(Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
-pub enum ChatOrigin { Web, Cli, }
+pub enum ChatOrigin { #[default] Web, Cli, }
 fn web_origin() -> ChatOrigin { ChatOrigin::Web }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -315,6 +315,7 @@ async fn tool_progress(Json(body): Json<ToolProgressBody>) -> Response { Envelop
    self.assertEqual(model['required'],['app_id','type']);self.assertFalse(model['additionalProperties']);self.assertIn('stream',model['properties']);self.assertNotIn('kind',model['properties'])
    origin_ref=model['properties']['chat_origin']['$ref'].rsplit('/',1)[-1]
    self.assertEqual(doc['components']['schemas'][origin_ref]['enum'],['web','cli'])
+   self.assertEqual(doc['components']['schemas'][origin_ref]['default'],'web')
    listing=doc['paths']['/apps/cortex/v1/chats']['get']
    list_origin=next(param for param in listing['parameters'] if param['name']=='chat_origin')
    self.assertEqual(list_origin['schema']['$ref'],'#/components/schemas/'+origin_ref);self.assertFalse(list_origin['required'])
@@ -1232,6 +1233,7 @@ class CortexVoiceAndRemoteCliContractTests(unittest.TestCase):
   paths=doc['paths'];schemas=doc['components']['schemas']
   origin='Cortex_src_domain_models_storage_ChatOrigin'
   self.assertEqual(schemas[origin]['enum'],['web','cli'])
+  self.assertEqual(schemas[origin]['default'],'web')
   create=paths['/apps/cortex/v1/chats']['post']
   new_chat_ref=create['requestBody']['content']['application/json']['schema']['$ref'].rsplit('/',1)[-1]
   new_chat=schemas[new_chat_ref]

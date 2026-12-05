@@ -1246,6 +1246,7 @@ class CortexVoiceAndRemoteCliContractTests(unittest.TestCase):
   list_origin=next(p for p in list_op['parameters'] if p['name']=='chat_origin')
   self.assertEqual(list_origin['schema']['$ref'],'#/components/schemas/'+origin);self.assertFalse(list_origin['required'])
   page=paths['/apps/cortex/v1/chats/{session_id}']['get']
+  self.assertIn('a missing chat or mismatched history partition is reported as not found',page['description'])
   page_origin=next(p for p in page['parameters'] if p['name']=='chat_origin')
   self.assertEqual(page_origin['schema']['$ref'],'#/components/schemas/'+origin);self.assertFalse(page_origin['required'])
   next_input=paths['/apps/cortex/v1/chats/{session_id}/inputs']['post']

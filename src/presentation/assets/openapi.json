@@ -33631,7 +33631,7 @@
         "x-source-tree-sha256": "5fd20daa286da087bd06f8e38658de503d7c6a8bac441d8adc528d0ab1466a3c"
       },
       "get": {
-        "description": "Load a caller-owned chat page. `chat_origin` defaults to `web` and must match the chat history partition; a missing or mismatched origin is reported as not found. The origin is separate from the authenticated owner.",
+        "description": "Load a caller-owned chat page. `chat_origin` defaults to `web` and must match the chat history partition; a missing chat or mismatched history partition is reported as not found. The origin is separate from the authenticated owner.",
         "operationId": "cortex_get__chats__session_id_",
         "parameters": [
           {

@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.2] - 2026-12-05
+
+### 🐛 Bug Fixes
+
+- *(docs)* Avoid null routes from unmatched runtime overrides ([`08a1b48`](https://github.com/wilsonborba/api_for_apps/commit/08a1b48747d10ab5853cc48e58670a812f947d9f))
+
+### ⚙️ Miscellaneous Tasks
+
+- *(release)* Synchronize gateway 1.4.1 release metadata ([`e288975`](https://github.com/wilsonborba/api_for_apps/commit/e288975db1e310528b68eb99db03c9ea00ea8428))
 ## [1.4.1] - 2026-12-05
 
 ### 🐛 Bug Fixes
@@ -12,10 +21,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - *(runtime)* Preserve verified source inventory ([`395beb2`](https://github.com/wilsonborba/api_for_apps/commit/395beb2c976b36f790bf59736723f89c4d63461a))
 - *(docs)* Preserve verified source inventories for gateway 1.4.1 ([`125e248`](https://github.com/wilsonborba/api_for_apps/commit/125e2481baf39a95bc52806f1c6c7a643a441510))
 
+### 📚 Documentation
+
+- *(changelog)* Generate gateway 1.4.1 release notes ([`825e4b3`](https://github.com/wilsonborba/api_for_apps/commit/825e4b3ddf1818bf524886fed05ffa9fcfd771df))
+
 ### ⚙️ Miscellaneous Tasks
 
 - *(release)* Synchronize gateway 1.4.0 release ([`4eaaa65`](https://github.com/wilsonborba/api_for_apps/commit/4eaaa653574cbfd7eb15524f789c1f42b5315629))
 - *(release)* Integrate gateway 1.4.1 ([`0bcac82`](https://github.com/wilsonborba/api_for_apps/commit/0bcac8299752b4bd55aa0ff2f57ee66a48f5926a))
+- *(release)* Prepare gateway 1.4.1 stable release ([`2fad8a3`](https://github.com/wilsonborba/api_for_apps/commit/2fad8a3f4b515c28809af7e7a2fb67759071d1e8))
+- *(release)* Release gateway v1.4.1 ([`30cd430`](https://github.com/wilsonborba/api_for_apps/commit/30cd430d71fa700895d6b0462f4e29ba86a5e26c))
 ## [1.4.0] - 2026-12-05
 
 ### 🚀 Features

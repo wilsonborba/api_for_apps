@@ -614,7 +614,7 @@
       }
     },
     "x-discovery-gaps": [],
-    "description": "Load a caller-owned chat page. `chat_origin` defaults to `web` and must match the chat history partition; a missing or mismatched origin is reported as not found. The origin is separate from the authenticated owner."
+    "description": "Load a caller-owned chat page. `chat_origin` defaults to `web` and must match the chat history partition; a missing chat or mismatched history partition is reported as not found. The origin is separate from the authenticated owner."
   },
   "GET /apps/cortex/v1/chats/{session_id}/outputs/{output_id}": {
     "responses": {

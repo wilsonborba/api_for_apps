@@ -3199,5 +3199,315 @@
       }
     },
     "x-discovery-gaps": []
+  },
+  "POST /apps/cortex/v1/chats/{session_id}/outputs/{output_id}/tool-results": {
+    "summary": "Submit an output-bound tool result",
+    "description": "Send exactly one result variant for the pending call on this output. `result.output` carries a bounded tool result. `result.context_required` supplies a temporary workspace-context file and the lowercase SHA-256 digest for the exact pending call; accepting it defers the call so the model can replan. Both variants are strict objects. A 202 output receipt contains session_id, output_id, and call_id; a context receipt additionally contains protocol_version, name, disposition, action_digest, and context_digest.",
+    "requestBody": {
+      "required": true,
+      "content": {
+        "application/json": {
+          "schema": {
+            "type": "object",
+            "required": [
+              "call_id",
+              "name",
+              "result"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "call_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "$ref": "#/components/schemas/Cortex_src_domain_models_tools_ToolName"
+              },
+              "result": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "required": [
+                      "output"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "output": {
+                        "type": "string",
+                        "maxLength": 32768,
+                        "x-max-utf8-bytes": 32768
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "context_required"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "context_required": {
+                        "type": "object",
+                        "required": [
+                          "workspace_context_file_id",
+                          "action_digest"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "workspace_context_file_id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "action_digest": {
+                            "type": "string",
+                            "minLength": 64,
+                            "maxLength": 64,
+                            "pattern": "^[0-9a-f]{64}$"
+                          }
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "responses": {
+      "202": {
+        "description": "Tool result accepted. The data shape follows the submitted result variant.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "required": [
+                "message",
+                "data"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "message": {
+                  "type": "string"
+                },
+                "data": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "session_id",
+                        "output_id",
+                        "call_id"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "session_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "output_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "call_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "protocol_version",
+                        "session_id",
+                        "output_id",
+                        "call_id",
+                        "name",
+                        "disposition",
+                        "action_digest",
+                        "context_digest"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "protocol_version": {
+                          "type": "integer",
+                          "enum": [
+                            1
+                          ]
+                        },
+                        "session_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "output_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "call_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "name": {
+                          "$ref": "#/components/schemas/Cortex_src_domain_models_tools_ToolName"
+                        },
+                        "disposition": {
+                          "type": "string",
+                          "enum": [
+                            "context_required"
+                          ]
+                        },
+                        "action_digest": {
+                          "type": "string",
+                          "minLength": 64,
+                          "maxLength": 64,
+                          "pattern": "^[0-9a-f]{64}$"
+                        },
+                        "context_digest": {
+                          "type": "string",
+                          "minLength": 64,
+                          "maxLength": 64,
+                          "pattern": "^[0-9a-f]{64}$"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "400": {
+        "description": "Invalid result payload or lowercase 64-character digest."
+      },
+      "403": {
+        "description": "Gateway session or administrator authorization failed."
+      },
+      "404": {
+        "description": "Chat session or output not found."
+      },
+      "409": {
+        "description": "The output is no longer running or the bound tool call changed."
+      },
+      "503": {
+        "description": "A required service or event journal is unavailable."
+      },
+      "422": {
+        "description": "Request validation failed."
+      }
+    },
+    "x-codeSamples": [
+      {
+        "lang": "Shell",
+        "label": "Submit a tool output",
+        "source": "curl --request POST 'https://api.asodya.com/apps/cortex/v1/chats/{session_id}/outputs/{output_id}/tool-results' \\\n  --cookie 'sid=<session>; csrf=<csrf>' \\\n  --header 'X-CSRF-Token: <csrf>' \\\n  --header 'Content-Type: application/json' \\\n  --data '{\"call_id\":\"<call UUID>\",\"name\":\"run_command\",\"result\":{\"output\":\"<bounded result>\"}}'"
+      },
+      {
+        "lang": "Shell",
+        "label": "Defer for workspace context",
+        "source": "curl --request POST 'https://api.asodya.com/apps/cortex/v1/chats/{session_id}/outputs/{output_id}/tool-results' \\\n  --cookie 'sid=<session>; csrf=<csrf>' \\\n  --header 'X-CSRF-Token: <csrf>' \\\n  --header 'Content-Type: application/json' \\\n  --data '{\"call_id\":\"<call UUID>\",\"name\":\"view_file\",\"result\":{\"context_required\":{\"workspace_context_file_id\":\"<temporary file UUID>\",\"action_digest\":\"<64 lowercase hex digest for the bound call>\"}}}'"
+      }
+    ],
+    "x-discovery-gaps": []
+  },
+  "POST /apps/cortex/v1/chats/{session_id}/outputs/{output_id}/tool-progress": {
+    "summary": "Report progress for a bound tool call",
+    "description": "Keep the exact pending output-bound tool call alive while awaiting approval or running its claimed action. The server verifies the output, call ID, tool name, action digest, and remaining absolute turn deadline. `remaining_ms` is the server-reported time remaining; approval expiry applies while awaiting approval.",
+    "responses": {
+      "200": {
+        "description": "Bound tool progress accepted. `state` is `awaiting_approval` or `running`; `remaining_ms` is positive and does not extend the turn deadline.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "required": [
+                "message",
+                "data"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "message": {
+                  "type": "string"
+                },
+                "data": {
+                  "type": "object",
+                  "required": [
+                    "protocol_version",
+                    "session_id",
+                    "output_id",
+                    "call_id",
+                    "name",
+                    "state",
+                    "remaining_ms"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "protocol_version": {
+                      "type": "integer",
+                      "enum": [
+                        1
+                      ]
+                    },
+                    "session_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "output_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "call_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "$ref": "#/components/schemas/Cortex_src_domain_models_tools_ToolName"
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "awaiting_approval",
+                        "running"
+                      ]
+                    },
+                    "remaining_ms": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "400": {
+        "description": "Invalid progress request or expired turn deadline."
+      },
+      "403": {
+        "description": "Gateway session or administrator authorization failed."
+      },
+      "404": {
+        "description": "Chat session or output not found."
+      },
+      "409": {
+        "description": "The output is no longer running or the bound tool call changed."
+      },
+      "503": {
+        "description": "A required service is unavailable."
+      },
+      "422": {
+        "description": "Request validation failed."
+      }
+    },
+    "x-codeSamples": [
+      {
+        "lang": "Shell",
+        "label": "Report tool progress",
+        "source": "curl --request POST 'https://api.asodya.com/apps/cortex/v1/chats/{session_id}/outputs/{output_id}/tool-progress' \\\n  --cookie 'sid=<session>; csrf=<csrf>' \\\n  --header 'X-CSRF-Token: <csrf>' \\\n  --header 'Content-Type: application/json' \\\n  --data '{\"call_id\":\"<call UUID>\",\"name\":\"run_command\"}'"
+      }
+    ],
+    "x-discovery-gaps": []
   }
 }

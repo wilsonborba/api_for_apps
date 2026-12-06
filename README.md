@@ -157,6 +157,8 @@ target is a plan or a feature of the same application (composite foreign keys)
 or a stated communication-interest code. Status is `pending`, `contacted`,
 `converted` or `declined`. There are no JSON columns, seed rows or legacy data
 copies. Old waitlist rows are not copied.
+Support attachments use the FSM namespace `support` and the dedicated server-side secret `SUPPORT_FSM_APP_KEY`. The authenticated user determines the `user-<id>` album. Ticket and message records keep the existing opaque attachment reference. The gateway’s own FSM credential is reserved for gateway-owned files.
+
 Support tickets get foreign keys from `source_app` to `defaultdb_app` and from
 `user_id` to `defaultdb_user(uuid_id)` (no cascade; the gateway never deletes
 users), and a status check (`open`, `pending`, `resolved`, `closed`).

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-export SUPPORT_COUCHDB_URL= TELEMETRY_COUCHDB_URL= FSM_APP_KEY=fixture FSM_MEDIA_ENDPOINT=http://127.0.0.1:18190
+export SUPPORT_COUCHDB_URL= TELEMETRY_COUCHDB_URL= FSM_APP_KEY=fixture SUPPORT_FSM_APP_KEY=fixture-support FSM_MEDIA_ENDPOINT=http://127.0.0.1:18190
 export HOST=127.0.0.1 PORT=${PORT:-18102} ENVIRONMENT=production
 export REDIS_URL=${FIXTURE_REDIS_URL:-memory://} API_KEY_SECRET=fixture-admin
 export SUPABASE_URL=http://127.0.0.1:18190 SUPABASE_SECRET_KEY=fixture CERTIFICATIONS_SERVICE_KEY=fixture-service

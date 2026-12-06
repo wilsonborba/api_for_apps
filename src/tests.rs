@@ -6174,6 +6174,88 @@ async fn certifications_admin_proxy_derives_trusted_access_level_and_preserves_b
 }
 
 #[tokio::test]
+async fn cortex_admin_proxy_derives_trusted_access_level_and_preserves_boundaries() {
+    use axum::{Router, extract::Request as Incoming, routing::any};
+    let upstream = Router::new().fallback(any(|request: Incoming| async move {
+        let h = request.headers();
+        axum::Json(json!({
+            "access": h.get("x-access-level").and_then(|v| v.to_str().ok()),
+            "uuid": h.get("x-uuid").and_then(|v| v.to_str().ok()),
+            "auth": h.get("authorization").and_then(|v| v.to_str().ok()),
+        }))
+    }));
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let task = tokio::spawn(async move {
+        axum::serve(listener, upstream).await.unwrap();
+    });
+    let mut s = state().await;
+    Arc::make_mut(&mut s.settings.values)
+        .insert("CORTEX_UPSTREAM".into(), format!("http://{address}"));
+
+    for (method, path) in [
+        ("GET", "/apps/cortex/v1/admin/downloads/android"),
+        ("POST", "/apps/cortex/v1/admin/downloads/android"),
+        (
+            "PATCH",
+            "/apps/cortex/v1/admin/downloads/android/00000000-0000-0000-0000-000000000001",
+        ),
+        (
+            "DELETE",
+            "/apps/cortex/v1/admin/downloads/android/00000000-0000-0000-0000-000000000001",
+        ),
+    ] {
+        let (status, value) = call(
+            s.clone(),
+            method,
+            path,
+            json!({}),
+            &[("authorization", "test-admin")],
+        )
+        .await;
+        assert_eq!(status, 200, "key-only admin {method} {path}");
+        assert_eq!(value, json!({"access":"1","uuid":null,"auth":null}));
+
+        let (status, _) = call(
+            s.clone(),
+            method,
+            path,
+            json!({}),
+            &[("x-access-level", "1")],
+        )
+        .await;
+        assert_eq!(status, 403, "forged header rejected on {method} {path}");
+    }
+
+    s.db.insert(
+        "defaultdb_user",
+        &json!({"id": 12, "uuid_id": "cortex-user", "first_name": "Normal", "last_name": "User"}),
+    )
+    .await
+    .unwrap();
+    s.cache
+        .set(
+            "exchange_auth_app:cortex-user",
+            json!({"user_id": 12, "user_uuid_id": "cortex-user", "access_level": 3, "is_project_admin": false}),
+            60,
+            false,
+        )
+        .await
+        .unwrap();
+    let (status, _) = call(
+        s.clone(),
+        "GET",
+        "/apps/cortex/v1/admin/downloads/android",
+        json!({}),
+        &[("cookie", "sid=cortex-user")],
+    )
+    .await;
+    assert_eq!(status, 403);
+
+    task.abort();
+}
+
+#[tokio::test]
 async fn annotations_exchange_defaults_exclude_private_networks_and_support_runtime_override() {
     let base = state().await;
     let exchange_origins = base.settings.value("APP_EXCHANGE_ORIGINS");

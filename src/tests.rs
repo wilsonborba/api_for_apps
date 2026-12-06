@@ -6521,3 +6521,61 @@ async fn reports_gateway_v2_route_access_boundaries() {
     );
     task.abort();
 }
+
+#[tokio::test]
+async fn support_upload_uses_its_own_credential_and_authenticated_user_album() {
+    async fn receive(
+        headers: axum::http::HeaderMap,
+        mut form: axum::extract::Multipart,
+    ) -> axum::Json<Value> {
+        assert_eq!(headers["authorization"], "Bearer support-only");
+        let mut album = None;
+        while let Some(field) = form.next_field().await.unwrap() {
+            if field.name() == Some("album") {
+                album = Some(field.text().await.unwrap());
+            }
+        }
+        assert_eq!(album.as_deref(), Some("user-fixture-owner"));
+        axum::Json(json!({"item":{"key":"preserved-file-key"}}))
+    }
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let endpoint = format!("http://{}", listener.local_addr().unwrap());
+    let upstream = axum::Router::new().route("/support/media", axum::routing::post(receive));
+    let server = tokio::spawn(async move { axum::serve(listener, upstream).await.unwrap() });
+    let mut s = state().await;
+    let values = Arc::make_mut(&mut s.settings.values);
+    values.insert("FSM_MEDIA_ENDPOINT".into(), endpoint);
+    values.insert("FSM_APP_KEY".into(), "gateway-only".into());
+    s.cache
+        .set(
+            "exchange_auth_app:owner",
+            json!({"user_uuid_id":"fixture-owner","access_level":3,"csrf_token":"c"}),
+            60,
+            false,
+        )
+        .await
+        .unwrap();
+    for expected in [StatusCode::SERVICE_UNAVAILABLE, StatusCode::CREATED] {
+        if expected == StatusCode::CREATED {
+            Arc::make_mut(&mut s.settings.values)
+                .insert("SUPPORT_FSM_APP_KEY".into(), "support-only".into());
+        }
+        let mut req = Request::post("/apps/support/v1/attachments")
+            .header("content-type","multipart/form-data; boundary=fileboundary")
+            .header("cookie","sid=owner; csrf=c")
+            .header("x-csrf-token","c")
+            .body(Body::from("--fileboundary\r\nContent-Disposition: form-data; name=\"file\"; filename=\"note.txt\"\r\nContent-Type: text/plain\r\n\r\nhello\r\n--fileboundary--\r\n")).unwrap();
+        req.extensions_mut().insert(ConnectInfo(
+            "127.0.0.1:5000".parse::<std::net::SocketAddr>().unwrap(),
+        ));
+        let response = presentation::router(s.clone()).oneshot(req).await.unwrap();
+        assert_eq!(response.status(), expected);
+        if expected == StatusCode::CREATED {
+            let value: Value =
+                serde_json::from_slice(&to_bytes(response.into_body(), 4096).await.unwrap())
+                    .unwrap();
+            assert_eq!(value["data"]["attachment_reference"], "preserved-file-key");
+        }
+    }
+    server.abort();
+}

@@ -10,9 +10,12 @@ async def websocket_logs(ws:WebSocket):
  try:
   for i in range(100):await ws.send_text(f'fixture backend log {i}');await asyncio.sleep(.05)
  except Exception:pass
-@app.post('/api_for_apps/media')
+@app.post('/support/media')
 async def media_upload(request:Request):
- await request.body();return {'item':{'key':'fixture-attachment-key'}}
+ if request.headers.get('authorization') != 'Bearer fixture-support':return Response(status_code=403)
+ body=await request.body()
+ if b'user-' not in body:return Response(status_code=400)
+ return {'item':{'key':'fixture-attachment-key'}}
 @app.api_route('/{path:path}',methods=['GET','POST','PUT','PATCH','DELETE','HEAD','OPTIONS'])
 async def handle(path:str,request:Request):
  if path=='auth/v1/admin/users':return {'users':[{'email':'existing@example.test'}]}

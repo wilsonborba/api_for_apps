@@ -200,14 +200,14 @@ async fn attachment(s: &State, u: &Value, h: &HeaderMap, b: Bytes) -> Response {
             Value::Null,
         );
     }
-    let key = s.settings.get("FSM_APP_KEY");
+    let key = s.settings.get("SUPPORT_FSM_APP_KEY");
     if key.is_empty() {
         return response(503, "Attachment storage is not configured.", Value::Null);
     }
-    let result = crate::dal::remote::fsm::upload(
+    let result = crate::dal::remote::fsm::upload_support_attachment(
         &s.client,
         &s.settings,
-        &format!("support-{}", text(u, "user_uuid_id")),
+        &format!("user-{}", text(u, "user_uuid_id")),
         name,
         &mime,
         data.to_vec(),

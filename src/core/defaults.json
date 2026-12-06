@@ -19,6 +19,7 @@
   "FSM_MEDIA_ENDPOINT": "http://192.168.1.106:8484",
   "FSM_APP_NAME": "api_for_apps",
   "FSM_APP_KEY": null,
+  "SUPPORT_FSM_APP_KEY": null,
   "CACHE_AUTH_PREFIX": "exchange_auth_app",
   "EXCHANGE_ARTIFACT_PREFIX": "exchange_artifact",
   "OAUTH_STATE_PREFIX": "oauth_state",

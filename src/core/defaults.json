@@ -353,6 +353,24 @@
   "WILSON_BORBA_API_PORT": 8107,
   "REPORTS_API_PORT": 8109,
   "ADMIN_PROTECTED_PROXY_ROUTES": {
+    "cortex": {
+      "GET": [
+        "/logs/stream",
+        "/admin/*"
+      ],
+      "POST": [
+        "/admin/*"
+      ],
+      "PUT": [
+        "/admin/*"
+      ],
+      "PATCH": [
+        "/admin/*"
+      ],
+      "DELETE": [
+        "/admin/*"
+      ]
+    },
     "certifications": {
       "GET": [
         "/logs/stream",

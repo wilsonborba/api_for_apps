@@ -268,7 +268,7 @@ async fn handle(
                         if identity(s, &mut extra, &u).await.is_err() {
                             return detail(503, "Account information unavailable");
                         }
-                    } else if app == "certifications" {
+                    } else if matches!(app, "certifications" | "cortex") {
                         extra.insert("x-access-level", "1".parse().unwrap());
                     } else if let Ok(Some(u)) = auth::session(s, h).await
                         && identity(s, &mut extra, &u).await.is_err()

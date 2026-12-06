@@ -1,6 +1,6 @@
 use crate::core::settings::Settings;
 use anyhow::{Result, bail};
-pub async fn upload(
+pub async fn upload_support_attachment(
     client: &reqwest::Client,
     s: &Settings,
     album: &str,
@@ -8,7 +8,7 @@ pub async fn upload(
     mime: &str,
     data: Vec<u8>,
 ) -> Result<String> {
-    let key = s.get("FSM_APP_KEY");
+    let key = s.get("SUPPORT_FSM_APP_KEY");
     if key.is_empty() {
         bail!("not configured")
     }
@@ -21,9 +21,8 @@ pub async fn upload(
         .part("file", part);
     let response = client
         .post(format!(
-            "{}/{}/media",
-            s.get("FSM_MEDIA_ENDPOINT").trim_end_matches('/'),
-            s.get("FSM_APP_NAME")
+            "{}/support/media",
+            s.get("FSM_MEDIA_ENDPOINT").trim_end_matches('/')
         ))
         .bearer_auth(key)
         .timeout(std::time::Duration::from_secs(90))

@@ -41,10 +41,10 @@ impl Drop for InflightGuard {
     }
 }
 
-fn acquire_feedback_slot(account: &str, ip: &str) -> Option<InflightGuard> {
+fn acquire_feedback_slot(user_uuid_id: &str, ip: &str) -> Option<InflightGuard> {
     let map = FEEDBACK_INFLIGHT.get_or_init(|| Mutex::new(HashMap::new()));
     let mut guard = map.lock().unwrap_or_else(|e| e.into_inner());
-    let acct_key = format!("acct:{account}");
+    let acct_key = format!("acct:{user_uuid_id}");
     let ip_key = format!("ip:{ip}");
     let acct_count = guard.get(&acct_key).copied().unwrap_or(0);
     let ip_count = guard.get(&ip_key).copied().unwrap_or(0);
@@ -122,7 +122,7 @@ pub async fn forward(
     }
 
     let mut extra = HeaderMap::new();
-    let mut account_id = String::new();
+    let mut user_uuid_id = String::new();
     if is_admin {
         match auth::verify(s, incoming, method.as_str(), true).await {
             Ok(Some(user)) => {
@@ -138,7 +138,7 @@ pub async fn forward(
     } else if is_session {
         match auth::verify(s, incoming, method.as_str(), false).await {
             Ok(Some(user)) => {
-                account_id = user["user_uuid_id"].as_str().unwrap_or_default().to_owned();
+                user_uuid_id = user["user_uuid_id"].as_str().unwrap_or_default().to_owned();
                 if super::identity(s, &mut extra, &user).await.is_err() {
                     return super::detail(503, "Account information unavailable");
                 }
@@ -155,7 +155,7 @@ pub async fn forward(
         if let Ok(n) = s
             .cache
             .increment(
-                &format!("rl:annotations:feedback:user:{account_id}:60s"),
+                &format!("rl:annotations:feedback:user:{user_uuid_id}:60s"),
                 60,
             )
             .await
@@ -171,7 +171,7 @@ pub async fn forward(
         {
             return super::detail(429, "Rate limit exceeded");
         }
-        match acquire_feedback_slot(&account_id, &ip_str) {
+        match acquire_feedback_slot(&user_uuid_id, &ip_str) {
             Some(guard) => Some(guard),
             None => return super::detail(429, "Too many concurrent feedback requests"),
         }

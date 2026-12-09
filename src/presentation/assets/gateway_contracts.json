@@ -3771,6 +3771,18 @@
           ],
           "default": null
         },
+        "app_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The calling application. Replaces `app`."
+        },
         "app": {
           "anyOf": [
             {
@@ -3780,7 +3792,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "Legacy name of `app_id`; `app_id` wins when both are sent."
         },
         "handoff_id": {
           "anyOf": [
@@ -3863,8 +3876,13 @@
         "provider": {
           "type": "string"
         },
+        "app_id": {
+          "type": "string",
+          "description": "The calling application. Replaces `app`."
+        },
         "app": {
-          "type": "string"
+          "type": "string",
+          "description": "Legacy name of `app_id`; `app_id` wins when both are sent."
         },
         "intent": {
           "anyOf": [

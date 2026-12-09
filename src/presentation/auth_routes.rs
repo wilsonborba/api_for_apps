@@ -96,13 +96,7 @@ pub async fn handle(
             };
         }
     };
-    // Asodya apps name the application `app_id`. Installed clients built
-    // before the rename still send `app`; `app_id` wins when both are sent.
-    if let Some(body) = v.as_object_mut()
-        && let Some(app_id) = body.get("app_id").filter(|a| a.is_string()).cloned()
-    {
-        body.insert("app".into(), app_id);
-    }
+    super::validation::app_id_alias(&mut v);
     if path == "/apps/api/v1/exchange" && m == Method::POST {
         if let Some(action) = v.get("action") {
             let mut r = match action.as_str() {

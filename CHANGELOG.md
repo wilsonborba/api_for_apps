@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.5.1] - 2026-12-09
+
+### Fixed
+- `POST /user/sync/v1/oauth/start` accepts `app_id` without `app`. The contract check and the handlers share one mapping; `app_id` wins when both are sent (#77).
+- The login, sign-up and OAuth start schemas document `app_id`. The packaged OpenAPI version matches the release.
+
 ## [1.5.0] - 2026-12-09
 
 ### Changed

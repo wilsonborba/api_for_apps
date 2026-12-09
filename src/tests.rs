@@ -2648,6 +2648,24 @@ mod native_handoff {
         assert_eq!(web.0, 200);
         assert_eq!(web.1["message"], "User logged in successfully.");
         assert!(web.1["data"].is_string());
+        // Asodya apps send the application as `app_id`; `app_id` wins over the
+        // `app` that installed clients built before the rename still send.
+        for (body, ip) in [
+            (
+                json!({"email":"web@example.test","password":"fixture","app_id":"reports","platform":"linux"}),
+                "203.0.113.41",
+            ),
+            (
+                json!({"email":"web@example.test","password":"fixture","app":"unknown","app_id":"reports","platform":"linux"}),
+                "203.0.113.42",
+            ),
+        ] {
+            let named = send(&s, "PATCH", "/user/sync/v1/log-in", body, ip, None).await;
+            assert_eq!(named.0, 200, "{}", named.1);
+            assert!(named.1["data"].is_string());
+        }
+        let unknown = send(&s, "PATCH", "/user/sync/v1/log-in", json!({"email":"web@example.test","password":"fixture","app":"reports","app_id":"unknown","platform":"linux"}), "203.0.113.43", None).await;
+        assert_ne!(unknown.0, 200, "{}", unknown.1);
         task.abort();
     }
 

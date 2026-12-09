@@ -28,6 +28,8 @@ pub fn request(method: &str, path: &str, headers: &HeaderMap, body: &Bytes) -> O
         return Some((StatusCode::UNPROCESSABLE_ENTITY,axum::Json(json!({"detail":[{"type":"model_attributes_type","loc":["body"],"msg":"Input should be a valid dictionary or object to extract fields from","input":String::from_utf8_lossy(body)}]}))).into_response());
     }
     let value=match serde_json::from_slice::<Value>(body){Ok(v)=>v,Err(_)=>return Some((StatusCode::UNPROCESSABLE_ENTITY,axum::Json(json!({"detail":[{"type":"json_invalid","loc":["body",0],"msg":"JSON decode error","input":{},"ctx":{"error":"Invalid JSON"}}]}))).into_response())};
+    let mut value = value;
+    app_id_alias(&mut value);
     let mut errors = vec![];
     check(sc, &value, vec![json!("body")], &mut errors);
     if errors.is_empty() {
@@ -40,6 +42,16 @@ pub fn request(method: &str, path: &str, headers: &HeaderMap, body: &Bytes) -> O
             )
                 .into_response(),
         )
+    }
+}
+/// Asodya apps name the application `app_id`. Installed clients built before
+/// the rename still send `app`; `app_id` wins when both are sent. The contract
+/// check and the handlers read the same normalized body.
+pub fn app_id_alias(v: &mut Value) {
+    if let Some(body) = v.as_object_mut()
+        && let Some(app_id) = body.get("app_id").filter(|a| a.is_string()).cloned()
+    {
+        body.insert("app".into(), app_id);
     }
 }
 fn resolved(s: &Value) -> &Value {

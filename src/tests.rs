@@ -594,6 +594,16 @@ async fn oauth_round_trip_preserves_state_when_provider_returns_only_code() {
     )
     .await;
     assert_eq!(status, 200, "{started}");
+    // The contract check accepts `app_id` alone, as the handler does.
+    let (status, named) = call(
+        s.clone(),
+        "POST",
+        "/user/sync/v1/oauth/start",
+        json!({"provider":"google","app_id":"reports","intent":"login"}),
+        &[],
+    )
+    .await;
+    assert_eq!(status, 200, "{named}");
     let authorize = started["data"]["authorization_url"].as_str().unwrap();
     let provider_client = reqwest::Client::builder()
         .redirect(reqwest::redirect::Policy::none())

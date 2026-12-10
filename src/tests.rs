@@ -6689,3 +6689,198 @@ async fn support_upload_uses_its_own_credential_and_authenticated_user_album() {
     }
     server.abort();
 }
+
+#[tokio::test]
+async fn instant_visitors_read_only_projection_has_exact_room_lifetime_filters_and_masking() {
+    use crate::dal::local::instant_visitors::{Query, mask_email};
+    let s = telemetry_state().await;
+    let dal::database::Database::Sqlite(pool) = &s.db else {
+        unreachable!()
+    };
+    sqlx::query(
+        "INSERT INTO defaultdb_user(id,uuid_id,email) VALUES(1,'visitor-a','matilda@example.com')",
+    )
+    .execute(pool)
+    .await
+    .unwrap();
+    let from = chrono::DateTime::from_timestamp(1000, 0).unwrap();
+    let to = chrono::DateTime::from_timestamp(1900, 0).unwrap();
+    for (index, path, stamp, user) in [
+        (0, "/v1/instant/room", 1001, Some("visitor-a")),
+        (1, "/v1/instant/other", 1002, None),
+        (2, "/v1/instant/:code", 1003, None),
+        (3, "/v1/instant/room", 999, None),
+        (4, "/v1/instant/room", 1900, None),
+        (5, "/v1/instant/room", 1005, None),
+    ] {
+        let id = format!("00000000-0000-4000-8000-{index:012}");
+        sqlx::query("INSERT INTO defaultdb_usage_session(id,app_id,user_id,started_at,user_agent,ip,locale,theme,viewport_width,viewport_height) VALUES($1,'annotations',$2,$3,'Synthetic QA','192.0.2.1','en','light',100,100)").bind(&id).bind(user).bind(from).execute(pool).await.unwrap();
+        sqlx::query("INSERT INTO defaultdb_usage_event(session_id,seq,event_type,screen,route,path,element_id,element_label,element_path,created_at) VALUES($1,0,'view','instant','/v1/instant/:code',$2,'instant.room.open','Open','instant > room',$3)").bind(&id).bind(path).bind(chrono::DateTime::from_timestamp(stamp,0).unwrap()).execute(pool).await.unwrap();
+    }
+    let q = Query::default();
+    let rows = s.db.instant_visitors("room", from, to, &q).await.unwrap();
+    assert_eq!(rows.len(), 2);
+    assert!(rows[0].user_id.is_none());
+    assert_eq!(
+        mask_email(rows[1].email.as_deref().unwrap()),
+        "mat***@example.com"
+    );
+    assert_eq!(mask_email("a@example.com"), "***@example.com");
+    assert_eq!(mask_email("broken"), "***");
+    let q = Query {
+        account: Some("signed_in".into()),
+        ..Query::default()
+    };
+    assert_eq!(
+        s.db.instant_visitors("room", from, to, &q)
+            .await
+            .unwrap()
+            .len(),
+        1
+    );
+    let q = Query {
+        account: Some("anonymous".into()),
+        ..Query::default()
+    };
+    assert_eq!(
+        s.db.instant_visitors("room", from, to, &q)
+            .await
+            .unwrap()
+            .len(),
+        1
+    );
+    let q = Query {
+        limit: Some(1),
+        page: Some(2),
+        sort: Some("oldest".into()),
+        ..Query::default()
+    };
+    let rows = s.db.instant_visitors("room", from, to, &q).await.unwrap();
+    assert_eq!(rows.len(), 1);
+    assert!(rows[0].user_id.is_none());
+    let (status, _) = call(
+        s,
+        "GET",
+        "/apps/annotations/v1/me/instant/room/visitors",
+        json!({}),
+        &[("x-uuid", "owner-a")],
+    )
+    .await;
+    assert_eq!(status, 401);
+}
+
+#[tokio::test]
+async fn instant_history_checks_room_manager_before_reading_and_never_forwards_spoofed_identity() {
+    let mut s = telemetry_state().await;
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let upstream = axum::Router::new().route(
+        "/me/instant/{code}/manager",
+        axum::routing::get(|h: axum::http::HeaderMap| async move {
+            assert_eq!(h["x-uuid"], "owner-real");
+            (
+                StatusCode::FORBIDDEN,
+                axum::Json(json!({"error":"room_manager_required"})),
+            )
+        }),
+    );
+    let server = tokio::spawn(async move { axum::serve(listener, upstream).await.unwrap() });
+    Arc::make_mut(&mut s.settings.values)
+        .insert("ANNOTATIONS_UPSTREAM".into(), format!("http://{addr}"));
+    // Existing auth prefix is resolved from settings instead of assuming the production prefix.
+    let key = format!("{}:manager", s.settings.get("CACHE_AUTH_PREFIX"));
+    s.cache
+        .set(
+            &key,
+            json!({"user_uuid_id":"owner-real","access_level":3}),
+            60,
+            false,
+        )
+        .await
+        .unwrap();
+    let cookie = format!("{}=manager", s.settings.get("HTTP_ONLY_COOKIE_KEY_NAME"));
+    let (status, _) = call(
+        s.clone(),
+        "GET",
+        "/apps/annotations/v1/me/instant/qa/visitors",
+        json!({}),
+        &[("cookie", &cookie), ("x-uuid", "spoofed")],
+    )
+    .await;
+    assert_eq!(status, 403);
+    let (status, _) = call(
+        s,
+        "GET",
+        "/apps/annotations/v1/me/instant/qa/visitors?page=0",
+        json!({}),
+        &[("cookie", &cookie)],
+    )
+    .await;
+    assert_eq!(status, 422);
+    server.abort();
+}
+
+#[tokio::test]
+async fn instant_public_create_attaches_only_verified_creator_with_csrf() {
+    let mut s = state().await;
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let upstream = axum::Router::new().route(
+        "/instant/{code}",
+        axum::routing::put(|h: axum::http::HeaderMap| async move {
+            axum::Json(json!({"identity":h.get("x-uuid").and_then(|v|v.to_str().ok())}))
+        }),
+    );
+    let server = tokio::spawn(async move { axum::serve(listener, upstream).await.unwrap() });
+    Arc::make_mut(&mut s.settings.values)
+        .insert("ANNOTATIONS_UPSTREAM".into(), format!("http://{addr}"));
+    let (status, value) = call(
+        s.clone(),
+        "PUT",
+        "/apps/annotations/v1/instant/qa",
+        json!({}),
+        &[("x-uuid", "spoofed")],
+    )
+    .await;
+    assert_eq!(status, 200);
+    assert!(value["identity"].is_null());
+    let key = format!("{}:creator", s.settings.get("CACHE_AUTH_PREFIX"));
+    s.cache
+        .set(
+            &key,
+            json!({"user_uuid_id":"creator-real","access_level":3,"csrf_token":"qa-csrf"}),
+            60,
+            false,
+        )
+        .await
+        .unwrap();
+    let cookie = format!(
+        "{}=creator; {}=qa-csrf",
+        s.settings.get("HTTP_ONLY_COOKIE_KEY_NAME"),
+        s.settings.get("CSRF_COOKIE_KEY_NAME")
+    );
+    let (status, _) = call(
+        s.clone(),
+        "PUT",
+        "/apps/annotations/v1/instant/qa",
+        json!({}),
+        &[("cookie", &cookie)],
+    )
+    .await;
+    assert_eq!(status, 403);
+    let (status, value) = call(
+        s,
+        "PUT",
+        "/apps/annotations/v1/instant/qa",
+        json!({}),
+        &[
+            ("cookie", &cookie),
+            ("x-csrf-token", "qa-csrf"),
+            ("x-uuid", "spoofed"),
+        ],
+    )
+    .await;
+    assert_eq!(status, 200);
+    assert_eq!(value["identity"], "creator-real");
+    server.abort();
+}

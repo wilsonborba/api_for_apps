@@ -1,6 +1,7 @@
 mod annotations;
 pub mod auth_routes;
 pub mod docs;
+mod instant_visitors;
 pub mod logs;
 pub mod plans;
 pub mod support_routes;

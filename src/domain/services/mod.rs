@@ -13,3 +13,5 @@ pub mod browser_handoff;
 pub mod plans;
 
 pub mod waitlist;
+
+pub mod instant_visit_links;

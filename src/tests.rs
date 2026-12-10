@@ -6884,3 +6884,349 @@ async fn instant_public_create_attaches_only_verified_creator_with_csrf() {
     assert_eq!(value["identity"], "creator-real");
     server.abort();
 }
+
+fn room_view_batch(seq: i64) -> crate::domain::services::telemetry::EventBatch {
+    let mut v = event_batch();
+    v["events"][0]["seq"] = json!(seq);
+    v["events"][0]["event_type"] = json!("view");
+    v["events"][0]["path"] = json!("/v1/instant/:code");
+    v["events"][0]["route"] = json!("/v1/instant/:code");
+    serde_json::from_value(v).unwrap()
+}
+#[tokio::test]
+async fn instant_private_fresh_events_never_borrow_session_profile_and_replays_do_not_link() {
+    use crate::domain::services::instant_visit_links::{self, LinkContext, RoomRef};
+    let s = telemetry_state().await;
+    let now = chrono::Utc::now().timestamp();
+    let room = RoomRef {
+        code: "private-room".into(),
+        created_at: now - 5,
+        expires_at: now + 60,
+    };
+    let mut ctx = LinkContext {
+        cache: s.cache.clone(),
+        entries: HashMap::from([(0, room.clone())]),
+        masked_email: None,
+        incomplete_rooms: vec![],
+    };
+    let old = room_view_batch(0);
+    s.db.insert_event_batch(&old, None, "203.0.113.8", "past-profile-agent")
+        .await
+        .unwrap();
+    assert_eq!(
+        s.db.insert_event_batch_linked(&old, None, "198.51.100.9", "current-agent", Some(&ctx))
+            .await
+            .unwrap(),
+        0
+    );
+    assert!(
+        instant_visit_links::read(&s, &room)
+            .await
+            .unwrap()
+            .0
+            .is_empty()
+    );
+    ctx.entries = HashMap::from([(1, room.clone())]);
+    let fresh = room_view_batch(1);
+    assert_eq!(
+        s.db.insert_event_batch_linked(&fresh, None, "198.51.100.9", "current-agent", Some(&ctx))
+            .await
+            .unwrap(),
+        1
+    );
+    let rows = instant_visit_links::read(&s, &room).await.unwrap().0;
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].ip, "198.51.100.9");
+    assert_eq!(rows[0].user_agent, "current-agent");
+    assert!(!rows[0].signed_in);
+    assert_eq!(
+        s.db.insert_event_batch_linked(&fresh, None, "192.0.2.55", "replayed-agent", Some(&ctx))
+            .await
+            .unwrap(),
+        0
+    );
+    let retry = instant_visit_links::read(&s, &room).await.unwrap().0;
+    assert_eq!(retry.len(), 1);
+    assert_eq!(retry[0].ip, "198.51.100.9");
+    let other = RoomRef {
+        code: "another-room".into(),
+        ..room.clone()
+    };
+    assert!(
+        instant_visit_links::read(&s, &other)
+            .await
+            .unwrap()
+            .0
+            .is_empty()
+    );
+    let replacement = RoomRef {
+        created_at: now + 1,
+        expires_at: now + 61,
+        ..room.clone()
+    };
+    assert!(
+        instant_visit_links::read(&s, &replacement)
+            .await
+            .unwrap()
+            .0
+            .is_empty()
+    );
+    let expired = RoomRef {
+        expires_at: now - 1,
+        ..room
+    };
+    assert!(
+        instant_visit_links::read(&s, &expired)
+            .await
+            .unwrap()
+            .0
+            .is_empty()
+    );
+}
+#[tokio::test]
+async fn instant_private_precommit_orphan_cannot_match_another_rolled_back_event() {
+    use crate::domain::services::instant_visit_links::{self, FreshEvent, LinkContext, RoomRef};
+    let s = telemetry_state().await;
+    let now = chrono::Utc::now();
+    let room = RoomRef {
+        code: "rollback-room".into(),
+        created_at: now.timestamp() - 5,
+        expires_at: now.timestamp() + 60,
+    };
+    let seed = room_view_batch(0);
+    s.db.insert_event_batch(&seed, None, "203.0.113.8", "seed")
+        .await
+        .unwrap();
+    let dal::database::Database::Sqlite(pool) = &s.db else {
+        unreachable!()
+    };
+    let at = chrono::DateTime::from_timestamp_micros(now.timestamp_micros()).unwrap();
+    let mut tx = pool.begin().await.unwrap();
+    let id:i64=sqlx::query_scalar("INSERT INTO defaultdb_usage_event(session_id,seq,event_type,screen,route,path,element_id,element_label,element_path,created_at) VALUES($1,9,'view','room','/v1/instant/:code','/v1/instant/:code','room.view','Room','room', $2) RETURNING id").bind(&seed.session_id).bind(at).fetch_one(&mut *tx).await.unwrap();
+    let batch = room_view_batch(9);
+    let ctx = LinkContext {
+        cache: s.cache.clone(),
+        entries: HashMap::from([(9, room.clone())]),
+        masked_email: None,
+        incomplete_rooms: vec![],
+    };
+    ctx.publish(
+        &[FreshEvent {
+            id,
+            seq: 9,
+            collected_at: at,
+        }],
+        &batch,
+        None,
+        "192.0.2.1",
+        "aborted",
+    )
+    .await
+    .unwrap();
+    tx.rollback().await.unwrap();
+    assert!(
+        instant_visit_links::read(&s, &room)
+            .await
+            .unwrap()
+            .0
+            .is_empty()
+    );
+    sqlx::query("INSERT INTO defaultdb_usage_event(id,session_id,seq,event_type,screen,route,path,element_id,element_label,element_path,created_at) VALUES($1,$2,9,'view','room','/v1/instant/:code','/v1/instant/:code','room.view','Room','room',$3)").bind(id).bind(&seed.session_id).bind(at+chrono::Duration::seconds(1)).execute(pool).await.unwrap();
+    assert!(
+        instant_visit_links::read(&s, &room)
+            .await
+            .unwrap()
+            .0
+            .is_empty()
+    );
+}
+#[tokio::test]
+async fn instant_private_capacity_and_bad_hints_do_not_block_unrelated_telemetry() {
+    use crate::domain::services::instant_visit_links::{self, LinkContext, LinkedVisit, RoomRef};
+    let s = telemetry_state().await;
+    let now = chrono::Utc::now();
+    let room = RoomRef {
+        code: "capacity-room".into(),
+        created_at: now.timestamp() - 5,
+        expires_at: now.timestamp() + 60,
+    };
+    let fake = LinkedVisit {
+        event_id: -1,
+        session_id: "uncommitted".into(),
+        seq: 0,
+        collected_at: now,
+        ip: "192.0.2.1".into(),
+        signed_in: false,
+        masked_email: None,
+        user_agent: "synthetic".into(),
+        locale: "en".into(),
+    };
+    s.cache
+        .set(
+            &room.key(),
+            json!({"entries":vec![fake;5000],"incomplete":false}),
+            60,
+            false,
+        )
+        .await
+        .unwrap();
+    let ctx = LinkContext {
+        cache: s.cache.clone(),
+        entries: HashMap::from([(0, room.clone())]),
+        masked_email: None,
+        incomplete_rooms: vec![],
+    };
+    assert_eq!(
+        s.db.insert_event_batch_linked(
+            &room_view_batch(0),
+            None,
+            "192.0.2.2",
+            "current",
+            Some(&ctx)
+        )
+        .await
+        .unwrap(),
+        1
+    );
+    let (rows, complete) = instant_visit_links::read(&s, &room).await.unwrap();
+    assert!(rows.is_empty());
+    assert!(!complete);
+    let mut batch = event_batch();
+    batch["events"][0]["seq"] = json!(1);
+    let (status, body) = call(
+        s,
+        "POST",
+        "/apps/api/v1/telemetry/events",
+        batch,
+        &[("x-instant-entries", "malformed")],
+    )
+    .await;
+    assert_eq!(status, 202, "{body}");
+    assert_eq!(body["accepted"], 1);
+}
+#[tokio::test]
+async fn instant_private_manager_guard_forwards_generation_and_client_paths_stay_redacted() {
+    let mut s = telemetry_state().await;
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let upstream = axum::Router::new().route(
+        "/me/instant/{code}/manager",
+        axum::routing::get(|h: axum::http::HeaderMap| async move {
+            assert_eq!(h["x-uuid"], "manager");
+            assert_eq!(h["x-room-expires-at"], "123");
+            (
+                StatusCode::GONE,
+                axum::Json(json!({"error":"room_generation_changed"})),
+            )
+        }),
+    );
+    let server = tokio::spawn(async move { axum::serve(listener, upstream).await.unwrap() });
+    Arc::make_mut(&mut s.settings.values)
+        .insert("ANNOTATIONS_UPSTREAM".into(), format!("http://{addr}"));
+    s.cache
+        .set(
+            &format!("{}:manager", s.settings.get("CACHE_AUTH_PREFIX")),
+            json!({"user_uuid_id":"manager","access_level":3}),
+            60,
+            false,
+        )
+        .await
+        .unwrap();
+    let cookie = format!("{}=manager", s.settings.get("HTTP_ONLY_COOKIE_KEY_NAME"));
+    let (status, _) = call(
+        s.clone(),
+        "GET",
+        "/apps/annotations/v1/me/instant/test/visitors",
+        json!({}),
+        &[("cookie", &cookie), ("x-room-expires-at", "123")],
+    )
+    .await;
+    assert_eq!(status, 410);
+    server.abort();
+    let mut event = room_view_batch(0);
+    event.events[0].path = "/v1/instant/private-name".into();
+    event.events[0].route = event.events[0].path.clone();
+    assert!(event.validate(&crate::core::logs::Redactor::new(&s.settings)));
+    assert_eq!(event.events[0].path, "/v1/instant/:code");
+    assert!(
+        !crate::core::logs::Redactor::new(&s.settings)
+            .clean("GET /v1/instant/private-name")
+            .contains("private-name")
+    );
+}
+
+#[tokio::test]
+async fn instant_private_encrypted_generation_is_validated_once_and_expired_hints_are_ignored() {
+    use crate::domain::services::instant_visit_links::{self, RoomRef};
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    let mut s = telemetry_state().await;
+    Arc::make_mut(&mut s.settings.values).insert(
+        "SERVER_FERNET_KEY_SECRET".into(),
+        "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=".into(),
+    );
+    let now = chrono::Utc::now().timestamp();
+    let room = json!({"created_at":now-5,"expires_at":now+60});
+    let calls = Arc::new(AtomicUsize::new(0));
+    let seen = calls.clone();
+    let upstream = axum::Router::new().route(
+        "/instant/{code}",
+        axum::routing::get(move |h: axum::http::HeaderMap| {
+            let seen = seen.clone();
+            async move {
+                seen.fetch_add(1, Ordering::SeqCst);
+                assert_eq!(h["x-room-expires-at"], (now + 60).to_string());
+                axum::Json(json!({"created_at":now-5,"expires_at":now+60}))
+            }
+        }),
+    );
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let server = tokio::spawn(async move { axum::serve(listener, upstream).await.unwrap() });
+    Arc::make_mut(&mut s.settings.values)
+        .insert("ANNOTATIONS_UPSTREAM".into(), format!("http://{addr}"));
+    let token = instant_visit_links::issue(&s, "ordinary-name", &room).unwrap();
+    assert!(!token.contains("ordinary-name"));
+    let expired = fernet::Fernet::new(&s.settings.get("SERVER_FERNET_KEY_SECRET"))
+        .unwrap()
+        .encrypt(
+            &serde_json::to_vec(&RoomRef {
+                code: "old".into(),
+                created_at: now - 60,
+                expires_at: now - 1,
+            })
+            .unwrap(),
+        );
+    let header = json!({"0":token,"1":token,"2":expired,"3":"malformed"}).to_string();
+    let ctx = instant_visit_links::context(&s, Some(&header), None)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(ctx.entries.len(), 2);
+    assert_eq!(calls.load(Ordering::SeqCst), 1);
+    assert!(ctx.masked_email.is_none());
+    assert!(
+        instant_visit_links::issue(&s, "old", &json!({"created_at":now-60,"expires_at":now-1}))
+            .is_none()
+    );
+    // A signed reference for an earlier lifetime cannot attach to the active one.
+    let stale = fernet::Fernet::new(&s.settings.get("SERVER_FERNET_KEY_SECRET"))
+        .unwrap()
+        .encrypt(
+            &serde_json::to_vec(&RoomRef {
+                code: "ordinary-name".into(),
+                created_at: now - 6,
+                expires_at: now + 60,
+            })
+            .unwrap(),
+        );
+    let stale_header = json!({"4":stale}).to_string();
+    assert!(
+        instant_visit_links::context(&s, Some(&stale_header), None)
+            .await
+            .unwrap()
+            .unwrap()
+            .entries
+            .is_empty()
+    );
+    server.abort();
+}

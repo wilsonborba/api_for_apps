@@ -81,9 +81,23 @@ pub async fn ingest(s: &State, kind: &str, h: &HeaderMap, bytes: &[u8], ip: &str
             .chars()
             .take(500)
             .collect::<String>();
+        let links = if value.app_id == "annotations" {
+            match crate::domain::services::instant_visit_links::context(
+                s,
+                h.get("x-instant-entries").and_then(|v| v.to_str().ok()),
+                user.as_deref(),
+            )
+            .await
+            {
+                Ok(v) => v,
+                Err(_) => return detail(503, "Private room association unavailable"),
+            }
+        } else {
+            None
+        };
         match s
             .db
-            .insert_event_batch(&value, user.as_deref(), ip, &agent)
+            .insert_event_batch_linked(&value, user.as_deref(), ip, &agent, links.as_ref())
             .await
         {
             Ok(count) => {

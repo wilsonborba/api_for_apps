@@ -318,3 +318,11 @@ The contract generator discovers service routes and data schemas from pinned acc
 - `wilson_borba_api`: `10df839d0a7d6b3fbaf066792206e3f68079cf2f`
 
 These contracts remain tracked as unreleased cutovers; no live deployment or database activation is claimed.
+
+Instant history: `GET /apps/annotations/v1/me/instant/{code}/visitors` requires the
+current room's authenticated creator. Query `page`, `limit` (up to 100), `account`
+(`all`, `signed_in`, `anonymous`), and `sort` (`newest`, `oldest`). It projects only
+existing gateway telemetry matching the exact room and its current lifetime.
+Most Instant paths are intentionally privacy-redacted, so their visits cannot be
+attributed. No extra telemetry is collected. First/last recorded activity does
+not establish departure or total viewing time; both are returned as null.

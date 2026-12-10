@@ -147,6 +147,32 @@ pub async fn forward(
         }
     }
 
+    // Preserve public Instant access while assigning only a verified creator.
+    if is_public
+        && method == Method::PUT
+        && path.trim_start_matches('/').split('/').count() == 2
+        && path.starts_with("/instant/")
+    {
+        match auth::session(s, incoming).await {
+            Ok(Some(_)) => match auth::verify(s, incoming, "PUT", false).await {
+                Ok(Some(user)) => {
+                    if super::identity(s, &mut extra, &user).await.is_err() {
+                        return super::detail(503, "Account information unavailable");
+                    }
+                }
+                _ => return super::detail(403, "Invalid room creator session"),
+            },
+            Ok(None) => {}
+            Err(_) => return super::detail(503, "Session lookup unavailable"),
+        }
+    }
+    if method == Method::GET {
+        let segments: Vec<_> = path.trim_start_matches('/').split('/').collect();
+        if let ["me", "instant", code, "visitors"] = segments.as_slice() {
+            return super::instant_visitors::read(s, code, query, extra).await;
+        }
+    }
+
     let ip_str = client_ip(peer, incoming).to_string();
     let parts: Vec<_> = path.trim_start_matches('/').split('/').collect();
     let is_feedback = method == Method::POST

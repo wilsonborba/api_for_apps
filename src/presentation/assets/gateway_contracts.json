@@ -3613,6 +3613,147 @@
         "x-source": "api_for_apps/src/presentation/waitlist.rs",
         "x-access-level": "administrator"
       }
+    },
+    "/apps/annotations/v1/me/instant/{code}/manager": {
+      "get": {
+        "operationId": "annotations_get_instant_manager",
+        "tags": [
+          "annotations"
+        ],
+        "summary": "Check current Instant room manager",
+        "description": "Signed-in creator only. Room generation metadata is returned after authoritative ownership verification. Anonymous legacy rooms cannot be claimed. Expired rooms return 410.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,100}$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current manager metadata."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Current room creator required."
+          },
+          "410": {
+            "description": "Room expired."
+          },
+          "422": {
+            "description": "Invalid filter or page."
+          },
+          "503": {
+            "description": "Existing telemetry storage unavailable."
+          }
+        },
+        "x-source": "api_for_apps/src/presentation/annotations.rs",
+        "x-access-level": "session"
+      }
+    },
+    "/apps/annotations/v1/me/instant/{code}/visitors": {
+      "get": {
+        "operationId": "annotations_get_instant_visitors",
+        "tags": [
+          "annotations"
+        ],
+        "summary": "Read existing Instant visitor history",
+        "description": "Signed-in creator only, checked against the current room generation by the Annotations service before reading existing gateway telemetry. Filters exact room path and lifetime; excludes redacted room paths and other rooms. Masked email only. First/last activity are recorded observations, not exact entry/departure. Departure and viewing duration are unavailable. No collection mechanism is added.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,100}$"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000,
+              "default": 1
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          },
+          {
+            "in": "query",
+            "name": "account",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "signed_in",
+                "anonymous"
+              ],
+              "default": "all"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "newest",
+                "oldest"
+              ],
+              "default": "newest"
+            }
+          }
+        ],
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated existing records. items contain ip, entered_at, last_observed_at, departed_at:null, duration_minutes:null, observed_minutes, signed_in, masked_email, user_agent and locale; has_more indicates another page."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Current room creator required."
+          },
+          "410": {
+            "description": "Room expired."
+          },
+          "422": {
+            "description": "Invalid filter or page."
+          },
+          "503": {
+            "description": "Existing telemetry storage unavailable."
+          }
+        },
+        "x-source": "api_for_apps/src/presentation/annotations.rs",
+        "x-access-level": "session"
+      }
     }
   },
   "schemas": {

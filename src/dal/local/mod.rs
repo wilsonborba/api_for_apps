@@ -10,3 +10,5 @@ pub mod telemetry;
 pub mod plans;
 
 pub mod waitlist;
+
+pub mod instant_visitors;

@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 pub const MAX_BODY_BYTES: usize = 65_536;
 pub const MAX_BATCH_EVENTS: usize = 50;
 pub const REQUESTS_PER_MINUTE: u64 = 120;
+pub const RATE_WINDOW_SECONDS: u64 = 60;
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct ClientError {

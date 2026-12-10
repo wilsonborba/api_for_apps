@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.5.6] - 2026-12-11
+
+- Existing telemetry throttling responses include a conservative Retry-After bound from the same configured rate window. Allowed browser origins can read this nonsecret response header; bucket keys, limits and trust boundaries are unchanged.
+- Includes the 1.5.5 visitor network-address presentation fix; one combined deployment supersedes that source tag.
+
 ## [1.5.5] - 2026-12-11
 
 - Hide private and special-use connector addresses from room visitor history instead of presenting them as visitor IPs. Existing stored records, per-peer rate limits and ingress trust stay unchanged; visible network addresses remain observations rather than verified identities.

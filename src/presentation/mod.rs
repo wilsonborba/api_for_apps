@@ -149,6 +149,12 @@ fn add_cors(r: &mut Response, h: &HeaderMap, allowed: bool) {
             hs.insert("vary", "Origin".parse().unwrap());
         }
         hs.insert("access-control-allow-credentials", "true".parse().unwrap());
+        // Retry timing is nonsecret response metadata. Preserve any upstream
+        // exposed fields and keep the existing allowed-origin boundary.
+        hs.append(
+            "access-control-expose-headers",
+            "Retry-After".parse().unwrap(),
+        );
     }
     if h.contains_key("access-control-request-method") {
         let hs = r.headers_mut();

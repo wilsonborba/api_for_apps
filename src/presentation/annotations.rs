@@ -6,6 +6,7 @@ use axum::{
     response::Response,
 };
 use futures_util::StreamExt;
+use serde_json::{Value, json};
 use std::{
     collections::HashMap,
     net::IpAddr,
@@ -169,6 +170,9 @@ pub async fn forward(
     if method == Method::GET {
         let segments: Vec<_> = path.trim_start_matches('/').split('/').collect();
         if let ["me", "instant", code, "visitors"] = segments.as_slice() {
+            if let Some(generation) = incoming.get("x-room-expires-at") {
+                extra.insert("x-room-expires-at", generation.clone());
+            }
             return super::instant_visitors::read(s, code, query, extra).await;
         }
     }
@@ -304,6 +308,23 @@ pub async fn forward(
             result
                 .headers_mut()
                 .insert("cache-control", "no-store".parse().unwrap());
+            let parts: Vec<_> = path.trim_start_matches('/').split('/').collect();
+            if method == Method::GET
+                && result.status().is_success()
+                && let ["instant", code] = parts.as_slice()
+            {
+                if let Ok(mut value) = upstream.json::<Value>().await {
+                    if let Some(reference) =
+                        crate::domain::services::instant_visit_links::issue(s, code, &value)
+                    {
+                        value["visitor_reference"] = json!(reference);
+                    }
+                    result.headers_mut().remove("content-length");
+                    *result.body_mut() = Body::from(serde_json::to_vec(&value).unwrap());
+                    return result;
+                }
+                return super::detail(502, "Invalid room response");
+            }
             *result.body_mut() = Body::from_stream(upstream.bytes_stream());
             result
         }

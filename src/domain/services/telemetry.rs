@@ -145,6 +145,13 @@ impl EventBatch {
             }
             event.path = safe_path(&event.path);
             event.route = safe_path(&event.route);
+            if self.app_id == "annotations" {
+                static ROOMS: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+                    regex::Regex::new(r"(/instant/)[A-Za-z0-9_-]+").unwrap()
+                });
+                event.path = ROOMS.replace_all(&event.path, "${1}:code").into_owned();
+                event.route = ROOMS.replace_all(&event.route, "${1}:code").into_owned();
+            }
             event.value = event.value.as_ref().map(|v| redactor.clean(v));
         }
         true

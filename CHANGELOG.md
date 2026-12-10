@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.5.2] - 2026-12-10
+
+### Added
+- Current Instant room creators can read existing room-linked telemetry through an authenticated, paginated visitor history route. Exact room lifetime scoping, account filters, entry sorting and server-side email masking preserve isolation. No new visitor collection is introduced; redacted room paths cannot be attributed and departure/viewing duration remain unavailable.
+- Public room creation forwards an optional verified creator identity after CSRF validation; anonymous room access is preserved and client identity headers are stripped.
+
 ## [1.5.1] - 2026-12-09
 
 ### Fixed

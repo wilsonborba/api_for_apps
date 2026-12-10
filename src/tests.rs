@@ -1913,6 +1913,61 @@ fn telemetry_does_not_trust_forwarded_ip_from_direct_peers() {
 }
 
 #[tokio::test]
+async fn telemetry_retry_after_is_browser_readable_without_relaxing_limits_or_origins() {
+    use domain::services::telemetry::{RATE_WINDOW_SECONDS, REQUESTS_PER_MINUTE};
+    let s = telemetry_state().await;
+    for _ in 0..REQUESTS_PER_MINUTE {
+        s.cache
+            .increment("ratelimit:tracking:198.51.100.77", RATE_WINDOW_SECONDS)
+            .await
+            .unwrap();
+    }
+    let mut request = Request::builder()
+        .method("POST")
+        .uri("/apps/api/v1/telemetry/events")
+        .header("origin", "https://annotations.asodya.com")
+        .header("cf-connecting-ip", "198.51.100.77")
+        .body(Body::from(serde_json::to_vec(&event_batch()).unwrap()))
+        .unwrap();
+    request.extensions_mut().insert(ConnectInfo(
+        "127.0.0.1:5000".parse::<std::net::SocketAddr>().unwrap(),
+    ));
+    let response = presentation::router(s.clone())
+        .oneshot(request)
+        .await
+        .unwrap();
+    assert_eq!(response.status(), 429);
+    assert_eq!(
+        response.headers()["retry-after"],
+        RATE_WINDOW_SECONDS.to_string()
+    );
+    assert_eq!(
+        response.headers()["access-control-expose-headers"],
+        "Retry-After"
+    );
+    assert_eq!(
+        response.headers()["access-control-allow-origin"],
+        "https://annotations.asodya.com"
+    );
+    let mut request = Request::builder()
+        .method("POST")
+        .uri("/apps/api/v1/telemetry/events")
+        .header("origin", "https://untrusted.invalid")
+        .body(Body::from("{}"))
+        .unwrap();
+    request.extensions_mut().insert(ConnectInfo(
+        "127.0.0.1:5000".parse::<std::net::SocketAddr>().unwrap(),
+    ));
+    let response = presentation::router(s).oneshot(request).await.unwrap();
+    assert_eq!(response.status(), 403);
+    assert!(
+        !response
+            .headers()
+            .contains_key("access-control-expose-headers")
+    );
+}
+
+#[tokio::test]
 async fn cortex_log_source_reads_sse_without_websocket_upgrade() {
     use axum::{Router, http::HeaderMap, routing::get};
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();

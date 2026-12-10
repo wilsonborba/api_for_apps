@@ -1,5 +1,7 @@
 use super::*;
-use crate::dal::local::instant_visitors::{Query, mask_email};
+use crate::dal::local::instant_visitors::Query;
+use crate::domain::services::instant_visit_links::{self, LinkedVisit, RoomRef};
+use std::collections::HashMap;
 /// Ownership is checked by the room service before any telemetry query runs.
 pub async fn read(s: &State, code: &str, query: Option<&str>, identity: HeaderMap) -> Response {
     let q: Query = match serde_urlencoded::from_str(query.unwrap_or("")) {
@@ -57,14 +59,54 @@ pub async fn read(s: &State, code: &str, query: Option<&str>, identity: HeaderMa
     else {
         return detail(502, "Invalid room lifetime");
     };
-    let mut rows = match s.db.instant_visitors(code, from, to, &q).await {
-        Ok(v) => v,
+    let room_ref = RoomRef {
+        code: code.into(),
+        created_at: from.timestamp(),
+        expires_at: to.timestamp(),
+    };
+    let (rows, complete) = match instant_visit_links::read(s, &room_ref).await {
+        Ok(rows) => rows,
         Err(_) => return detail(503, "Visitor history unavailable"),
     };
-    let more = rows.len() > q.limit.unwrap_or(25) as usize;
-    rows.truncate(q.limit.unwrap_or(25) as usize);
-    let items:Vec<Value>=rows.into_iter().map(|v|json!({"ip":v.ip,"entered_at":v.entered_at,"last_observed_at":v.last_observed_at,"departed_at":null,"duration_minutes":null,"observed_minutes":(v.last_observed_at-v.entered_at).num_seconds() as f64/60.0,"signed_in":v.user_id.is_some(),"masked_email":v.email.as_deref().map(mask_email),"user_agent":v.user_agent,"locale":v.locale})).collect();
-    let mut out=axum::Json(json!({"items":items,"page":q.page.unwrap_or(1),"has_more":more,"source":"existing_usage_telemetry","departure_available":false})).into_response();
+    let mut sessions: HashMap<
+        String,
+        (
+            LinkedVisit,
+            chrono::DateTime<chrono::Utc>,
+            chrono::DateTime<chrono::Utc>,
+        ),
+    > = HashMap::new();
+    for row in rows {
+        let at = row.collected_at;
+        let entry = sessions
+            .entry(row.session_id.clone())
+            .or_insert((row.clone(), at, at));
+        if at < entry.1 {
+            entry.1 = at;
+        }
+        if at >= entry.2 {
+            entry.0 = row;
+            entry.2 = at;
+        }
+    }
+    let account = q.account.as_deref().unwrap_or("all");
+    let mut rows = sessions
+        .into_values()
+        .filter(|(r, _, _)| match account {
+            "signed_in" => r.signed_in,
+            "anonymous" => !r.signed_in,
+            _ => true,
+        })
+        .collect::<Vec<_>>();
+    rows.sort_by(|a, b| a.1.cmp(&b.1).then(a.0.session_id.cmp(&b.0.session_id)));
+    if q.sort.as_deref() != Some("oldest") {
+        rows.reverse();
+    }
+    let limit = q.limit.unwrap_or(25) as usize;
+    let offset = ((q.page.unwrap_or(1) - 1) * q.limit.unwrap_or(25)) as usize;
+    let more = rows.len() > offset.saturating_add(limit);
+    let items:Vec<Value>=rows.into_iter().skip(offset).take(limit).map(|(v,entered_at,last_observed_at)|json!({"ip":v.ip,"entered_at":entered_at,"last_observed_at":last_observed_at,"departed_at":null,"duration_minutes":null,"signed_in":v.signed_in,"masked_email":v.masked_email,"user_agent":v.user_agent,"locale":v.locale})).collect();
+    let mut out=axum::Json(json!({"items":items,"page":q.page.unwrap_or(1),"has_more":more,"source":"fresh_existing_usage_events","coverage":"collected_events_only","association_complete":complete,"departure_available":false})).into_response();
     out.headers_mut()
         .insert("cache-control", "no-store".parse().unwrap());
     out

@@ -54,6 +54,8 @@ impl Redactor {
         static PATTERNS: std::sync::LazyLock<Vec<(regex::Regex, &'static str)>> =
             std::sync::LazyLock::new(|| {
                 vec![
+            (regex::Regex::new(r"(/instant/)[A-Za-z0-9_-]+").unwrap(), "${1}:code"),
+            (regex::Regex::new(r"gAAAA[A-Za-z0-9_-]{64,}={0,2}").unwrap(), "[private-reference]"),
             (regex::Regex::new(r"(?i)(bearer\s+)[^\s,;]+").unwrap(), "${1}[redacted]"),
             (regex::Regex::new(r#"(?i)((?:"|')?(?:password|passwd|secret|token|authorization|cookie|csrf|(?:api|service|app)[_-]?key)(?:"|')?\s*[=:]\s*)(?:"[^"]*"|'[^']*'|[^\s,;]+)"#).unwrap(), "${1}[redacted]"),
             (regex::Regex::new(r"(https?://|postgres(?:ql)?://|redis://)[^/@\s]+@").unwrap(), "${1}[redacted]@"),

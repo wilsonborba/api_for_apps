@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.5.5] - 2026-12-11
+
+- Hide private and special-use connector addresses from room visitor history instead of presenting them as visitor IPs. Existing stored records, per-peer rate limits and ingress trust stay unchanged; visible network addresses remain observations rather than verified identities.
+- Preserve existing private room associations and all generation, expiry, ownership and event-idempotency guards.
+
 ## [1.5.4] - 2026-12-10
 
 - Align embedded public OpenAPI version with the released gateway binary.

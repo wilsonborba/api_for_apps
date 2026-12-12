@@ -808,7 +808,7 @@ def rust_certifications(repo):
   'PublicQuizStats','PublishBody','TakingQuestion','AttemptView','AnswerBody',
   'ActivityEventInput','EventsBody','AttemptHistoryItem','StatsGroup','ThreeGroupStats',
   'ActivityEventRecord','ActivitySummary','ReviewedQuestion','AttemptResults',
-  'HolderIdentity','IdentityBody','CertificateRecord','PublicCertificateVerification',
+  'HolderIdentity','IdentityBody','CertificateRecord','CertificatePage','PublicCertificateVerification',
   'RuntimeSettingItem','UpdateSettingInput','SettingsPatchBody','OriginOverrideBody',
   'HolderUpdateBody','RevokeBody','AdminStatistics','SchemaDraftBody','SchemaStatusBody',
   'AvailableStudyTag','StudyHistoryPage','OwnerQuizSummary','AttemptHistoryPage',
@@ -1277,6 +1277,7 @@ def rust_certifications(repo):
       ('/me/quizzes/{quiz_id}/summary','get'):{'$ref':'#/components/schemas/Certifications_OwnerQuizSummary'},
       ('/studies/{study_id}/tags/suggestions','get'):{'type':'object','properties':{'suggestions':{'type':'array','items':{'$ref':'#/components/schemas/Certifications_TagInfo'}}}},
       ('/studies/{study_id}/publication','post'):{'$ref':'#/components/schemas/Certifications_CatalogQuizSummary'},
+      ('/me/certificates','get'):{'$ref':'#/components/schemas/Certifications_CertificatePage'},
       ('/me/identity','get'):{'$ref':'#/components/schemas/Certifications_HolderIdentity'},
       ('/me/identity','put'):{'$ref':'#/components/schemas/Certifications_HolderIdentity'},
       ('/quizzes/{quiz_id}/attempts','post'):{'$ref':'#/components/schemas/Certifications_AttemptView'},
@@ -1301,6 +1302,10 @@ def rust_certifications(repo):
       responses={status_code:{'description':'Operation result.','content':{'application/json':{'schema':sc}}}}
      responses['404']={'description':'Resource not found.'}
      responses['422']={'description':'Input validation failed.'}
+    if path=='/me/certificates' and method=='get':
+     desc='Read only the authenticated account’s already issued certificates, including active and revoked records. Stable issued_at descending then id descending. This read never issues a certificate or confirms a holder name. No answers, internal account identifiers or private activity details are returned.'
+     params=[{'name':'limit','in':'query','required':False,'schema':{'type':'integer','minimum':1,'maximum':50,'default':20}},{'name':'offset','in':'query','required':False,'schema':{'type':'integer','minimum':0,'default':0}}]
+     responses['401']={'description':'Authentication required.'};responses['403']={'description':'Invalid or expired authenticated session.'}
     deprecated=path=='/studies/{study_id}/questions/{question_id}/visual' and method=='post'
     operation('certifications',path,method,method.upper()+' '+path,desc,params,body,responses,str(f.relative_to(a.workspace))+':'+str(text[:match.start()].count('\n')+1),deprecated=deprecated)
  if ('/apps/certifications/v1/me/quizzes/{quiz_id}/statistics','get') not in seen:

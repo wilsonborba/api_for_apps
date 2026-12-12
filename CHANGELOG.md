@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.6.1] - 2026-12-12
+
+### 🐛 Bug Fixes
+
+- *(docs)* Expose owner earned certificate collection contract (#67) ([`46dd336`](https://github.com/wilsonborba/api_for_apps/commit/46dd3361e19938895d76fdd8a16854a57cc2ffba))
+
+### ⚙️ Miscellaneous Tasks
+
+- *(gitflow)* Synchronize gateway v1.6.0 into development ([`d673b8c`](https://github.com/wilsonborba/api_for_apps/commit/d673b8c5962f10e32be43f540b40ddf5a73a6eba))
+- *(gitflow)* Synchronize gateway v1.6.0 into feature/main ([`b55fb04`](https://github.com/wilsonborba/api_for_apps/commit/b55fb041c9060e328a357c79a5077b0d5b590f65))
+- *(gitflow)* Integrate reviewed Certifications certificate collection contract ([`c79aac8`](https://github.com/wilsonborba/api_for_apps/commit/c79aac8401c5a7581accd43d325d6161f7251d8e))
+- *(gitflow)* Promote Certifications collection contract ([`d72711a`](https://github.com/wilsonborba/api_for_apps/commit/d72711a7e3c802a46067b4ac2699cb1bb9b628e7))
 ## [1.6.0] - 2026-12-12
 
 ### 🚀 Features
@@ -32,6 +44,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - *(changelog)* Record the final proxy safeguards ([`8c012dc`](https://github.com/wilsonborba/api_for_apps/commit/8c012dcbe05bee48f3614d8c4c99225f57c38f70))
 - *(gitflow)* Integrate Certifications delivery and owner-scoped Reports (#78) ([`ac4b821`](https://github.com/wilsonborba/api_for_apps/commit/ac4b821e937316502521748a904835d17459716e))
 - *(gitflow)* Promote reviewed gateway routes into development ([`5455f2d`](https://github.com/wilsonborba/api_for_apps/commit/5455f2d0a0711f59699b5d02da03825b874b7dff))
+- *(release)* Prepare gateway v1.6.0 ([`572b9f1`](https://github.com/wilsonborba/api_for_apps/commit/572b9f16511d9ca8f8f840fa57fed90ee7f961be))
+- *(release)* Promote gateway v1.6.0 to main ([`92e3528`](https://github.com/wilsonborba/api_for_apps/commit/92e3528ae2ef3fcf69e0c4ef6fc1e3f750d6abac))
 ## [1.5.7] - 2026-12-12
 
 ### 🐛 Bug Fixes

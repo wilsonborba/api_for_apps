@@ -7410,3 +7410,155 @@ async fn certifications_public_download_boundary_does_not_require_or_forward_ide
     }
     task.abort();
 }
+
+#[tokio::test]
+async fn reports_user_render_jobs_use_session_identity_and_mutation_csrf() {
+    use axum::{Router, extract::Request as Incoming, routing::any};
+    let upstream = Router::new().fallback(any(|request: Incoming| async move {
+        axum::Json(json!({
+            "path": request.uri().to_string(),
+            "uuid": request.headers().get("x-uuid").and_then(|v|v.to_str().ok()),
+            "level": request.headers().get("x-access-level").and_then(|v|v.to_str().ok()),
+            "project_admin": request.headers().get("x-project-admin").is_some(),
+            "service_key": request.headers().get("x-reports-service-key").is_some(),
+            "cookie": request.headers().get("cookie").is_some(),
+            "authorization": request.headers().get("authorization").is_some(),
+        }))
+    }));
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let server = tokio::spawn(async move { axum::serve(listener, upstream).await.unwrap() });
+    let mut s = state().await;
+    Arc::make_mut(&mut s.settings.values)
+        .insert("REPORTS_UPSTREAM".into(), format!("http://{address}"));
+    // A stale environment policy cannot turn these session-only routes public.
+    Arc::make_mut(&mut s.settings.values).insert(
+        "PUBLIC_PROXY_ROUTES".into(),
+        json!({"reports":{"POST":["/me/render_jobs"],"GET":["/me/*"]}}).to_string(),
+    );
+    let owner = "00000000-0000-4000-8000-000000000078";
+    s.cache
+        .set(
+            "exchange_auth_app:reports-user",
+            json!({"user_uuid_id":owner,"access_level":3,"csrf_token":"valid-csrf"}),
+            60,
+            false,
+        )
+        .await
+        .unwrap();
+    let base = "/apps/reports/v1/me/render_jobs";
+    for headers in [
+        vec![],
+        vec![("authorization", "test-admin"), ("x-uuid", "forged")],
+        vec![("cookie", "sid=reports-user; csrf=valid-csrf")],
+        vec![
+            ("cookie", "sid=reports-user; csrf=valid-csrf"),
+            ("authorization", "test-admin"),
+        ],
+        vec![
+            ("cookie", "sid=reports-user; csrf=valid-csrf"),
+            ("x-csrf-token", "wrong"),
+        ],
+    ] {
+        assert_eq!(
+            call(s.clone(), "POST", base, json!({}), &headers).await.0,
+            StatusCode::FORBIDDEN
+        );
+    }
+    let headers = [
+        ("cookie", "sid=reports-user; csrf=valid-csrf"),
+        ("x-csrf-token", "valid-csrf"),
+        ("x-uuid", "forged"),
+        ("x-access-level", "1"),
+        ("x-project-admin", "true"),
+        ("x-reports-service-key", "forged-service"),
+        ("authorization", "test-admin"),
+    ];
+    let (status, body) = call(
+        s.clone(),
+        "POST",
+        base,
+        json!({"source":{"project":"p","report":"r","dataset":"d"}}),
+        &headers,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["uuid"], owner);
+    assert_eq!(body["level"], "3");
+    for field in ["project_admin", "service_key", "cookie", "authorization"] {
+        assert_eq!(body[field], false, "{field}");
+    }
+    let item = format!("{base}/job-1");
+    let (status, body) = call(
+        s.clone(),
+        "GET",
+        &item,
+        json!({}),
+        &[("cookie", "sid=reports-user")],
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["uuid"], owner);
+    assert_eq!(
+        call(
+            s.clone(),
+            "DELETE",
+            &item,
+            json!({}),
+            &[("cookie", "sid=reports-user")]
+        )
+        .await
+        .0,
+        StatusCode::FORBIDDEN
+    );
+    let confirmed = format!("{item}?confirmed=true");
+    let (status, body) = call(s.clone(), "DELETE", &confirmed, json!({}), &headers).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["path"], "/me/render_jobs/job-1?confirmed=true");
+    assert_eq!(
+        call(s.clone(), "PUT", &item, json!({}), &headers).await.0,
+        StatusCode::METHOD_NOT_ALLOWED
+    );
+    assert_eq!(
+        call(
+            s.clone(),
+            "POST",
+            &format!("{base}/cleanup"),
+            json!({}),
+            &headers
+        )
+        .await
+        .0,
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        call(
+            s.clone(),
+            "POST",
+            "/apps/reports/v1/render_jobs/cleanup",
+            json!({}),
+            &[
+                ("cookie", "sid=reports-user; csrf=valid-csrf"),
+                ("x-csrf-token", "valid-csrf")
+            ]
+        )
+        .await
+        .0,
+        StatusCode::FORBIDDEN
+    );
+    // Existing operator access remains on its separate administrator route.
+    let (status, body) = call(
+        s,
+        "POST",
+        "/apps/reports/v1/render_jobs/cleanup",
+        json!({}),
+        &[
+            ("authorization", "test-admin"),
+            ("x-reports-service-key", "operator-fixture"),
+        ],
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["service_key"], true);
+    server.abort();
+}

@@ -449,6 +449,11 @@ async fn download_apk() -> Response { response() }
  Router::new()
   .route("/studies", get(list_studies).post(create_study))
   .route("/studies/prepared", post(create_prepared))
+  .route("/studies/{study_id}/draft-adoption", post(adopt_draft))
+  .route("/studies/{study_id}/finalization", post(finalize))
+  .route("/studies/{study_id}/questions", get(questions))
+  .route("/studies/{study_id}/questions/{question_id}", get(question))
+  .route("/studies/{study_id}/questions/{question_id}/answer-reveal", post(reveal))
   .route("/studies/{study_id}", get(study_detail))
   .route("/studies/{study_id}/sources", post(add_source))
   .route("/quizzes/{quiz_id}/statistics", get(get_quiz_statistics))
@@ -562,9 +567,79 @@ pub struct AttemptHistoryPage {
     pub offset: i64,
 }
 ''')
+   (repo/'lib/domain/lifecycle.rs').write_text('''pub struct StudyQuizLifecycle {
+    pub quiz_lifecycle: String,
+    pub quiz_version_id: Option<String>,
+    pub can_edit: bool,
+    pub can_finalize: bool,
+    pub can_adopt_draft: bool,
+    pub can_publish: bool,
+    pub answer_knowledge_known: bool,
+}
+pub struct StudySummary {
+    pub id: String,
+    pub quiz_id: String,
+    #[serde(flatten)]
+    pub lifecycle: crate::domain::lifecycle::StudyQuizLifecycle,
+}
+pub struct QuizLifecycle {
+    pub quiz_id: String,
+    pub quiz_version_id: Option<String>,
+    pub quiz_lifecycle: String,
+    pub visibility: String,
+    pub can_edit: bool,
+    pub can_finalize: bool,
+    pub can_adopt_draft: bool,
+    pub can_publish: bool,
+    pub answer_knowledge_known: bool,
+}
+#[serde(deny_unknown_fields)]
+pub struct VersionDecision {
+    pub expected_quiz_version_id: Option<String>,
+}
+#[serde(deny_unknown_fields)]
+pub struct RevealAnswerInput {
+    pub expected_version_id: String,
+    pub acknowledge_practice_only: bool,
+}
+pub struct AuthorQuestionPreview {
+    pub id: String,
+    pub version_id: String,
+    pub prompt: String,
+    pub alternatives: Value,
+}
+pub struct AuthorQuestion {
+    pub id: String,
+    pub version_id: String,
+    pub prompt: String,
+    pub alternatives: Value,
+    pub correct_id: String,
+    pub explanation: String,
+}
+''')
    subprocess.run(['python3',str(root/'tools/generate_docs.py'),'--workspace',str(root)],check=True,capture_output=True)
    doc=json.loads((root/'src/presentation/assets/openapi.json').read_text())
    schemas=doc['components']['schemas']
+   # Ordinary flattened capability structs are wire fields, never a nested lifecycle object.
+   summary=schemas['Certifications_StudySummary']
+   self.assertNotIn('lifecycle',summary['properties'])
+   for key in ('quiz_lifecycle','quiz_version_id','can_edit','can_finalize','can_adopt_draft','can_publish','answer_knowledge_known'):
+    self.assertIn(key,summary['properties'])
+   self.assertEqual(schemas['Certifications_VersionDecision']['required'],['expected_quiz_version_id'])
+   self.assertEqual(schemas['Certifications_VersionDecision']['properties']['expected_quiz_version_id']['type'],['string','null'])
+   self.assertEqual(schemas['Certifications_RevealAnswerInput']['properties']['acknowledge_practice_only']['const'],True)
+   preview=schemas['Certifications_AuthorQuestionPreview']['properties']
+   self.assertNotIn('correct_id',preview);self.assertNotIn('explanation',preview)
+   for suffix in ('draft-adoption','finalization'):
+    op=doc['paths']['/apps/certifications/v1/studies/{study_id}/'+suffix]['post']
+    self.assertEqual(op['requestBody']['content']['application/json']['schema']['$ref'],'#/components/schemas/Certifications_VersionDecision')
+    self.assertEqual(op['responses']['200']['content']['application/json']['schema']['$ref'],'#/components/schemas/Certifications_QuizLifecycle')
+   reveal=doc['paths']['/apps/certifications/v1/studies/{study_id}/questions/{question_id}/answer-reveal']['post']
+   self.assertEqual(reveal['requestBody']['content']['application/json']['schema']['$ref'],'#/components/schemas/Certifications_RevealAnswerInput')
+   self.assertIn('428',doc['paths']['/apps/certifications/v1/studies/{study_id}/questions/{question_id}']['get']['responses'])
+   question_list=doc['paths']['/apps/certifications/v1/studies/{study_id}/questions']['get']
+   self.assertIn('items',question_list['responses']['200']['content']['application/json']['schema']['properties'])
+   self.assertEqual(question_list['parameters'][-1]['schema']['enum'],['preview'])
    # StudyDetail top-level config
    self.assertIn('Certifications_StudyDetail',schemas)
    self.assertIn('config',schemas['Certifications_StudyDetail']['properties'])
@@ -876,7 +951,7 @@ pub struct PreparedCertificationInput {
   for code in ['200','401','403','404','503']:
    self.assertIn(code,att_op['responses'])
   self.assertTrue(att_op['x-source'].startswith('certifications_api/lib/presentation/attempts.rs:'))
-  self.assertEqual(att_op['x-source-tree-sha256'],'2aa0115335ab76c3f5a4bd89d41f1ce767586954cd16a36e36962582227608ba')
+  self.assertEqual(att_op['x-source-tree-sha256'],'9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c')
 
   # 4. legacy visual
   vl_path='/apps/certifications/v1/studies/{study_id}/questions/{question_id}/visual'
@@ -893,9 +968,9 @@ pub struct PreparedCertificationInput {
   for s in ['Certifications_PrepareVisualJobInput','Certifications_PreparedVisualJobResult','Certifications_RenderJobDescriptor','Certifications_UploadVisualInput','Certifications_QuestionVisual','Certifications_UploadVisualReceipt','Certifications_AttemptVisualReference']:
    self.assertIn(s,schemas)
 
-  self.assertEqual(schemas['Certifications_PrepareVisualJobInput']['required'],['template_id','template_version','mapping','config','rows'])
+  self.assertEqual(schemas['Certifications_PrepareVisualJobInput']['required'],['template_id','template_version','mapping','config','source'])
   self.assertEqual(schemas['Certifications_UploadVisualInput']['required'],['question_version_id','render_job_id','png_base64'])
-  self.assertEqual(schemas['Certifications_RenderJobDescriptor']['required'],['job_id','template_id','template_version','mapping','config','rows','width','height','scale','expires_at'])
+  self.assertEqual(schemas['Certifications_RenderJobDescriptor']['required'],['job_id','template_id','template_version','mapping','config','rows','width','height','scale','expires_at','fields'])
   self.assertEqual(schemas['Certifications_QuestionVisual']['required'],['id','mime_type','created_at'])
   self.assertNotIn('fsm_ref',schemas['Certifications_QuestionVisual']['properties'])
   self.assertNotIn('fsm_ref',schemas['Certifications_QuestionVisual'].get('required',[]))
@@ -978,7 +1053,7 @@ pub struct ParserRegressionTarget {
   cert_att_path='/apps/certifications/v1/attempts/{attempt_id}/question_versions/{question_version_id}/visuals/{visual_id}'
   self.assertIn(cert_att_path,paths)
   cert_att_op=paths[cert_att_path]['get']
-  self.assertEqual(cert_att_op.get('x-source-tree-sha256'),'2aa0115335ab76c3f5a4bd89d41f1ce767586954cd16a36e36962582227608ba')
+  self.assertEqual(cert_att_op.get('x-source-tree-sha256'),'9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c')
   self.assertTrue(cert_att_op.get('x-source','').startswith('certifications_api/lib/presentation/attempts.rs'))
 
  def test_reports_visual_binding_contract(self):

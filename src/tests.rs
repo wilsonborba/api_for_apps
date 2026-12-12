@@ -7285,3 +7285,128 @@ async fn instant_private_encrypted_generation_is_validated_once_and_expired_hint
     );
     server.abort();
 }
+
+#[test]
+fn certifications_distribution_routes_are_public_read_only() {
+    let settings = core::settings::Settings {
+        values: Arc::new(HashMap::new()),
+        defaults: Arc::new(serde_json::from_str(include_str!("core/defaults.json")).unwrap()),
+    };
+    for path in [
+        "/downloads/android",
+        "/downloads/android/apk",
+        "/downloads/linux-x64",
+        "/downloads/linux-x64/tar.gz",
+    ] {
+        assert!(settings.matches("PUBLIC_PROXY_ROUTES", "certifications", "GET", path));
+        assert!(!settings.matches("FORCE_AUTH_PROXY_ROUTES", "certifications", "GET", path));
+        for method in ["POST", "PUT", "PATCH", "DELETE"] {
+            assert!(!settings.matches("PUBLIC_PROXY_ROUTES", "certifications", method, path));
+        }
+    }
+    for path in ["/downloads/android/apk", "/downloads/linux-x64/tar.gz"] {
+        assert!(settings.matches("PUBLIC_PROXY_ROUTES", "certifications", "HEAD", path));
+    }
+    for path in [
+        "/downloads/android",
+        "/downloads/linux-x64",
+        "/downloads/windows",
+        "/admin/downloads/android",
+    ] {
+        assert!(!settings.matches("PUBLIC_PROXY_ROUTES", "certifications", "HEAD", path));
+    }
+}
+
+#[tokio::test]
+async fn certifications_native_handoff_accepts_only_android_and_linux() {
+    use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
+    let s = state().await;
+    let id = URL_SAFE_NO_PAD.encode([1_u8; 32]);
+    let challenge = URL_SAFE_NO_PAD.encode([2_u8; 32]);
+    for platform in ["android", "linux"] {
+        assert!(
+            domain::services::auth::handoff_request(
+                &s,
+                "certifications",
+                &json!({"handoff_id":id,"challenge":challenge,"platform":platform})
+            )
+            .unwrap()
+            .is_some()
+        );
+    }
+    for platform in ["ios", "ipados", "macos", "windows", "cli", ""] {
+        assert!(
+            domain::services::auth::handoff_request(
+                &s,
+                "certifications",
+                &json!({"handoff_id":id,"challenge":challenge,"platform":platform})
+            )
+            .is_err()
+        );
+    }
+}
+
+#[tokio::test]
+async fn certifications_public_download_boundary_does_not_require_or_forward_identity() {
+    use axum::{Router, extract::Request as Incoming, routing::any};
+    let upstream = Router::new().fallback(any(|request: Incoming| async move {
+        axum::Json(json!({"path":request.uri().path(),
+            "user":request.headers().get("x-uuid").is_some(),
+            "admin":request.headers().get("x-access-level").is_some()}))
+    }));
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let task = tokio::spawn(async move {
+        axum::serve(listener, upstream).await.unwrap();
+    });
+    let mut s = state().await;
+    Arc::make_mut(&mut s.settings.values).insert(
+        "CERTIFICATIONS_UPSTREAM".into(),
+        format!("http://{address}"),
+    );
+    for path in ["/downloads/android", "/downloads/linux-x64"] {
+        let (status, body) = call(
+            s.clone(),
+            "GET",
+            &format!("/apps/certifications/v1{path}"),
+            json!({}),
+            &[("x-uuid", "forged-user"), ("x-access-level", "1")],
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(body["path"], path);
+        assert_eq!(body["user"], false);
+        assert_eq!(body["admin"], false);
+    }
+    for path in ["/downloads/android/apk", "/downloads/linux-x64/tar.gz"] {
+        let (status, body) = call(
+            s.clone(),
+            "HEAD",
+            &format!("/apps/certifications/v1{path}"),
+            json!({}),
+            &[],
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(body, Value::Null);
+    }
+    for (method, path) in [
+        ("POST", "/downloads/android/apk"),
+        ("POST", "/admin/downloads/android"),
+        ("HEAD", "/downloads/android"),
+    ] {
+        assert_eq!(
+            call(
+                s.clone(),
+                method,
+                &format!("/apps/certifications/v1{path}"),
+                json!({}),
+                &[]
+            )
+            .await
+            .0,
+            StatusCode::FORBIDDEN
+        );
+    }
+    task.abort();
+}

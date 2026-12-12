@@ -42,6 +42,10 @@
       "linux",
       "macos",
       "ios"
+    ],
+    "certifications": [
+      "android",
+      "linux"
     ]
   },
   "EXCHANGE_ARTIFACT_TTL_SECONDS": 60,
@@ -126,7 +130,11 @@
         "/catalog",
         "/catalog/*",
         "/quizzes/*",
-        "/certificates/*"
+        "/certificates/*",
+        "/downloads/android",
+        "/downloads/android/apk",
+        "/downloads/linux-x64",
+        "/downloads/linux-x64/tar.gz"
       ],
       "HEAD": [
         "/quiz/certifications/*",
@@ -135,7 +143,9 @@
         "/catalog",
         "/catalog/*",
         "/quizzes/*",
-        "/certificates/*"
+        "/certificates/*",
+        "/downloads/android/apk",
+        "/downloads/linux-x64/tar.gz"
       ],
       "OPTIONS": [
         "/quiz/certifications/*",

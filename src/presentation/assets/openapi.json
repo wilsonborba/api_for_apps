@@ -19475,7 +19475,7 @@
   "info": {
     "description": "Central English documentation for authentication, support, telemetry and every registered application. Documentation is public. Operation permissions remain enforced. All contracts and explanatory content are owned by api_for_apps. Source discovery never fetches downstream OpenAPI documents. Backends receive x-display-name only when account identity is attached and a first or last name exists. The value joins nonblank stored first and last names with one space and percent-encodes their UTF-8 bytes. Decode once with a UTF-8 percent decoder, not a form decoder. Client-sent copies are removed on all proxy routes. No route or setting is added.",
     "title": "Asodya Application Gateway API",
-    "version": "1.5.7"
+    "version": "1.6.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -56069,7 +56069,7 @@
             "source": "curl --request POST 'https://api.asodya.com/apps/certifications/v1/admin/downloads/{platform}' \\\n  --cookie \"sid=<session>; csrf=<csrf>\" \\\n  --header \"X-CSRF-Token: <csrf>\" \\\n  --header \"Content-Type: application/json\" \\\n  --data '{\"version\": \"example\", \"build_number\": 1, \"sha256\": \"example\", \"size_bytes\": 1, \"fsm_ref\": \"example\"}'"
           }
         ],
-        "x-source-tree-sha256": "79d60376207dbee924d7f5c540e5d2d47d354a58f1e1178047d1fccaaca9ba87"
+        "x-source-tree-sha256": "8a25699c4447a533de0ed24366d4b5840e5b935a808302b2636342dfea78859c"
       }
     },
     "/apps/certifications/v1/admin/downloads/{platform}/{id}/activate": {
@@ -56136,7 +56136,7 @@
             "source": "curl --request POST 'https://api.asodya.com/apps/certifications/v1/admin/downloads/{platform}/{id}/activate' \\\n  --cookie \"sid=<session>; csrf=<csrf>\" \\\n  --header \"X-CSRF-Token: <csrf>\""
           }
         ],
-        "x-source-tree-sha256": "79d60376207dbee924d7f5c540e5d2d47d354a58f1e1178047d1fccaaca9ba87"
+        "x-source-tree-sha256": "8a25699c4447a533de0ed24366d4b5840e5b935a808302b2636342dfea78859c"
       }
     },
     "/apps/certifications/v1/downloads/android": {
@@ -56173,7 +56173,7 @@
             "source": "curl --request GET 'https://api.asodya.com/apps/certifications/v1/downloads/android'"
           }
         ],
-        "x-source-tree-sha256": "79d60376207dbee924d7f5c540e5d2d47d354a58f1e1178047d1fccaaca9ba87"
+        "x-source-tree-sha256": "8a25699c4447a533de0ed24366d4b5840e5b935a808302b2636342dfea78859c"
       }
     },
     "/apps/certifications/v1/downloads/android/apk": {
@@ -56232,7 +56232,7 @@
             "source": "curl --request GET 'https://api.asodya.com/apps/certifications/v1/downloads/android/apk'"
           }
         ],
-        "x-source-tree-sha256": "79d60376207dbee924d7f5c540e5d2d47d354a58f1e1178047d1fccaaca9ba87"
+        "x-source-tree-sha256": "8a25699c4447a533de0ed24366d4b5840e5b935a808302b2636342dfea78859c"
       },
       "head": {
         "operationId": "certifications_head__downloads_android_apk",
@@ -56281,7 +56281,7 @@
             "source": "curl --request HEAD 'https://api.asodya.com/apps/certifications/v1/downloads/android/apk'"
           }
         ],
-        "x-source-tree-sha256": "79d60376207dbee924d7f5c540e5d2d47d354a58f1e1178047d1fccaaca9ba87"
+        "x-source-tree-sha256": "8a25699c4447a533de0ed24366d4b5840e5b935a808302b2636342dfea78859c"
       }
     },
     "/apps/certifications/v1/downloads/linux-x64": {
@@ -56318,7 +56318,7 @@
             "source": "curl --request GET 'https://api.asodya.com/apps/certifications/v1/downloads/linux-x64'"
           }
         ],
-        "x-source-tree-sha256": "79d60376207dbee924d7f5c540e5d2d47d354a58f1e1178047d1fccaaca9ba87"
+        "x-source-tree-sha256": "8a25699c4447a533de0ed24366d4b5840e5b935a808302b2636342dfea78859c"
       }
     },
     "/apps/certifications/v1/downloads/linux-x64/tar.gz": {
@@ -56377,7 +56377,7 @@
             "source": "curl --request GET 'https://api.asodya.com/apps/certifications/v1/downloads/linux-x64/tar.gz'"
           }
         ],
-        "x-source-tree-sha256": "79d60376207dbee924d7f5c540e5d2d47d354a58f1e1178047d1fccaaca9ba87"
+        "x-source-tree-sha256": "8a25699c4447a533de0ed24366d4b5840e5b935a808302b2636342dfea78859c"
       },
       "head": {
         "operationId": "certifications_head__downloads_linux_x64_tar_gz",
@@ -56426,7 +56426,7 @@
             "source": "curl --request HEAD 'https://api.asodya.com/apps/certifications/v1/downloads/linux-x64/tar.gz'"
           }
         ],
-        "x-source-tree-sha256": "79d60376207dbee924d7f5c540e5d2d47d354a58f1e1178047d1fccaaca9ba87"
+        "x-source-tree-sha256": "8a25699c4447a533de0ed24366d4b5840e5b935a808302b2636342dfea78859c"
       }
     },
     "/apps/certifications/v1/studies/{study_id}/questions/{question_id}/visual_jobs": {

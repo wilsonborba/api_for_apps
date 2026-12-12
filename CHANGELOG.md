@@ -5,74 +5,198 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.6.0] - 2026-12-12
+
+### 🚀 Features
+
+- *(certifications)* Register native clients and public app downloads ([`d741a4a`](https://github.com/wilsonborba/api_for_apps/commit/d741a4ad1ed0998195842dabaf32b06e66d5ebe9))
+- *(reports)* Proxy render jobs through verified user sessions ([`4446210`](https://github.com/wilsonborba/api_for_apps/commit/444621078f120722b127e7197cb84954cfbcb63a))
+
+### ⚙️ Miscellaneous Tasks
+
+- *(gitflow)* Back-merge v1.5.7 into feature/main ([`9121f54`](https://github.com/wilsonborba/api_for_apps/commit/9121f5490d8e25a8c42806b0e661ed90ab31daf6))
 ## [1.5.7] - 2026-12-12
 
-- Apply the 3000-second upstream timeout to Annotations SSE streams alongside model downloads instead of falling back to the 20-second default client timeout. Existing Ask Cortex, feedback, upload, and authentication boundaries are unchanged.
+### 🐛 Bug Fixes
 
-## [1.5.6] - 2026-12-11
+- *(annotations)* Apply 3000s upstream timeout to Annotations SSE streams ([`9016ebf`](https://github.com/wilsonborba/api_for_apps/commit/9016ebf2036ceb5409327d1ba9e9bae4a873577d))
 
-- Existing telemetry throttling responses include a conservative Retry-After bound from the same configured rate window. Allowed browser origins can read this nonsecret response header; bucket keys, limits and trust boundaries are unchanged.
-- Includes the 1.5.5 visitor network-address presentation fix; one combined deployment supersedes that source tag.
+### 💼 Other Changes
 
-## [1.5.5] - 2026-12-11
+- Merge branch 'fix/annotations-sse-timeout' into feature/main ([`65aedd7`](https://github.com/wilsonborba/api_for_apps/commit/65aedd74ef58cc13ff67cca21377d861e3f353f5))
+- Promote Gateway v1.5.7 ([`061f0cc`](https://github.com/wilsonborba/api_for_apps/commit/061f0cc75576174b3904e37361d9e0ee64d39c5d))
+- Merge branch 'release/v1.5.7' into main ([`4b80af4`](https://github.com/wilsonborba/api_for_apps/commit/4b80af4a5d38fdadd158a4f1a6921b15dd63966e))
 
-- Hide private and special-use connector addresses from room visitor history instead of presenting them as visitor IPs. Existing stored records, per-peer rate limits and ingress trust stay unchanged; visible network addresses remain observations rather than verified identities.
-- Preserve existing private room associations and all generation, expiry, ownership and event-idempotency guards.
+### ⚙️ Miscellaneous Tasks
 
+- *(gitflow)* Back-merge v1.5.6 into development ([`b4d4093`](https://github.com/wilsonborba/api_for_apps/commit/b4d40938e5c348f3732f7b7302cdbd576b0f3da8))
+## [1.5.6] - 2026-12-10
+
+### 💼 Other Changes
+
+- Expose conservative telemetry retry timing to allowed browsers ([`b7469a6`](https://github.com/wilsonborba/api_for_apps/commit/b7469a6bbf037146ce32f6bf7674b7d04b5fcc12))
+- Integrate Gateway v1.5.6 ([`9bb0b05`](https://github.com/wilsonborba/api_for_apps/commit/9bb0b05f66bc68de5317fb25dc8ef5ef857b6692))
+- Promote Gateway v1.5.6 ([`80f1724`](https://github.com/wilsonborba/api_for_apps/commit/80f1724b7a512bf0577dae9e034f14db0d7c4182))
+
+### ⚙️ Miscellaneous Tasks
+
+- *(gitflow)* Back-merge v1.5.5 into development ([`f065154`](https://github.com/wilsonborba/api_for_apps/commit/f0651542434420bf5b92fd74b6efa63db93a7f9c))
+## [1.5.5] - 2026-12-10
+
+### 💼 Other Changes
+
+- Hide unverified internal connector addresses from visitor history ([`78d6387`](https://github.com/wilsonborba/api_for_apps/commit/78d638720728e540ba35fa9f9f06a5edbfaaacc7))
+- Integrate Gateway v1.5.5 ([`7c57b24`](https://github.com/wilsonborba/api_for_apps/commit/7c57b24fc1908b864fe6abf52125a3bf45d4b0ea))
+- Promote Gateway v1.5.5 ([`92148e8`](https://github.com/wilsonborba/api_for_apps/commit/92148e8c97f5bca68b5448bfa433713a825ec59e))
+
+### ⚙️ Miscellaneous Tasks
+
+- *(gitflow)* Back-merge v1.5.4 into development ([`96c4ff9`](https://github.com/wilsonborba/api_for_apps/commit/96c4ff91f88957e960eca8c22df4d5da1501adab))
 ## [1.5.4] - 2026-12-10
 
-- Align embedded public OpenAPI version with the released gateway binary.
-- Includes 1.5.3 fresh existing-event room-private visitor association, immutable committed-event verification, generation/expiry guards, capacity status and redaction.
-- Validation: 106 gateway tests pass; ordinary public-browser workflow recorded after compatible client deployment.
+### 🐛 Bug Fixes
 
+- *(release)* Align embedded gateway version and private visit receipt ([`7db6e11`](https://github.com/wilsonborba/api_for_apps/commit/7db6e1122449ea90468ce94ccce65e50c03d723e))
+
+### 💼 Other Changes
+
+- Integrate Gateway v1.5.4 ([`c5949ae`](https://github.com/wilsonborba/api_for_apps/commit/c5949aec6ba7e333fb9132f1946b5ad1f43bc40d))
+- Promote Gateway v1.5.4 ([`2355308`](https://github.com/wilsonborba/api_for_apps/commit/2355308b61b6d6c9d3936a7462d62d03a33408af))
+
+### ⚙️ Miscellaneous Tasks
+
+- *(gitflow)* Back-merge v1.5.3 into development ([`b856eff`](https://github.com/wilsonborba/api_for_apps/commit/b856effc2d6120bb7918abc542c2e1da5f82da12))
+## [1.5.3] - 2026-12-10
+
+### 🐛 Bug Fixes
+
+- *(instant)* Bind fresh collected views to private room generation ([`623cd4d`](https://github.com/wilsonborba/api_for_apps/commit/623cd4d25422fa0ceb7dbb895d8b414e2720692f))
+
+### 💼 Other Changes
+
+- Integrate Gateway v1.5.3 ([`94d06be`](https://github.com/wilsonborba/api_for_apps/commit/94d06be09faa3b599a67bca66de5f64e341df179))
+- Promote Gateway v1.5.3 ([`edbc674`](https://github.com/wilsonborba/api_for_apps/commit/edbc6746c4f7912746a59c79bc23e1af96be82d9))
+
+### ⚙️ Miscellaneous Tasks
+
+- *(gitflow)* Back-merge v1.5.2 into development ([`a03ff6a`](https://github.com/wilsonborba/api_for_apps/commit/a03ff6a5d3567c4bcd1ef6e7562e162be73248bb))
 ## [1.5.2] - 2026-12-10
 
-### Added
-- Current Instant room creators can read existing room-linked telemetry through an authenticated, paginated visitor history route. Exact room lifetime scoping, account filters, entry sorting and server-side email masking preserve isolation. No new visitor collection is introduced; redacted room paths cannot be attributed and departure/viewing duration remain unavailable.
-- Public room creation forwards an optional verified creator identity after CSRF validation; anonymous room access is preserved and client identity headers are stripped.
+### 🚀 Features
 
+- *(annotations)* Read existing Instant visitors for verified room creator ([`12384a1`](https://github.com/wilsonborba/api_for_apps/commit/12384a120aeff29fb8d93aae6d41498aec011a6f))
+
+### 💼 Other Changes
+
+- Sync the remote 1.4.9 synchronize commit into development ([`3b04e69`](https://github.com/wilsonborba/api_for_apps/commit/3b04e698d016b1f91dbe04b9efa0ae9073e723e3))
+- Sync the remote 1.4.9 synchronize commit into feature/main ([`b62af4f`](https://github.com/wilsonborba/api_for_apps/commit/b62af4f8855b733c7f9a74c61cf496adbc614412))
+- Integrate Gateway v1.5.2 ([`a7d46ae`](https://github.com/wilsonborba/api_for_apps/commit/a7d46aefec50ffd7695dca971fff7b317a65088b))
+- Promote Gateway v1.5.2 ([`08ecd53`](https://github.com/wilsonborba/api_for_apps/commit/08ecd53c63e8ea41434a9e4775e89665afd10316))
+
+### ⚙️ Miscellaneous Tasks
+
+- *(gitflow)* Back-merge v1.5.1 into development ([`8f05ec5`](https://github.com/wilsonborba/api_for_apps/commit/8f05ec54d15b0d77b87f54e99638324d668999ad))
+- *(release)* Synchronize api_for_apps 1.4.9 ([`78eb7d4`](https://github.com/wilsonborba/api_for_apps/commit/78eb7d430806ad94dd91a45eaba6bae4b68b8f32))
+- *(release)* Synchronize api_for_apps 1.4.9 ([`aca0d84`](https://github.com/wilsonborba/api_for_apps/commit/aca0d843e2dda41f8f881af76bf999d7a40a421e))
 ## [1.5.1] - 2026-12-09
 
-### Fixed
-- `POST /user/sync/v1/oauth/start` accepts `app_id` without `app`. The contract check and the handlers share one mapping; `app_id` wins when both are sent (#77).
-- The login, sign-up and OAuth start schemas document `app_id`. The packaged OpenAPI version matches the release.
+### 🐛 Bug Fixes
 
+- *(auth)* Accept app_id in the OAuth start contract check (#77) ([`2e26ff9`](https://github.com/wilsonborba/api_for_apps/commit/2e26ff946d01639d417db9f7f033995484441fa1))
+
+### 💼 Other Changes
+
+- Bring the OAuth start app_id fix into development (#77) ([`a48ebae`](https://github.com/wilsonborba/api_for_apps/commit/a48ebaee666cff55bfc93fcd196e3275ea1b7390))
+- Release v1.5.1 into main ([`3ad0f0a`](https://github.com/wilsonborba/api_for_apps/commit/3ad0f0a14dbf639497fc9c64c92352c58a561304))
+
+### ⚙️ Miscellaneous Tasks
+
+- *(gitflow)* Back-merge v1.5.0 into development ([`48c5ff4`](https://github.com/wilsonborba/api_for_apps/commit/48c5ff45fa03a1a75491e155dc8a0c60d2bd4a8e))
+- *(release)* V1.5.1 ([`7e5d3a5`](https://github.com/wilsonborba/api_for_apps/commit/7e5d3a531f3bcf442714591b8337c6ea806f4060))
 ## [1.5.0] - 2026-12-09
 
-### Changed
+### 🐛 Bug Fixes
 
-- Login, sign-up, exchange, OAuth start and handoff requests read the application as `app_id`. `app` is still read for installed clients built before the rename; `app_id` wins when both are sent (#76)
-- The Annotations proxy names its user variable `user_uuid_id`, the `x-uuid` value. Rate-limit keys do not change (#76)
+- *(auth)* Read the application as app_id (#76) ([`3725557`](https://github.com/wilsonborba/api_for_apps/commit/37255573c0f1361f7c118af24412e0d4377681d8))
 
+### 💼 Other Changes
+
+- Bring the app_id request field into development (#76) ([`35e7eb0`](https://github.com/wilsonborba/api_for_apps/commit/35e7eb0b35049891c162d8f04cc46cde79894935))
+- Release v1.5.0 into main ([`84c43d3`](https://github.com/wilsonborba/api_for_apps/commit/84c43d375ae11b032f4c2b37cee778bf0d9f2941))
+
+### ⚙️ Miscellaneous Tasks
+
+- *(release)* V1.5.0 ([`009e285`](https://github.com/wilsonborba/api_for_apps/commit/009e285ff942292abdfb9c3fbbea0efc15b670cd))
 ## [1.4.9] - 2026-12-06
 
-### Added
+### 🚀 Features
 
-- Enforce administrator proxy protection and trusted `x-access-level` header derivation for Cortex `/admin/*` routes.
+- *(cortex)* Add admin proxy protection for Cortex admin routes ([`48787ff`](https://github.com/wilsonborba/api_for_apps/commit/48787ff3e1e1686ccc52494a3e4995ad5de0e31a))
 
+### ⚙️ Miscellaneous Tasks
+
+- *(release)* Synchronize api_for_apps 1.4.8 release ([`6d238ac`](https://github.com/wilsonborba/api_for_apps/commit/6d238acce250f4ff948abefaaba024726a8d5c3b))
+- *(release)* Synchronize api_for_apps 1.4.8 release ([`1eacf26`](https://github.com/wilsonborba/api_for_apps/commit/1eacf261cc6ace80bbff716ab527ecd681896ed9))
+- *(release)* Synchronize api_for_apps 1.4.8 release ([`6ce880d`](https://github.com/wilsonborba/api_for_apps/commit/6ce880d893e92a8f3b990f6f1d962a78ba018a02))
+- *(release)* Promote api_for_apps 1.4.9 to feature/main ([`3e0a37e`](https://github.com/wilsonborba/api_for_apps/commit/3e0a37e9c0c8ee00f9e19c6a52896b5ad44b974d))
+- *(release)* Promote api_for_apps 1.4.9 to development ([`0265fc4`](https://github.com/wilsonborba/api_for_apps/commit/0265fc4347bd8e15d6369aebde5c4d59715ce114))
+- *(release)* Promote api_for_apps 1.4.9 to release/main ([`d968f06`](https://github.com/wilsonborba/api_for_apps/commit/d968f0656ec673fe203e77c0f84520f10a4e259f))
+- *(release)* Promote api_for_apps 1.4.9 to main ([`fbebc6a`](https://github.com/wilsonborba/api_for_apps/commit/fbebc6a3c255defd1915892e3623f2fa38241d5d))
 ## [1.4.8] - 2026-12-06
 
-### Fixed
+### 🐛 Bug Fixes
 
-- Store Support attachments in the dedicated Support namespace using its own FSM credential.
+- *(support)* Isolate FSM attachments by application ([`31dfb45`](https://github.com/wilsonborba/api_for_apps/commit/31dfb45aa43344e9d80d211f024f2f07cebd45e5))
 
-## [1.4.7] - 2026-12-06
+### ⚙️ Miscellaneous Tasks
+
+- *(release)* Synchronize api_for_apps 1.4.7 release ([`0729670`](https://github.com/wilsonborba/api_for_apps/commit/07296703eccfa58ac24e18802ff2c9803cc07625))
+- *(release)* Synchronize api_for_apps 1.4.7 release ([`4e144b5`](https://github.com/wilsonborba/api_for_apps/commit/4e144b589d3e337d08482dda6e395b93732e5eb7))
+- *(release)* Integrate Support namespace for 1.4.8 on feature/main ([`585f3f9`](https://github.com/wilsonborba/api_for_apps/commit/585f3f9222c0512e5b7e5ca239758564ce2dd3af))
+- *(release)* Integrate Support namespace for 1.4.8 on development ([`3c8d202`](https://github.com/wilsonborba/api_for_apps/commit/3c8d202b146598a5a962ea887633ccaf7ae413c8))
+- *(release)* Integrate Support namespace for 1.4.8 on release/main ([`74a9e8d`](https://github.com/wilsonborba/api_for_apps/commit/74a9e8d6575d98f203811e9880d03af3b5894214))
+- *(release)* Integrate Support namespace for 1.4.8 on main ([`6ac12db`](https://github.com/wilsonborba/api_for_apps/commit/6ac12dba746cc604de72441a5839735c1e64c4d3))
+## [1.4.7] - 2026-12-05
+
+### 🐛 Bug Fixes
+
+- *(release)* Integrate api_for_apps 1.4.7 ([`65e7f59`](https://github.com/wilsonborba/api_for_apps/commit/65e7f59b86eb54dc5868a5724c90dc8a2c385010))
 
 ### 📚 Documentation
 
-- *(cortex)* Document remote chat binding, CLI history filters, and correlated progress events
+- Publish Cortex remote transcript contract ([`460b982`](https://github.com/wilsonborba/api_for_apps/commit/460b982c47e53dc7d22afda3f1467eb40fef36c6))
 
+### ⚙️ Miscellaneous Tasks
+
+- *(release)* Synchronize api_for_apps 1.4.6 release ([`8209078`](https://github.com/wilsonborba/api_for_apps/commit/820907833ee529d432ad308c65b793c040a58549))
+- *(release)* Synchronize api_for_apps 1.4.6 release ([`5c174f4`](https://github.com/wilsonborba/api_for_apps/commit/5c174f40cb563fc90f5359e4af1df57d71650435))
+- *(release)* Validate api_for_apps 1.4.7 ([`9105259`](https://github.com/wilsonborba/api_for_apps/commit/91052594675e473b86aea446e26a25f12209e2b9))
+- *(release)* Stage api_for_apps 1.4.7 ([`21154c7`](https://github.com/wilsonborba/api_for_apps/commit/21154c781487190259f12da8bca668048d9d93a9))
+- *(release)* Prepare api_for_apps 1.4.7 stable release ([`ad9f2d2`](https://github.com/wilsonborba/api_for_apps/commit/ad9f2d2b4de08319d595a266b3f7bf6849295b6a))
+- *(release)* Release api_for_apps v1.4.7 ([`7a5aeae`](https://github.com/wilsonborba/api_for_apps/commit/7a5aeaecf90bf3ad0b9f6b1602cddee9a1b5329e))
 ## [1.4.6] - 2026-12-05
+
+### 🐛 Bug Fixes
+
+- *(release)* Integrate api_for_apps 1.4.6 ([`a0a3bd7`](https://github.com/wilsonborba/api_for_apps/commit/a0a3bd768efb5954cf5f0221157cca7f2e90e534))
 
 ### 📚 Documentation
 
 - *(cortex)* Document CLI chat origin ([`b6655b1`](https://github.com/wilsonborba/api_for_apps/commit/b6655b1ed531697f9fbac76f7224ab2fe0d8206c))
 - *(cortex)* Publish enum defaults ([`ee50988`](https://github.com/wilsonborba/api_for_apps/commit/ee509888d813422cbe00580b64889a3d51071835))
+- *(release)* Record gateway 1.4.6 notes ([`bea5be0`](https://github.com/wilsonborba/api_for_apps/commit/bea5be03453ca4e2804ac84ae384d760a1b891ea))
 - *(cortex)* Clarify omitted history origin ([`5ddf535`](https://github.com/wilsonborba/api_for_apps/commit/5ddf53562212b407de2444213b473e4f9a98e99e))
+- *(release)* Refresh 1.4.6 notes ([`8cdf442`](https://github.com/wilsonborba/api_for_apps/commit/8cdf442502fbcd805f9b159b30c7946e63fd4282))
 
 ### ⚙️ Miscellaneous Tasks
 
+- *(release)* Synchronize api_for_apps 1.4.5 release ([`aac0b5b`](https://github.com/wilsonborba/api_for_apps/commit/aac0b5b9c44eeb86dc0cba18100920f753c0deb4))
 - *(release)* Synchronize api_for_apps 1.4.5 release ([`e8dc5a4`](https://github.com/wilsonborba/api_for_apps/commit/e8dc5a4f467867b3da00d9d1311844f1b1595957))
+- *(release)* Prepare api_for_apps 1.4.6 metadata ([`224678f`](https://github.com/wilsonborba/api_for_apps/commit/224678fa8f666a76ee653e97e9a27cf22c49d820))
+- *(release)* Validate api_for_apps 1.4.6 ([`a5ec098`](https://github.com/wilsonborba/api_for_apps/commit/a5ec09880beb9d9fb4cdda65af8b2cd4554a9a56))
+- *(release)* Stage api_for_apps 1.4.6 ([`aae95f5`](https://github.com/wilsonborba/api_for_apps/commit/aae95f5869bab8fe2abfbf2ffcdee3a01b9d43e4))
+- *(release)* Prepare api_for_apps 1.4.6 stable release ([`5c6bfa5`](https://github.com/wilsonborba/api_for_apps/commit/5c6bfa5939113c466e67cc48d276a67bc71d31b8))
+- *(release)* Release api_for_apps v1.4.6 ([`e6e9e31`](https://github.com/wilsonborba/api_for_apps/commit/e6e9e3111378b1bde8d68e4b388a233f026c10cf))
 ## [1.4.5] - 2026-12-05
 
 ### 🐛 Bug Fixes

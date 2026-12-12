@@ -1741,6 +1741,7 @@ if a.path_prefix:
  import copy
  selected=lambda path:any(path.startswith(prefix) for prefix in a.path_prefix)
  scoped=copy.deepcopy(previous)
+ scoped.setdefault('info',{})['version']=result['info']['version']
  scoped.setdefault('paths',{})
  scoped['paths']={path:ops for path,ops in scoped['paths'].items() if not selected(path)}
  scoped['paths'].update({path:dict(sorted(ops.items())) for path,ops in result['paths'].items() if selected(path)})

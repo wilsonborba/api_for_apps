@@ -30027,68 +30027,6 @@
         "x-source-tree-sha256": "2aa0115335ab76c3f5a4bd89d41f1ce767586954cd16a36e36962582227608ba"
       }
     },
-    "/apps/certifications/v1/attempts/{attempt_id}/certificate": {
-      "post": {
-        "description": "POST /attempts/{attempt_id}/certificate. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nCertifications v2 service. Public routes serve catalog quizzes, reusable questions and certificate verification; /studies/*, /generations/*, /attempts/* and /me/* require a signed-in session; /admin/* and /logs/stream require administrator access.",
-        "operationId": "certifications_post__attempts__attempt_id__certificate",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "attempt_id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "description": "Required for cookie-authenticated mutation requests. Must equal the csrf cookie and session token. Administrative API-key calls bypass CSRF.",
-            "in": "header",
-            "name": "X-CSRF-Token",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Certifications_CertificateRecord"
-                }
-              }
-            },
-            "description": "Operation result."
-          },
-          "404": {
-            "description": "Resource not found."
-          },
-          "422": {
-            "description": "Input validation failed."
-          }
-        },
-        "security": [
-          {
-            "SessionCookie": []
-          }
-        ],
-        "summary": "POST /attempts/{attempt_id}/certificate",
-        "tags": [
-          "certifications"
-        ],
-        "x-access-level": "session",
-        "x-codeSamples": [
-          {
-            "label": "cURL",
-            "lang": "Shell",
-            "source": "curl --request POST 'https://api.asodya.com/apps/certifications/v1/attempts/{attempt_id}/certificate' \\\n  --cookie \"sid=<session>; csrf=<csrf>\" \\\n  --header \"X-CSRF-Token: <csrf>\""
-          }
-        ],
-        "x-source": "certifications_api/lib/presentation/certificates.rs:24",
-        "x-source-tree-sha256": "2aa0115335ab76c3f5a4bd89d41f1ce767586954cd16a36e36962582227608ba"
-      }
-    },
     "/apps/certifications/v1/attempts/{attempt_id}/events": {
       "post": {
         "description": "POST /attempts/{attempt_id}/events. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nCertifications v2 service. Public routes serve catalog quizzes, reusable questions and certificate verification; /studies/*, /generations/*, /attempts/* and /me/* require a signed-in session; /admin/* and /logs/stream require administrator access.",
@@ -56879,6 +56817,125 @@
           }
         ],
         "x-source-tree-sha256": "40f6ea19c101ec607a6b37e6619d68dfe27a3cb9b9e5e8eee1d20b3611cb6978"
+      }
+    },
+    "/apps/certifications/v1/attempts/{attempt_id}/certificate": {
+      "get": {
+        "operationId": "certifications_get__attempts__attempt_id__certificate",
+        "tags": [
+          "certifications"
+        ],
+        "summary": "GET /attempts/{attempt_id}/certificate",
+        "description": "GET /attempts/{attempt_id}/certificate. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nRead the existing certificate for an attempt owned by the authenticated caller, including revoked records. Never issues a certificate, confirms holder identity or renders files. Genuine owned absence is 404 certificate_not_found; a missing attempt is 404 not_found; another owner is 403 forbidden; storage failure is 503 service_unavailable. Return the persisted certificate snapshot independently of current issuance eligibility.",
+        "parameters": [
+          {
+            "name": "attempt_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Existing certificate snapshot, active or revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Certifications_CertificateRecord"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "The caller does not own this attempt."
+          },
+          "404": {
+            "description": "certificate_not_found for an owned attempt with no certificate; not_found for a missing attempt."
+          },
+          "503": {
+            "description": "Required storage is unavailable; absence was not established."
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "x-source": "certifications_api/lib/presentation/certificates.rs:31",
+        "x-access-level": "session",
+        "x-codeSamples": [
+          {
+            "lang": "Shell",
+            "label": "cURL",
+            "source": "curl --request GET 'https://api.asodya.com/apps/certifications/v1/attempts/{attempt_id}/certificate' \\\n  --cookie \"sid=<session>; csrf=<csrf>\""
+          }
+        ],
+        "x-source-tree-sha256": "9dc1714ff5ed3a2ecfcc634fd99e89d8f5c4e3ddcb9e695ecc7232ae344b448d"
+      },
+      "post": {
+        "operationId": "certifications_post__attempts__attempt_id__certificate",
+        "tags": [
+          "certifications"
+        ],
+        "summary": "POST /attempts/{attempt_id}/certificate",
+        "description": "POST /attempts/{attempt_id}/certificate. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nRead the existing certificate for an attempt owned by the authenticated caller, including revoked records. Never issues a certificate, confirms holder identity or renders files. Genuine owned absence is 404 certificate_not_found; a missing attempt is 404 not_found; another owner is 403 forbidden; storage failure is 503 service_unavailable. Return the persisted certificate snapshot independently of current issuance eligibility.",
+        "parameters": [
+          {
+            "name": "attempt_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Required for cookie-authenticated mutation requests. Must equal the csrf cookie and session token. Administrative API-key calls bypass CSRF."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operation result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Certifications_CertificateRecord"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found."
+          },
+          "422": {
+            "description": "Input validation failed."
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "x-source": "certifications_api/lib/presentation/certificates.rs:31",
+        "x-access-level": "session",
+        "x-codeSamples": [
+          {
+            "lang": "Shell",
+            "label": "cURL",
+            "source": "curl --request POST 'https://api.asodya.com/apps/certifications/v1/attempts/{attempt_id}/certificate' \\\n  --cookie \"sid=<session>; csrf=<csrf>\" \\\n  --header \"X-CSRF-Token: <csrf>\""
+          }
+        ],
+        "x-source-tree-sha256": "9dc1714ff5ed3a2ecfcc634fd99e89d8f5c4e3ddcb9e695ecc7232ae344b448d"
       }
     }
   },

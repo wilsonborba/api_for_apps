@@ -266,12 +266,11 @@ pub async fn forward(
         base.trim_end_matches('/'),
         query.map(|q| format!("?{q}")).unwrap_or_default()
     );
-    let mut request = s.client.request(method.clone(), target).headers(headers);
-    if !sse && !model_download {
-        request = request.timeout(std::time::Duration::from_secs(300));
-    } else if model_download {
-        request = request.timeout(std::time::Duration::from_secs(3000));
-    }
+    let request = s
+        .client
+        .request(method.clone(), target)
+        .timeout(upstream_timeout(sse, model_download))
+        .headers(headers);
 
     let request = if upload {
         let mut received = 0usize;
@@ -332,6 +331,14 @@ pub async fn forward(
     }
 }
 
+fn upstream_timeout(sse: bool, model_download: bool) -> std::time::Duration {
+    if sse || model_download {
+        std::time::Duration::from_secs(3000)
+    } else {
+        std::time::Duration::from_secs(300)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -387,6 +394,25 @@ mod tests {
         assert_eq!(
             client_ip("198.51.100.9".parse().unwrap(), &h).to_string(),
             "198.51.100.9"
+        );
+    }
+    #[test]
+    fn annotations_upstream_timeout_allows_long_sse_and_model_streams() {
+        assert_eq!(
+            upstream_timeout(true, false),
+            std::time::Duration::from_secs(3000)
+        );
+        assert_eq!(
+            upstream_timeout(false, true),
+            std::time::Duration::from_secs(3000)
+        );
+        assert_eq!(
+            upstream_timeout(true, true),
+            std::time::Duration::from_secs(3000)
+        );
+        assert_eq!(
+            upstream_timeout(false, false),
+            std::time::Duration::from_secs(300)
         );
     }
 }

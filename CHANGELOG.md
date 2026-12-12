@@ -26,8 +26,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### ⚙️ Miscellaneous Tasks
 
+- *(gitflow)* Back-merge v1.5.7 into development ([`d45d777`](https://github.com/wilsonborba/api_for_apps/commit/d45d77732d36f2dfa275727448aa5eab225244b1))
 - *(gitflow)* Back-merge v1.5.7 into feature/main ([`9121f54`](https://github.com/wilsonborba/api_for_apps/commit/9121f5490d8e25a8c42806b0e661ed90ab31daf6))
 - *(release)* Prepare Gateway v1.6.0 candidate ([`48a02c9`](https://github.com/wilsonborba/api_for_apps/commit/48a02c9c9c6b6b0d69409b8e0c4bf7bdb0ced424))
+- *(changelog)* Record the final proxy safeguards ([`8c012dc`](https://github.com/wilsonborba/api_for_apps/commit/8c012dcbe05bee48f3614d8c4c99225f57c38f70))
+- *(gitflow)* Integrate Certifications delivery and owner-scoped Reports (#78) ([`ac4b821`](https://github.com/wilsonborba/api_for_apps/commit/ac4b821e937316502521748a904835d17459716e))
+- *(gitflow)* Promote reviewed gateway routes into development ([`5455f2d`](https://github.com/wilsonborba/api_for_apps/commit/5455f2d0a0711f59699b5d02da03825b874b7dff))
 ## [1.5.7] - 2026-12-12
 
 ### 🐛 Bug Fixes

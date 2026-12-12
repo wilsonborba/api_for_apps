@@ -23,7 +23,7 @@ def discover_workspace():
  for p in ROOT.parents:
   if (p/'certifications_api').is_dir():return p.resolve()
  return ROOT.parent.resolve()
-p=argparse.ArgumentParser();p.add_argument('--workspace',type=pathlib.Path,default=None);p.add_argument('--check',action='store_true');a=p.parse_args()
+p=argparse.ArgumentParser();p.add_argument('--workspace',type=pathlib.Path,default=None);p.add_argument('--check',action='store_true');p.add_argument('--path-prefix',action='append',default=[],help='Refresh only selected central path prefixes and their referenced schemas; preserve other accepted contracts.');a=p.parse_args()
 if a.workspace is None:a.workspace=discover_workspace()
 if not a.workspace.is_dir():raise SystemExit(f"Workspace directory not found: {a.workspace}")
 def source_hash(repo,extension):
@@ -102,6 +102,12 @@ def operation(app,path,method,summary,description,params,body,responses,source,w
  for param in re.findall(r'\{(\w+)\}',full):
   if not any(p['name']==param and p['in']=='path' for p in op['parameters']):op['parameters'].append({'name':param,'in':'path','required':True,'schema':{'type':'string'}})
  if level!='public' and method.lower() in ('post','put','patch','delete'):op['parameters'].append({'name':'X-CSRF-Token','in':'header','required':False,'schema':{'type':'string'},'description':'Required for cookie-authenticated mutation requests. Must equal the csrf cookie and session token. Administrative API-key calls bypass CSRF.'})
+ if app=='reports' and path.startswith('/me/render_jobs'):
+  op['description']+=' The caller must have a real user session. Client identity, administrator and Reports service headers cannot replace this session. Source access is checked before create and read; other users and legacy administrator jobs are not exposed through this route. There is no user cleanup operation.'
+  for parameter in op['parameters']:
+   if parameter.get('name')=='X-CSRF-Token':
+    parameter['required']=True
+    parameter['description']='Must match the csrf cookie and this user session. An administrative key does not bypass this check.'
  if body:op['requestBody']=body
  if ws:op['x-websocket']=True
  if unknown:op['x-discovery-gaps']=unknown;gaps.append({'path':full,'method':method,'gaps':unknown})
@@ -372,6 +378,11 @@ def rust_reports(repo):
  f=repo/'engine/src/presentation/api/server.rs'
  if not f.exists():return
  text=f.read_text();bindings={};source_texts=rust_models(repo);handlers={}
+ if any('pub struct UserRenderJobResponse' in text and '#[serde(flatten)]' in text for _,text in source_texts):
+  components['UserRenderJobResponse']={'allOf':[
+   {'$ref':'#/components/schemas/RenderJob'},
+   {'type':'object','properties':{'fields':{'type':'array','items':{'$ref':'#/components/schemas/FieldInfo'}}},'required':['fields']}
+  ]}
  for sf,st in source_texts:
   if '/presentation/api/' not in str(sf):continue
   for hm in re.finditer(r'pub async fn (\w+)\s*\((.*?)\)\s*->[^\{]+\{',st,re.S):handlers[hm.group(1)]=(hm.group(2),st[max(0,st.rfind('#[utoipa::path(',0,hm.start())):hm.start()])
@@ -417,6 +428,23 @@ def rust_reports(repo):
     elif not responses and full_path=='/me/items/{id}' and method=='delete':
      responses={'200':{'description':'Owner report item deleted.','content':{'application/json':{'schema':rust_schema('DeleteOwnerItemOutcome'),'example':example(rust_schema('DeleteOwnerItemOutcome'))}}},'401':{'description':'Unauthorized'},'403':{'description':'Forbidden'},'404':{'description':'Item not found'},'409':{'description':'Delete requires confirmation query (?confirm=true) when referenced'}}
     if not responses:unknown.append('Dynamic Rust response shape requires central review.')
+    if full_path.startswith('/me/render_jobs'):
+     if method=='get':responses.setdefault('409',{'description':'source_changed: the current authorized source no longer matches the captured fields and rows, or now exceeds the full-source limits.'})
+     if method=='post':
+      responses.setdefault('429',{'description':'Four active user jobs; wait until the earliest expiry.'})['headers']={'Retry-After':{'schema':{'type':'integer'},'description':'Seconds until the earliest active job expires.'}}
+      responses.setdefault('400',{'description':'Invalid source, filter, template, dimensions, TTL, incomplete dataset, or dataset exceeds 1000 rows or 1 MiB.'})
+      if 'CreateUserRenderJobInput' in components:components['CreateUserRenderJobInput']['additionalProperties']=False
+      if body:
+       body['content']['application/json']['example']={
+        'template_id':'published-template-id','template_version':1,
+        'source':{'project':'example-project','report':'example-report','dataset':'example-dataset','filters':{'f.region':'west'},'lang':'en'},
+        'mapping':{'x':['category'],'y':['value']},'config':{},'width':800,'height':480,'scale':2,'ttl_seconds':900
+       }
+      if 'RenderJobSource' in components:
+       components['RenderJobSource']['additionalProperties']=False
+       properties=components['RenderJobSource'].setdefault('properties',{})
+       properties['lang']={'anyOf':[{'type':'string','enum':['en','pt-BR','th']},{'type':'null'}]}
+       properties['filters']={'type':'object','maxProperties':32,'additionalProperties':{'type':'string','maxLength':2048},'description':'Complete f.<field> filter keys, unchanged from the dataset query.'}
     operation('reports',full_path,method,summary_match.group(1) if summary_match else method.upper()+' '+path,desc_match.group(1) if desc_match else 'Reports operation discovered directly from route registration and handler source.',params,body,responses or None,str(f.relative_to(a.workspace))+':'+str(text[:pos].count('\n')+1),unknown=unknown)
 
 def rust_annotations(repo):
@@ -816,6 +844,27 @@ def rust_certifications(repo):
   components['Certifications_QuestionVisual']['properties'].pop('fsm_ref',None)
   if 'required' in components['Certifications_QuestionVisual'] and 'fsm_ref' in components['Certifications_QuestionVisual']['required']:
    components['Certifications_QuestionVisual']['required'].remove('fsm_ref')
+ components['Certifications_AppReleaseMetadata']={
+  'type':'object','additionalProperties':False,
+  'properties':{
+   'version':{'type':'string'},'build_number':{'type':'integer'},
+   'sha256':{'type':'string','pattern':'^[0-9a-f]{64}$'},
+   'size_bytes':{'type':'integer'},'download_url':{'type':'string'},'filename':{'type':'string'}
+  },'required':['version','build_number','sha256','size_bytes','download_url','filename']
+ }
+ components['Certifications_RegisterReleaseInput']={
+  'type':'object','additionalProperties':False,
+  'properties':{
+   'version':{'type':'string'},'build_number':{'type':'integer'},
+   'sha256':{'type':'string'},'size_bytes':{'type':'integer'},'fsm_ref':{'type':'string'}
+  },'required':['version','build_number','sha256','size_bytes','fsm_ref']
+ }
+ components['Certifications_ReleaseReceipt']={
+  'type':'object','properties':{
+   'id':{'type':'string'},'active':{'type':'boolean'},
+   'metadata':{'$ref':'#/components/schemas/Certifications_AppReleaseMetadata'}
+  },'required':['id','active','metadata']
+ }
  components['Certifications_UploadSourceBody']={
   'type':'object',
   'properties':{
@@ -907,6 +956,22 @@ def rust_certifications(repo):
   },
   'required':['template_id','template_version','mapping','config','rows']
  }
+ authoring_source=(repo/'lib/domain/authoring.rs').read_text()
+ user_visual_source=re.search(r'pub struct PrepareVisualJobInput\s*\{([^}]+)\}',authoring_source,re.S)
+ if user_visual_source and re.search(r'pub source\s*:',user_visual_source[1]):
+  components['Certifications_ReportRenderSource']={
+   'type':'object','additionalProperties':False,
+   'properties':{
+    'project':{'type':'string'},'report':{'type':'string'},'dataset':{'type':'string'},
+    'filters':{'type':'object','additionalProperties':{'type':'string'},'description':'Complete f.<field> filter query keys.'},
+    'lang':{'anyOf':[{'type':'string','enum':['en','pt-BR','th']},{'type':'null'}]}
+   },'required':['project','report','dataset']
+  }
+  prepare=components['Certifications_PrepareVisualJobInput']
+  prepare['additionalProperties']=False
+  prepare['properties'].pop('rows',None)
+  prepare['properties']['source']={'$ref':'#/components/schemas/Certifications_ReportRenderSource'}
+  prepare['required']=[key for key in prepare['required'] if key!='rows']+['source']
  components['Certifications_RenderJobDescriptor']={
   'type':'object',
   'properties':{
@@ -1016,6 +1081,11 @@ def rust_certifications(repo):
     'template_definition':{'type':'object','additionalProperties':True}
    }
   }
+ reports_source=(repo/'lib/dal/reports.rs').read_text()
+ render_descriptor=re.search(r'pub struct RenderJobDescriptor\s*\{([^}]+)\}',reports_source,re.S)
+ if render_descriptor and re.search(r'pub fields\s*:',render_descriptor[1]):
+  components['Certifications_RenderJobDescriptor']['properties']['fields']={'type':'array','items':{'$ref':'#/components/schemas/FieldInfo'}}
+  if 'fields' not in components['Certifications_RenderJobDescriptor']['required']:components['Certifications_RenderJobDescriptor']['required'].append('fields')
  desc='Certifications v2 service. Public routes serve catalog quizzes, reusable questions and certificate verification; /studies/*, /generations/*, /attempts/* and /me/* require a signed-in session; /admin/* and /logs/stream require administrator access.'
  for f in sorted((repo/'lib/presentation').glob('*.rs')):
   text=f.read_text()
@@ -1026,10 +1096,39 @@ def rust_certifications(repo):
     elif text[i]==')':depth-=1
     i+=1
    expr=text[start:i-1]
-   for method in re.findall(r'\b(get|post|put|patch|delete)\(',expr):
+   for method in re.findall(r'\b(get|head|post|put|patch|delete)\(',expr):
     params=[];body=None;responses={}
     for p_match in re.finditer(r'\{(\w+)\}',path):
      params.append({'name':p_match.group(1),'in':'path','required':True,'schema':{'type':'string'}})
+    if path=='/downloads/{platform}' and method=='get':
+     release_responses={
+      '200':{'description':'Current approved release metadata. No FSM reference or credential is exposed.','content':{'application/json':{'schema':{'$ref':'#/components/schemas/Certifications_AppReleaseMetadata'}}}},
+      '404':{'description':'No active release exists for this platform.'}
+     }
+     for platform in ('android','linux-x64'):
+      concrete='/downloads/'+platform
+      operation('certifications',concrete,method,'Read '+platform+' release metadata',
+       'Only these two platform paths are public. The returned download_url uses the gateway API; package bytes remain in FSM behind the backend.',[],None,release_responses,str(f.relative_to(a.workspace))+':'+str(text[:match.start()].count('\n')+1))
+     continue
+    if path in ('/downloads/android/apk','/downloads/linux-x64/tar.gz') and method in ('get','head'):
+     mime='application/vnd.android.package-archive' if path.endswith('/apk') else 'application/gzip'
+     release_responses={
+      '200':{'description':'Approved package bytes.' if method=='get' else 'Package headers without a response body.',
+       'headers':{'Content-Length':{'schema':{'type':'integer'}},'Content-Disposition':{'schema':{'type':'string'}},'ETag':{'schema':{'type':'string'},'description':'Quoted SHA-256 digest.'}}},
+      '404':{'description':'No active release exists.'},'503':{'description':'FSM content is unavailable or fails integrity verification.'}
+     }
+     if method=='get':release_responses['200']['content']={mime:{'schema':{'type':'string','format':'binary'}}}
+     operation('certifications',path,method,'Download approved '+('Android APK' if path.endswith('/apk') else 'Linux x64 archive'),
+      'Public read-only API proxy. GET streams verified FSM bytes; HEAD has no body. Package metadata and activation are managed separately by an administrator.',[],None,release_responses,str(f.relative_to(a.workspace))+':'+str(text[:match.start()].count('\n')+1))
+     continue
+    if path.startswith('/admin/downloads/') and method=='post':
+     release_body=None
+     if path=='/admin/downloads/{platform}':
+      release_body={'required':True,'content':{'application/json':{'schema':{'$ref':'#/components/schemas/Certifications_RegisterReleaseInput'}}}}
+     operation('certifications',path,method,'Stage app release' if release_body else 'Activate verified app release',
+      'Administrator-only release management. Registration verifies the referenced package and leaves it inactive. Activation rechecks integrity before changing the active pointer.',params,release_body,
+      {('201' if release_body else '200'):{'description':'Verified release receipt.','content':{'application/json':{'schema':{'$ref':'#/components/schemas/Certifications_ReleaseReceipt'}}}}},str(f.relative_to(a.workspace))+':'+str(text[:match.start()].count('\n')+1))
+     continue
     if path=='/studies' and method=='get':
      params.extend([
       {'name':'limit','in':'query','schema':{'type':'integer'}},
@@ -1638,10 +1737,30 @@ for name in cortex_new|cortex_old:
  if name not in used:components.pop(name,None)
 gaps=[g for g in gaps if g.get('path') not in operations or operations[g['path']].get(g.get('method',''),{}).get('x-discovery-gaps')]
 result={'openapi':'3.1.0','info':{'title':'Asodya Application Gateway API','version':__import__('tomllib').loads((ROOT/'Cargo.toml').read_text())['package']['version'],'description':'Central English documentation for authentication, support, telemetry and every registered application. Documentation is public. Operation permissions remain enforced. All contracts and explanatory content are owned by api_for_apps. Source discovery never fetches downstream OpenAPI documents. Backends receive x-display-name only when account identity is attached and a first or last name exists. The value joins nonblank stored first and last names with one space and percent-encodes their UTF-8 bytes. Decode once with a UTF-8 percent decoder, not a form decoder. Client-sent copies are removed on all proxy routes. No route or setting is added.'},'servers':[{'url':'https://api.asodya.com'}],'paths':dict(sorted(operations.items())),'components':{'schemas':components,'securitySchemes':{'SessionCookie':{'type':'apiKey','in':'cookie','name':'sid'},'AdminKey':{'type':'apiKey','in':'header','name':'Authorization'}}},'x-discovery-gaps':gaps}
+if a.path_prefix:
+ import copy
+ selected=lambda path:any(path.startswith(prefix) for prefix in a.path_prefix)
+ scoped=copy.deepcopy(previous)
+ scoped.setdefault('info',{})['version']=result['info']['version']
+ scoped.setdefault('paths',{})
+ scoped['paths']={path:ops for path,ops in scoped['paths'].items() if not selected(path)}
+ scoped['paths'].update({path:dict(sorted(ops.items())) for path,ops in result['paths'].items() if selected(path)})
+ required=set(component_refs({path:ops for path,ops in result['paths'].items() if selected(path)}))
+ pending=list(required)
+ while pending:
+  name=pending.pop()
+  if name in result['components']['schemas']:
+   for ref in component_refs(result['components']['schemas'][name]):
+    if ref not in required:required.add(ref);pending.append(ref)
+ for name in sorted(required):
+  if name in result['components']['schemas']:
+   scoped.setdefault('components',{}).setdefault('schemas',{})[name]=result['components']['schemas'][name]
+ scoped['x-discovery-gaps']=[gap for gap in previous.get('x-discovery-gaps',[]) if not selected(gap.get('path',''))]+[gap for gap in result.get('x-discovery-gaps',[]) if selected(gap.get('path',''))]
+ result=scoped
 dangling=check_local_refs(result)
 if dangling:
  raise SystemExit('Dangling schema references found ('+str(len(dangling))+'): '+', '.join(dangling))
-rendered=json.dumps(result,indent=2,sort_keys=True)+'\n'
+rendered=json.dumps(result,indent=2,sort_keys=not bool(a.path_prefix))+'\n'
 if a.check:
  if not OUT.exists() or OUT.read_text()!=rendered:raise SystemExit('Central contracts differ from source; regenerate and review')
 else:OUT.write_text(rendered)

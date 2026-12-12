@@ -313,7 +313,8 @@
       ],
       "POST": [
         "/me/*",
-        "/projects/*/reports/*/cards/*/snapshots"
+        "/projects/*/reports/*/cards/*/snapshots",
+        "/me/render_jobs"
       ],
       "PUT": [
         "/me/*"

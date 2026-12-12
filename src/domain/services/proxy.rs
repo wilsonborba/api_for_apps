@@ -50,9 +50,13 @@ pub async fn forward(
         target.push('?');
         target.push_str(q);
     }
+    let user_reports_job = app == "reports"
+        && percent_encoding::percent_decode_str(suffix)
+            .decode_utf8_lossy()
+            .starts_with("/me/render_jobs");
     let mut headers = HeaderMap::new();
     for (k, v) in h {
-        if !blocked(k.as_str()) {
+        if !blocked(k.as_str()) && !(user_reports_job && k.as_str() == "x-reports-service-key") {
             headers.append(k.clone(), v.clone());
         }
     }

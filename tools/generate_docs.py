@@ -815,7 +815,8 @@ def rust_certifications(repo):
   'CsvValidRow','CsvInvalidRow','PublicSourceMaterial','QuestionProvenanceStats','ScoreBandCount',
   'PrepareVisualJobInput','PreparedVisualJobResult','RenderJobDescriptor','UploadVisualInput',
   'UploadVisualReceipt','AttemptVisualReference',
-  'UploadSourceBody'
+  'UploadSourceBody','StudyQuizLifecycle','QuizLifecycle','VersionDecision','RevealAnswerInput',
+  'AuthorQuestionPreview','ReuseQuestionsInput','ReuseQuestionsResult'
  ]
  selected={k:copy.deepcopy(components[k]) for k in selected_names if k in components}
  def get_refs(val):
@@ -831,6 +832,26 @@ def rust_certifications(repo):
   for ref_name in get_refs(selected[model_name]):
    if ref_name not in selected and ref_name in components:
     selected[ref_name]=copy.deepcopy(components[ref_name]);queue.append(ref_name)
+ # Certifications uses an ordinary flattened struct for owner capabilities.
+ # Keep this adjustment local; do not change other applications' discovery.
+ if 'StudySummary' in selected and 'StudyQuizLifecycle' in selected:
+  summary=selected['StudySummary'];capabilities=selected['StudyQuizLifecycle']
+  summary.setdefault('properties',{}).pop('lifecycle',None)
+  summary['properties'].update(copy.deepcopy(capabilities.get('properties',{})))
+  summary['required']=[key for key in summary.get('required',[]) if key!='lifecycle']+capabilities.get('required',[])
+ for name in ('QuizLifecycle','StudyQuizLifecycle','StudySummary'):
+  if name in selected:
+   selected[name].setdefault('properties',{})['quiz_version_id']={'type':['string','null']}
+   selected[name]['required']=list(dict.fromkeys(selected[name].get('required',[])+['quiz_version_id']))
+   selected[name]['properties']['quiz_lifecycle']={'type':'string','enum':['draft','active','legacy_unclassified']}
+ for name in ('AuthorQuestionPreview','PublicQuestionPreview'):
+  if name in selected:
+   selected[name]['additionalProperties']=False
+   selected[name].setdefault('properties',{})['alternatives']={'type':'array','items':{'oneOf':[{'type':'string'},{'type':'object','additionalProperties':False,'properties':{'id':{'type':'string'},'text':{'type':'string'}},'required':['id','text']}]}}
+ if 'VersionDecision' in selected:
+  selected['VersionDecision']={'type':'object','additionalProperties':False,'properties':{'expected_quiz_version_id':{'type':['string','null']}},'required':['expected_quiz_version_id']}
+ if 'RevealAnswerInput' in selected:
+  selected['RevealAnswerInput']['properties']['acknowledge_practice_only']={'type':'boolean','const':True}
  components.clear();components.update(before)
  def namespace(value):
   if isinstance(value,dict):
@@ -956,7 +977,8 @@ def rust_certifications(repo):
   },
   'required':['template_id','template_version','mapping','config','rows']
  }
- authoring_source=(repo/'lib/domain/authoring.rs').read_text()
+ authoring_file=repo/'lib/domain/authoring.rs'
+ authoring_source=authoring_file.read_text() if authoring_file.exists() else ''
  user_visual_source=re.search(r'pub struct PrepareVisualJobInput\s*\{([^}]+)\}',authoring_source,re.S)
  if user_visual_source and re.search(r'pub source\s*:',user_visual_source[1]):
   components['Certifications_ReportRenderSource']={
@@ -1081,12 +1103,14 @@ def rust_certifications(repo):
     'template_definition':{'type':'object','additionalProperties':True}
    }
   }
- reports_source=(repo/'lib/dal/reports.rs').read_text()
+ reports_file=repo/'lib/dal/reports.rs'
+ reports_source=reports_file.read_text() if reports_file.exists() else ''
  render_descriptor=re.search(r'pub struct RenderJobDescriptor\s*\{([^}]+)\}',reports_source,re.S)
  if render_descriptor and re.search(r'pub fields\s*:',render_descriptor[1]):
   components['Certifications_RenderJobDescriptor']['properties']['fields']={'type':'array','items':{'$ref':'#/components/schemas/FieldInfo'}}
   if 'fields' not in components['Certifications_RenderJobDescriptor']['required']:components['Certifications_RenderJobDescriptor']['required'].append('fields')
  desc='Certifications v2 service. Public routes serve catalog quizzes, reusable questions and certificate verification; /studies/*, /generations/*, /attempts/* and /me/* require a signed-in session; /admin/* and /logs/stream require administrator access.'
+ base_desc=desc
  for f in sorted((repo/'lib/presentation').glob('*.rs')):
   text=f.read_text()
   for match in re.finditer(r'\.route\(\s*"([^"]+)"\s*,',text):
@@ -1097,6 +1121,7 @@ def rust_certifications(repo):
     i+=1
    expr=text[start:i-1]
    for method in re.findall(r'\b(get|head|post|put|patch|delete)\(',expr):
+    desc=base_desc
     params=[];body=None;responses={}
     for p_match in re.finditer(r'\{(\w+)\}',path):
      params.append({'name':p_match.group(1),'in':'path','required':True,'schema':{'type':'string'}})
@@ -1148,6 +1173,8 @@ def rust_certifications(repo):
      params.append({'name':'after','in':'query','schema':{'type':'integer'}})
     elif path=='/catalog' and method=='get':
      params.extend([{'name':'q','in':'query','schema':{'type':'string'}},{'name':'language','in':'query','schema':{'type':'string'}},{'name':'tag','in':'query','schema':{'type':'string'}},{'name':'origin','in':'query','schema':{'type':'string'}},{'name':'suggest','in':'query','schema':{'type':'boolean'}},{'name':'limit','in':'query','schema':{'type':'integer'}},{'name':'offset','in':'query','schema':{'type':'integer'}}])
+    elif path=='/studies/{study_id}/questions' and method=='get':
+     params.append({'name':'view','in':'query','schema':{'type':'string','enum':['preview']},'description':'Use preview for answer-neutral composition. Omitted view is legacy full-key access requiring prior explicit advance knowledge.'})
     elif path=='/catalog/questions':
      params.extend([{'name':'q','in':'query','schema':{'type':'string'}},{'name':'language','in':'query','schema':{'type':'string'}},{'name':'origin','in':'query','schema':{'type':'string'}},{'name':'limit','in':'query','schema':{'type':'integer'}}])
     elif path=='/attempts' and method=='get':
@@ -1198,6 +1225,12 @@ def rust_certifications(repo):
      body={'required':True,'content':{'application/json':{'schema':{'$ref':'#/components/schemas/Certifications_StartGenerationInput'}}}}
     elif path=='/studies/{study_id}/questions' and method=='post':
      body={'required':True,'content':{'application/json':{'schema':{'$ref':'#/components/schemas/Certifications_CreateQuestionInput'}}}}
+    elif path in ('/studies/{study_id}/draft-adoption','/studies/{study_id}/finalization') and method=='post':
+     body={'required':True,'content':{'application/json':{'schema':{'$ref':'#/components/schemas/Certifications_VersionDecision'}}}}
+    elif path=='/studies/{study_id}/questions/{question_id}/answer-reveal' and method=='post':
+     body={'required':True,'content':{'application/json':{'schema':{'$ref':'#/components/schemas/Certifications_RevealAnswerInput'}}}}
+    elif path=='/studies/{study_id}/questions/reuse' and method=='post':
+     body={'required':True,'content':{'application/json':{'schema':{'$ref':'#/components/schemas/Certifications_ReuseQuestionsInput'}}}}
     elif path=='/studies/{study_id}/questions/import' and method=='post':
      body={'required':True,'content':{'application/json':{'schema':{'$ref':'#/components/schemas/Certifications_CsvImportBody'}}}}
     elif path=='/studies/{study_id}/questions/{question_id}' and method=='patch':
@@ -1248,7 +1281,7 @@ def rust_certifications(repo):
     else:
      schema_map={
       ('/studies','get'):{'$ref':'#/components/schemas/Certifications_StudyHistoryPage'},
-      ('/studies','post'):{'type':'object','properties':{'study':{'$ref':'#/components/schemas/Certifications_StudySummary'}}},
+      ('/studies','post'):{'$ref':'#/components/schemas/Certifications_StudySummary'},
       ('/studies/prepared','post'):{'$ref':'#/components/schemas/Certifications_StudyDetail'},
       ('/studies/{study_id}','get'):{'$ref':'#/components/schemas/Certifications_StudyDetail'},
       ('/studies/{study_id}','patch'):{'$ref':'#/components/schemas/Certifications_StudySummary'},
@@ -1262,7 +1295,12 @@ def rust_certifications(repo):
       ('/generations/{job_id}','get'):{'$ref':'#/components/schemas/Certifications_GenerationJobSummary'},
       ('/generations/{job_id}/stop','post'):{'$ref':'#/components/schemas/Certifications_GenerationJobSummary'},
       ('/generations/{job_id}/resume','post'):{'$ref':'#/components/schemas/Certifications_GenerationJobSummary'},
-      ('/studies/{study_id}/questions','get'):{'type':'object','properties':{'questions':{'type':'array','items':{'$ref':'#/components/schemas/Certifications_AuthorQuestion'}}}},
+      ('/studies/{study_id}/questions','get'):{'type':'object','required':['items'],'properties':{'items':{'type':'array','items':{'oneOf':[{'$ref':'#/components/schemas/Certifications_AuthorQuestionPreview'},{'$ref':'#/components/schemas/Certifications_AuthorQuestion'}]}}}},
+      ('/studies/{study_id}/questions/{question_id}','get'):{'$ref':'#/components/schemas/Certifications_AuthorQuestion'},
+      ('/studies/{study_id}/questions/{question_id}/answer-reveal','post'):{'$ref':'#/components/schemas/Certifications_AuthorQuestion'},
+      ('/studies/{study_id}/questions/reuse','post'):{'$ref':'#/components/schemas/Certifications_ReuseQuestionsResult'},
+      ('/studies/{study_id}/draft-adoption','post'):{'$ref':'#/components/schemas/Certifications_QuizLifecycle'},
+      ('/studies/{study_id}/finalization','post'):{'$ref':'#/components/schemas/Certifications_QuizLifecycle'},
       ('/studies/{study_id}/questions','post'):{'$ref':'#/components/schemas/Certifications_AuthorQuestion'},
       ('/studies/{study_id}/questions/import','post'):{'$ref':'#/components/schemas/Certifications_CsvImportResult'},
       ('/studies/{study_id}/questions/{question_id}','patch'):{'$ref':'#/components/schemas/Certifications_AuthorQuestion'},
@@ -1311,6 +1349,18 @@ def rust_certifications(repo):
      desc='Read only the authenticated account’s already issued certificates, including active and revoked records. Stable issued_at descending then id descending. This read never issues a certificate or confirms a holder name. No answers, internal account identifiers or private activity details are returned.'
      params=[{'name':'limit','in':'query','required':False,'schema':{'type':'integer','minimum':1,'maximum':50,'default':20}},{'name':'offset','in':'query','required':False,'schema':{'type':'integer','minimum':0,'default':0}}]
      responses['401']={'description':'Authentication required.'};responses['403']={'description':'Invalid or expired authenticated session.'}
+    if path in ('/studies/{study_id}/draft-adoption','/studies/{study_id}/finalization','/studies/{study_id}/questions/{question_id}/answer-reveal'):
+     desc={'/studies/{study_id}/draft-adoption':'Explicitly continue an owned ambiguous legacy draft. Requires the current quiz version (explicit null only for an empty legacy quiz). Preserves saved content, visibility and retention; finalized quizzes cannot be reopened.', '/studies/{study_id}/finalization':'Explicitly finish the current owned nonempty draft while retaining private/public visibility. Freezes the saved immutable version; creates no attempt and reveals no answers. Publication and Start consent remain separate decisions.', '/studies/{study_id}/questions/{question_id}/answer-reveal':'Explicitly acknowledge permanent practice-only eligibility before reading the selected draft answer key. Atomically records advance knowledge for the actor, quiz and exact immutable question version before returning AuthorQuestion. Does not disclose another question or affect another actor. Normal submitted results review is separate.'}[path]
+     responses.update({'401':{'description':'Signed-in session required.'},'403':{'description':'Caller does not own this study.'},'409':{'description':'quiz_not_editable, quiz_version_changed, question_version_changed or generation_in_progress: reload the owned current state.'},'410':{'description':'Abandoned study expired.'}})
+    if method=='get' and path in ('/studies/{study_id}/questions','/studies/{study_id}/questions/{question_id}'):
+     responses['428']={'description':'answer_reveal_confirmation_required: obtain explicit practice-only consent with answer-reveal before accessing draft keys. Preview remains answer-neutral.'}
+     responses['409']={'description':'quiz_not_editable or question_version_changed. Active quiz content is immutable.'}
+    if path=='/quizzes/{quiz_id}/attempts' and method=='post':
+     responses['409']={'description':'quiz_not_finalized: explicitly finish the draft before starting an attempt.'}
+    if path=='/studies/{study_id}/publication' and method=='post':
+     responses['409']={'description':'quiz_version_changed, generation_in_progress or immutable_quiz_metadata. Active private quizzes may publish only frozen content with title/tags omitted.'}
+    if path=='/attempts/{attempt_id}/certificate' and method=='post':
+     responses['403']={'description':'answer_knowledge_practice_only or retained legacy creator_practice_only. Existing issued/revoked records remain idempotently retrievable.'}
     deprecated=path=='/studies/{study_id}/questions/{question_id}/visual' and method=='post'
     operation('certifications',path,method,method.upper()+' '+path,desc,params,body,responses,str(f.relative_to(a.workspace))+':'+str(text[:match.start()].count('\n')+1),deprecated=deprecated)
  if ('/apps/certifications/v1/me/quizzes/{quiz_id}/statistics','get') not in seen:
@@ -1770,7 +1820,7 @@ if a.path_prefix:
 dangling=check_local_refs(result)
 if dangling:
  raise SystemExit('Dangling schema references found ('+str(len(dangling))+'): '+', '.join(dangling))
-rendered=json.dumps(result,indent=2,sort_keys=not bool(a.path_prefix))+'\n'
+rendered=json.dumps(result,indent=2,sort_keys=True)+'\n'
 if a.check:
  if not OUT.exists() or OUT.read_text()!=rendered:raise SystemExit('Central contracts differ from source; regenerate and review')
 else:OUT.write_text(rendered)

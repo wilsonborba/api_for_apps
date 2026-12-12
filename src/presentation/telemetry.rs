@@ -7,6 +7,16 @@ use crate::{
 pub fn route(path: &str) -> bool {
     path.starts_with("/apps/api/v1/telemetry/")
 }
+fn throttled() -> Response {
+    let mut response = detail(429, "Telemetry rate limit exceeded");
+    // The cache has no remaining-TTL accessor. A full existing window is a
+    // conservative upper bound; do not alter or reset the production bucket.
+    response.headers_mut().insert(
+        "retry-after",
+        model::RATE_WINDOW_SECONDS.to_string().parse().unwrap(),
+    );
+    response
+}
 pub async fn dispatch(
     s: &State,
     method: &Method,
@@ -32,11 +42,14 @@ pub async fn dispatch(
     let ip = model::client_ip(h, peer);
     match s
         .cache
-        .increment(&format!("ratelimit:tracking:{ip}"), 60)
+        .increment(
+            &format!("ratelimit:tracking:{ip}"),
+            model::RATE_WINDOW_SECONDS,
+        )
         .await
     {
         Ok(count) if count <= model::REQUESTS_PER_MINUTE => {}
-        Ok(_) => return detail(429, "Telemetry rate limit exceeded"),
+        Ok(_) => return throttled(),
         Err(_) => return detail(503, "Telemetry temporarily unavailable"),
     }
     let bytes = match to_bytes(body, model::MAX_BODY_BYTES).await {
@@ -81,9 +94,23 @@ pub async fn ingest(s: &State, kind: &str, h: &HeaderMap, bytes: &[u8], ip: &str
             .chars()
             .take(500)
             .collect::<String>();
+        let links = if value.app_id == "annotations" {
+            match crate::domain::services::instant_visit_links::context(
+                s,
+                h.get("x-instant-entries").and_then(|v| v.to_str().ok()),
+                user.as_deref(),
+            )
+            .await
+            {
+                Ok(v) => v,
+                Err(_) => return detail(503, "Private room association unavailable"),
+            }
+        } else {
+            None
+        };
         match s
             .db
-            .insert_event_batch(&value, user.as_deref(), ip, &agent)
+            .insert_event_batch_linked(&value, user.as_deref(), ip, &agent, links.as_ref())
             .await
         {
             Ok(count) => {
@@ -149,11 +176,14 @@ pub async fn legacy(
     let ip = model::client_ip(h, peer);
     match s
         .cache
-        .increment(&format!("ratelimit:tracking:{ip}"), 60)
+        .increment(
+            &format!("ratelimit:tracking:{ip}"),
+            model::RATE_WINDOW_SECONDS,
+        )
         .await
     {
         Ok(count) if count <= model::REQUESTS_PER_MINUTE => {}
-        Ok(_) => return detail(429, "Telemetry rate limit exceeded"),
+        Ok(_) => return throttled(),
         Err(_) => return detail(503, "Telemetry temporarily unavailable"),
     }
     let bytes = match to_bytes(body, model::MAX_BODY_BYTES).await {

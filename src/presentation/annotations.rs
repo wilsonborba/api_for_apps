@@ -6,6 +6,7 @@ use axum::{
     response::Response,
 };
 use futures_util::StreamExt;
+use serde_json::{Value, json};
 use std::{
     collections::HashMap,
     net::IpAddr,
@@ -41,10 +42,10 @@ impl Drop for InflightGuard {
     }
 }
 
-fn acquire_feedback_slot(account: &str, ip: &str) -> Option<InflightGuard> {
+fn acquire_feedback_slot(user_uuid_id: &str, ip: &str) -> Option<InflightGuard> {
     let map = FEEDBACK_INFLIGHT.get_or_init(|| Mutex::new(HashMap::new()));
     let mut guard = map.lock().unwrap_or_else(|e| e.into_inner());
-    let acct_key = format!("acct:{account}");
+    let acct_key = format!("acct:{user_uuid_id}");
     let ip_key = format!("ip:{ip}");
     let acct_count = guard.get(&acct_key).copied().unwrap_or(0);
     let ip_count = guard.get(&ip_key).copied().unwrap_or(0);
@@ -122,7 +123,7 @@ pub async fn forward(
     }
 
     let mut extra = HeaderMap::new();
-    let mut account_id = String::new();
+    let mut user_uuid_id = String::new();
     if is_admin {
         match auth::verify(s, incoming, method.as_str(), true).await {
             Ok(Some(user)) => {
@@ -138,12 +139,41 @@ pub async fn forward(
     } else if is_session {
         match auth::verify(s, incoming, method.as_str(), false).await {
             Ok(Some(user)) => {
-                account_id = user["user_uuid_id"].as_str().unwrap_or_default().to_owned();
+                user_uuid_id = user["user_uuid_id"].as_str().unwrap_or_default().to_owned();
                 if super::identity(s, &mut extra, &user).await.is_err() {
                     return super::detail(503, "Account information unavailable");
                 }
             }
             Ok(None) | Err(_) => return super::detail(401, "Authentication required"),
+        }
+    }
+
+    // Preserve public Instant access while assigning only a verified creator.
+    if is_public
+        && method == Method::PUT
+        && path.trim_start_matches('/').split('/').count() == 2
+        && path.starts_with("/instant/")
+    {
+        match auth::session(s, incoming).await {
+            Ok(Some(_)) => match auth::verify(s, incoming, "PUT", false).await {
+                Ok(Some(user)) => {
+                    if super::identity(s, &mut extra, &user).await.is_err() {
+                        return super::detail(503, "Account information unavailable");
+                    }
+                }
+                _ => return super::detail(403, "Invalid room creator session"),
+            },
+            Ok(None) => {}
+            Err(_) => return super::detail(503, "Session lookup unavailable"),
+        }
+    }
+    if method == Method::GET {
+        let segments: Vec<_> = path.trim_start_matches('/').split('/').collect();
+        if let ["me", "instant", code, "visitors"] = segments.as_slice() {
+            if let Some(generation) = incoming.get("x-room-expires-at") {
+                extra.insert("x-room-expires-at", generation.clone());
+            }
+            return super::instant_visitors::read(s, code, query, extra).await;
         }
     }
 
@@ -155,7 +185,7 @@ pub async fn forward(
         if let Ok(n) = s
             .cache
             .increment(
-                &format!("rl:annotations:feedback:user:{account_id}:60s"),
+                &format!("rl:annotations:feedback:user:{user_uuid_id}:60s"),
                 60,
             )
             .await
@@ -171,7 +201,7 @@ pub async fn forward(
         {
             return super::detail(429, "Rate limit exceeded");
         }
-        match acquire_feedback_slot(&account_id, &ip_str) {
+        match acquire_feedback_slot(&user_uuid_id, &ip_str) {
             Some(guard) => Some(guard),
             None => return super::detail(429, "Too many concurrent feedback requests"),
         }
@@ -236,12 +266,11 @@ pub async fn forward(
         base.trim_end_matches('/'),
         query.map(|q| format!("?{q}")).unwrap_or_default()
     );
-    let mut request = s.client.request(method.clone(), target).headers(headers);
-    if !sse && !model_download {
-        request = request.timeout(std::time::Duration::from_secs(300));
-    } else if model_download {
-        request = request.timeout(std::time::Duration::from_secs(3000));
-    }
+    let request = s
+        .client
+        .request(method.clone(), target)
+        .timeout(upstream_timeout(sse, model_download))
+        .headers(headers);
 
     let request = if upload {
         let mut received = 0usize;
@@ -278,10 +307,35 @@ pub async fn forward(
             result
                 .headers_mut()
                 .insert("cache-control", "no-store".parse().unwrap());
+            let parts: Vec<_> = path.trim_start_matches('/').split('/').collect();
+            if method == Method::GET
+                && result.status().is_success()
+                && let ["instant", code] = parts.as_slice()
+            {
+                if let Ok(mut value) = upstream.json::<Value>().await {
+                    if let Some(reference) =
+                        crate::domain::services::instant_visit_links::issue(s, code, &value)
+                    {
+                        value["visitor_reference"] = json!(reference);
+                    }
+                    result.headers_mut().remove("content-length");
+                    *result.body_mut() = Body::from(serde_json::to_vec(&value).unwrap());
+                    return result;
+                }
+                return super::detail(502, "Invalid room response");
+            }
             *result.body_mut() = Body::from_stream(upstream.bytes_stream());
             result
         }
         Err(_) => super::detail(502, "Annotations unavailable"),
+    }
+}
+
+fn upstream_timeout(sse: bool, model_download: bool) -> std::time::Duration {
+    if sse || model_download {
+        std::time::Duration::from_secs(3000)
+    } else {
+        std::time::Duration::from_secs(300)
     }
 }
 
@@ -340,6 +394,25 @@ mod tests {
         assert_eq!(
             client_ip("198.51.100.9".parse().unwrap(), &h).to_string(),
             "198.51.100.9"
+        );
+    }
+    #[test]
+    fn annotations_upstream_timeout_allows_long_sse_and_model_streams() {
+        assert_eq!(
+            upstream_timeout(true, false),
+            std::time::Duration::from_secs(3000)
+        );
+        assert_eq!(
+            upstream_timeout(false, true),
+            std::time::Duration::from_secs(3000)
+        );
+        assert_eq!(
+            upstream_timeout(true, true),
+            std::time::Duration::from_secs(3000)
+        );
+        assert_eq!(
+            upstream_timeout(false, false),
+            std::time::Duration::from_secs(300)
         );
     }
 }

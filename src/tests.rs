@@ -7285,3 +7285,302 @@ async fn instant_private_encrypted_generation_is_validated_once_and_expired_hint
     );
     server.abort();
 }
+
+#[test]
+fn certifications_distribution_routes_are_public_read_only() {
+    let settings = core::settings::Settings {
+        values: Arc::new(HashMap::new()),
+        defaults: Arc::new(serde_json::from_str(include_str!("core/defaults.json")).unwrap()),
+    };
+    for path in [
+        "/downloads/android",
+        "/downloads/android/apk",
+        "/downloads/linux-x64",
+        "/downloads/linux-x64/tar.gz",
+    ] {
+        assert!(settings.matches("PUBLIC_PROXY_ROUTES", "certifications", "GET", path));
+        assert!(!settings.matches("FORCE_AUTH_PROXY_ROUTES", "certifications", "GET", path));
+        for method in ["POST", "PUT", "PATCH", "DELETE"] {
+            assert!(!settings.matches("PUBLIC_PROXY_ROUTES", "certifications", method, path));
+        }
+    }
+    for path in ["/downloads/android/apk", "/downloads/linux-x64/tar.gz"] {
+        assert!(settings.matches("PUBLIC_PROXY_ROUTES", "certifications", "HEAD", path));
+    }
+    for path in [
+        "/downloads/android",
+        "/downloads/linux-x64",
+        "/downloads/windows",
+        "/admin/downloads/android",
+    ] {
+        assert!(!settings.matches("PUBLIC_PROXY_ROUTES", "certifications", "HEAD", path));
+    }
+}
+
+#[tokio::test]
+async fn certifications_native_handoff_accepts_only_android_and_linux() {
+    use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
+    let s = state().await;
+    let id = URL_SAFE_NO_PAD.encode([1_u8; 32]);
+    let challenge = URL_SAFE_NO_PAD.encode([2_u8; 32]);
+    for platform in ["android", "linux"] {
+        assert!(
+            domain::services::auth::handoff_request(
+                &s,
+                "certifications",
+                &json!({"handoff_id":id,"challenge":challenge,"platform":platform})
+            )
+            .unwrap()
+            .is_some()
+        );
+    }
+    for platform in ["ios", "ipados", "macos", "windows", "cli", ""] {
+        assert!(
+            domain::services::auth::handoff_request(
+                &s,
+                "certifications",
+                &json!({"handoff_id":id,"challenge":challenge,"platform":platform})
+            )
+            .is_err()
+        );
+    }
+}
+
+#[tokio::test]
+async fn certifications_public_download_boundary_does_not_require_or_forward_identity() {
+    use axum::{Router, extract::Request as Incoming, routing::any};
+    let upstream = Router::new().fallback(any(|request: Incoming| async move {
+        axum::Json(json!({"path":request.uri().path(),
+            "user":request.headers().get("x-uuid").is_some(),
+            "admin":request.headers().get("x-access-level").is_some()}))
+    }));
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let task = tokio::spawn(async move {
+        axum::serve(listener, upstream).await.unwrap();
+    });
+    let mut s = state().await;
+    Arc::make_mut(&mut s.settings.values).insert(
+        "CERTIFICATIONS_UPSTREAM".into(),
+        format!("http://{address}"),
+    );
+    for path in ["/downloads/android", "/downloads/linux-x64"] {
+        let (status, body) = call(
+            s.clone(),
+            "GET",
+            &format!("/apps/certifications/v1{path}"),
+            json!({}),
+            &[("x-uuid", "forged-user"), ("x-access-level", "1")],
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(body["path"], path);
+        assert_eq!(body["user"], false);
+        assert_eq!(body["admin"], false);
+    }
+    for path in ["/downloads/android/apk", "/downloads/linux-x64/tar.gz"] {
+        let (status, body) = call(
+            s.clone(),
+            "HEAD",
+            &format!("/apps/certifications/v1{path}"),
+            json!({}),
+            &[],
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(body, Value::Null);
+    }
+    for (method, path) in [
+        ("POST", "/downloads/android/apk"),
+        ("POST", "/admin/downloads/android"),
+        ("HEAD", "/downloads/android"),
+    ] {
+        assert_eq!(
+            call(
+                s.clone(),
+                method,
+                &format!("/apps/certifications/v1{path}"),
+                json!({}),
+                &[]
+            )
+            .await
+            .0,
+            StatusCode::FORBIDDEN
+        );
+    }
+    task.abort();
+}
+
+#[tokio::test]
+async fn reports_user_render_jobs_use_session_identity_and_mutation_csrf() {
+    use axum::{Router, extract::Request as Incoming, routing::any};
+    let upstream = Router::new().fallback(any(|request: Incoming| async move {
+        axum::Json(json!({
+            "path": request.uri().to_string(),
+            "uuid": request.headers().get("x-uuid").and_then(|v|v.to_str().ok()),
+            "level": request.headers().get("x-access-level").and_then(|v|v.to_str().ok()),
+            "project_admin": request.headers().get("x-project-admin").is_some(),
+            "service_key": request.headers().get("x-reports-service-key").is_some(),
+            "cookie": request.headers().get("cookie").is_some(),
+            "authorization": request.headers().get("authorization").is_some(),
+        }))
+    }));
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let server = tokio::spawn(async move { axum::serve(listener, upstream).await.unwrap() });
+    let mut s = state().await;
+    Arc::make_mut(&mut s.settings.values)
+        .insert("REPORTS_UPSTREAM".into(), format!("http://{address}"));
+    // A stale environment policy cannot turn these session-only routes public.
+    Arc::make_mut(&mut s.settings.values).insert(
+        "PUBLIC_PROXY_ROUTES".into(),
+        json!({"reports":{"POST":["/me/render_jobs"],"GET":["/me/*"]}}).to_string(),
+    );
+    let owner = "00000000-0000-4000-8000-000000000078";
+    s.cache
+        .set(
+            "exchange_auth_app:reports-user",
+            json!({"user_uuid_id":owner,"access_level":3,"csrf_token":"valid-csrf"}),
+            60,
+            false,
+        )
+        .await
+        .unwrap();
+    let base = "/apps/reports/v1/me/render_jobs";
+    for headers in [
+        vec![],
+        vec![("authorization", "test-admin"), ("x-uuid", "forged")],
+        vec![("cookie", "sid=reports-user; csrf=valid-csrf")],
+        vec![
+            ("cookie", "sid=reports-user; csrf=valid-csrf"),
+            ("authorization", "test-admin"),
+        ],
+        vec![
+            ("cookie", "sid=reports-user; csrf=valid-csrf"),
+            ("x-csrf-token", "wrong"),
+        ],
+    ] {
+        assert_eq!(
+            call(s.clone(), "POST", base, json!({}), &headers).await.0,
+            StatusCode::FORBIDDEN
+        );
+    }
+    for path in [
+        "/apps/reports/v1/me/../me/render_jobs",
+        "/apps/reports/v1/me/%2e%2e/me/render_jobs",
+        "/apps/reports/v1/me/../render_jobs/cleanup",
+    ] {
+        assert_eq!(
+            call(
+                s.clone(),
+                "POST",
+                path,
+                json!({}),
+                &[
+                    ("cookie", "sid=reports-user; csrf=valid-csrf"),
+                    ("authorization", "test-admin"),
+                    ("x-reports-service-key", "forged-service"),
+                ]
+            )
+            .await
+            .0,
+            StatusCode::BAD_REQUEST
+        );
+    }
+    let headers = [
+        ("cookie", "sid=reports-user; csrf=valid-csrf"),
+        ("x-csrf-token", "valid-csrf"),
+        ("x-uuid", "forged"),
+        ("x-access-level", "1"),
+        ("x-project-admin", "true"),
+        ("x-reports-service-key", "forged-service"),
+        ("authorization", "test-admin"),
+    ];
+    let (status, body) = call(
+        s.clone(),
+        "POST",
+        base,
+        json!({"source":{"project":"p","report":"r","dataset":"d"}}),
+        &headers,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["uuid"], owner);
+    assert_eq!(body["level"], "3");
+    for field in ["project_admin", "service_key", "cookie", "authorization"] {
+        assert_eq!(body[field], false, "{field}");
+    }
+    let item = format!("{base}/job-1");
+    let (status, body) = call(
+        s.clone(),
+        "GET",
+        &item,
+        json!({}),
+        &[("cookie", "sid=reports-user")],
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["uuid"], owner);
+    assert_eq!(
+        call(
+            s.clone(),
+            "DELETE",
+            &item,
+            json!({}),
+            &[("cookie", "sid=reports-user")]
+        )
+        .await
+        .0,
+        StatusCode::FORBIDDEN
+    );
+    let confirmed = format!("{item}?confirmed=true");
+    let (status, body) = call(s.clone(), "DELETE", &confirmed, json!({}), &headers).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["path"], "/me/render_jobs/job-1?confirmed=true");
+    assert_eq!(
+        call(s.clone(), "PUT", &item, json!({}), &headers).await.0,
+        StatusCode::METHOD_NOT_ALLOWED
+    );
+    assert_eq!(
+        call(
+            s.clone(),
+            "POST",
+            &format!("{base}/cleanup"),
+            json!({}),
+            &headers
+        )
+        .await
+        .0,
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        call(
+            s.clone(),
+            "POST",
+            "/apps/reports/v1/render_jobs/cleanup",
+            json!({}),
+            &[
+                ("cookie", "sid=reports-user; csrf=valid-csrf"),
+                ("x-csrf-token", "valid-csrf")
+            ]
+        )
+        .await
+        .0,
+        StatusCode::FORBIDDEN
+    );
+    // Existing operator access remains on its separate administrator route.
+    let (status, body) = call(
+        s,
+        "POST",
+        "/apps/reports/v1/render_jobs/cleanup",
+        json!({}),
+        &[
+            ("authorization", "test-admin"),
+            ("x-reports-service-key", "operator-fixture"),
+        ],
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["service_key"], true);
+    server.abort();
+}

@@ -56,7 +56,7 @@ pub async fn forward(
             .starts_with("/me/render_jobs");
     let mut headers = HeaderMap::new();
     for (k, v) in h {
-        if !blocked(k.as_str()) && !(user_reports_job && k.as_str() == "x-reports-service-key") {
+        if !(blocked(k.as_str()) || user_reports_job && k.as_str() == "x-reports-service-key") {
             headers.append(k.clone(), v.clone());
         }
     }

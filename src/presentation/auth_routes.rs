@@ -86,7 +86,7 @@ pub async fn handle(
         private_continuation(&mut result);
         return result;
     }
-    let v = match parse(&b) {
+    let mut v = match parse(&b) {
         Ok(v) => v,
         Err(r) => {
             return if path == "/apps/api/v1/exchange" {
@@ -96,6 +96,7 @@ pub async fn handle(
             };
         }
     };
+    super::validation::app_id_alias(&mut v);
     if path == "/apps/api/v1/exchange" && m == Method::POST {
         if let Some(action) = v.get("action") {
             let mut r = match action.as_str() {

@@ -19426,7 +19426,8 @@
               {
                 "type": "null"
               }
-            ]
+            ],
+            "description": "User jobs expire within 1 to 900 seconds."
           }
         },
         "required": [
@@ -56555,11 +56556,20 @@
               }
             }
           },
+          "400": {
+            "description": "Invalid template, source, filter, binding or size"
+          },
           "401": {
             "description": "User session required"
           },
           "403": {
             "description": "Source access denied"
+          },
+          "404": {
+            "description": "Source is missing or hidden"
+          },
+          "422": {
+            "description": "Invalid or unknown request field"
           },
           "429": {
             "description": "Four active jobs; Retry-After gives earliest expiry",
@@ -56572,8 +56582,8 @@
               }
             }
           },
-          "400": {
-            "description": "Invalid source, filter, template, dimensions, TTL, incomplete dataset, or dataset exceeds 1000 rows or 1 MiB."
+          "503": {
+            "description": "Storage unavailable"
           }
         },
         "security": [
@@ -56626,7 +56636,7 @@
             "source": "curl --request POST 'https://api.asodya.com/apps/reports/v1/me/render_jobs' \\\n  --cookie \"sid=<session>; csrf=<csrf>\" \\\n  --header \"X-CSRF-Token: <csrf>\" \\\n  --header \"Content-Type: application/json\" \\\n  --data '{\"template_id\": \"example\", \"template_version\": 1, \"source\": {\"project\": \"example\", \"report\": \"example\", \"dataset\": \"example\", \"filters\": {}, \"lang\": \"en\"}, \"mapping\": {}, \"config\": \"example\", \"width\": 1, \"height\": 1, \"scale\": 1, \"ttl_seconds\": 1}'"
           }
         ],
-        "x-source-tree-sha256": "9ae8976a799634e8972dc400078f6fb47e44dc5f67991ab6d6594ca657824bca"
+        "x-source-tree-sha256": "7af2dd29e96b175a18ba53fd7d3387e243cd1418fe26fd473af181e901406e71"
       }
     },
     "/apps/reports/v1/me/render_jobs/{job_id}": {
@@ -56687,6 +56697,9 @@
           },
           "409": {
             "description": "Save confirmation required"
+          },
+          "503": {
+            "description": "Storage unavailable"
           }
         },
         "security": [
@@ -56703,7 +56716,7 @@
             "source": "curl --request DELETE 'https://api.asodya.com/apps/reports/v1/me/render_jobs/{job_id}' \\\n  --cookie \"sid=<session>; csrf=<csrf>\" \\\n  --header \"X-CSRF-Token: <csrf>\""
           }
         ],
-        "x-source-tree-sha256": "9ae8976a799634e8972dc400078f6fb47e44dc5f67991ab6d6594ca657824bca"
+        "x-source-tree-sha256": "7af2dd29e96b175a18ba53fd7d3387e243cd1418fe26fd473af181e901406e71"
       },
       "get": {
         "operationId": "reports_get__me_render_jobs__job_id_",
@@ -56734,14 +56747,23 @@
               }
             }
           },
+          "400": {
+            "description": "Published template is unavailable"
+          },
           "401": {
             "description": "User session required"
           },
+          "403": {
+            "description": "Source access revoked"
+          },
           "404": {
-            "description": "Missing, expired or not owned"
+            "description": "Missing, hidden, expired or not owned"
           },
           "409": {
-            "description": "source_changed: the current authorized source no longer matches the captured fields and rows, or now exceeds the full-source limits."
+            "description": "source_changed: prepare a new authorized snapshot"
+          },
+          "503": {
+            "description": "Storage unavailable"
           }
         },
         "security": [
@@ -56758,7 +56780,7 @@
             "source": "curl --request GET 'https://api.asodya.com/apps/reports/v1/me/render_jobs/{job_id}' \\\n  --cookie \"sid=<session>; csrf=<csrf>\""
           }
         ],
-        "x-source-tree-sha256": "9ae8976a799634e8972dc400078f6fb47e44dc5f67991ab6d6594ca657824bca"
+        "x-source-tree-sha256": "7af2dd29e96b175a18ba53fd7d3387e243cd1418fe26fd473af181e901406e71"
       }
     }
   },

@@ -12,9 +12,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - *(certifications)* Register native clients and public app downloads ([`d741a4a`](https://github.com/wilsonborba/api_for_apps/commit/d741a4ad1ed0998195842dabaf32b06e66d5ebe9))
 - *(reports)* Proxy render jobs through verified user sessions ([`4446210`](https://github.com/wilsonborba/api_for_apps/commit/444621078f120722b127e7197cb84954cfbcb63a))
 
+### 🐛 Bug Fixes
+
+- *(reports)* Reject ambiguous render job proxy paths ([`4cf0fb9`](https://github.com/wilsonborba/api_for_apps/commit/4cf0fb93e073af85d13e26658a43632f3f5cf667))
+
 ### ⚙️ Miscellaneous Tasks
 
 - *(gitflow)* Back-merge v1.5.7 into feature/main ([`9121f54`](https://github.com/wilsonborba/api_for_apps/commit/9121f5490d8e25a8c42806b0e661ed90ab31daf6))
+- *(release)* Prepare Gateway v1.6.0 candidate ([`48a02c9`](https://github.com/wilsonborba/api_for_apps/commit/48a02c9c9c6b6b0d69409b8e0c4bf7bdb0ced424))
 ## [1.5.7] - 2026-12-12
 
 ### 🐛 Bug Fixes

@@ -5,6 +5,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.5.7] - 2026-12-12
+
+- Apply the 3000-second upstream timeout to Annotations SSE streams alongside model downloads instead of falling back to the 20-second default client timeout. Existing Ask Cortex, feedback, upload, and authentication boundaries are unchanged.
+
 ## [1.5.6] - 2026-12-11
 
 - Existing telemetry throttling responses include a conservative Retry-After bound from the same configured rate window. Allowed browser origins can read this nonsecret response header; bucket keys, limits and trust boundaries are unchanged.

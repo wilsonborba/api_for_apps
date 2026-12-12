@@ -3692,10 +3692,36 @@
         "type": "object"
       },
       "Certifications_PrepareVisualJobInput": {
+        "type": "object",
         "properties": {
+          "template_id": {
+            "type": "string"
+          },
+          "template_version": {
+            "type": "integer"
+          },
+          "mapping": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
           "config": {
-            "additionalProperties": true,
-            "type": "object"
+            "type": "object",
+            "additionalProperties": true
+          },
+          "width": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "height": {
             "anyOf": [
@@ -3707,22 +3733,6 @@
               }
             ]
           },
-          "mapping": {
-            "additionalProperties": {
-              "items": {
-                "type": "string"
-              },
-              "type": "array"
-            },
-            "type": "object"
-          },
-          "rows": {
-            "items": {
-              "additionalProperties": true,
-              "type": "object"
-            },
-            "type": "array"
-          },
           "scale": {
             "anyOf": [
               {
@@ -3732,12 +3742,6 @@
                 "type": "null"
               }
             ]
-          },
-          "template_id": {
-            "type": "string"
-          },
-          "template_version": {
-            "type": "integer"
           },
           "ttl_seconds": {
             "anyOf": [
@@ -3749,15 +3753,8 @@
               }
             ]
           },
-          "width": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ]
+          "source": {
+            "$ref": "#/components/schemas/Certifications_ReportRenderSource"
           }
         },
         "required": [
@@ -3765,9 +3762,9 @@
           "template_version",
           "mapping",
           "config",
-          "rows"
+          "source"
         ],
-        "type": "object"
+        "additionalProperties": false
       },
       "Certifications_PreparedSourceRef": {
         "additionalProperties": false,
@@ -3854,6 +3851,7 @@
         "type": "object"
       },
       "Certifications_PreparedVisualJobResult": {
+        "type": "object",
         "properties": {
           "question_id": {
             "type": "string"
@@ -3869,8 +3867,7 @@
           "question_id",
           "question_version_id",
           "render_job"
-        ],
-        "type": "object"
+        ]
       },
       "Certifications_ProvenanceGroupStats": {
         "properties": {
@@ -4366,38 +4363,10 @@
         "type": "object"
       },
       "Certifications_RenderJobDescriptor": {
+        "type": "object",
         "properties": {
-          "config": {
-            "additionalProperties": true,
-            "type": "object"
-          },
-          "expires_at": {
-            "type": "integer"
-          },
-          "height": {
-            "type": "integer"
-          },
           "job_id": {
             "type": "string"
-          },
-          "mapping": {
-            "additionalProperties": {
-              "items": {
-                "type": "string"
-              },
-              "type": "array"
-            },
-            "type": "object"
-          },
-          "rows": {
-            "items": {
-              "additionalProperties": true,
-              "type": "object"
-            },
-            "type": "array"
-          },
-          "scale": {
-            "type": "integer"
           },
           "template_id": {
             "type": "string"
@@ -4405,8 +4374,43 @@
           "template_version": {
             "type": "integer"
           },
+          "mapping": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "config": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          },
           "width": {
             "type": "integer"
+          },
+          "height": {
+            "type": "integer"
+          },
+          "scale": {
+            "type": "integer"
+          },
+          "expires_at": {
+            "type": "integer"
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FieldInfo"
+            }
           }
         },
         "required": [
@@ -4419,9 +4423,9 @@
           "width",
           "height",
           "scale",
-          "expires_at"
-        ],
-        "type": "object"
+          "expires_at",
+          "fields"
+        ]
       },
       "Certifications_ReviewedQuestion": {
         "properties": {
@@ -11385,6 +11389,7 @@
         "type": "object"
       },
       "DeleteRenderJobOutcome": {
+        "type": "object",
         "properties": {
           "deleted": {
             "type": "boolean"
@@ -11396,8 +11401,7 @@
         "required": [
           "deleted",
           "job_id"
-        ],
-        "type": "object"
+        ]
       },
       "DeleteRenderJobQuery": {
         "properties": {
@@ -12773,7 +12777,30 @@
         "type": "object"
       },
       "FieldInfo": {
+        "type": "object",
         "properties": {
+          "name": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "decimals": {
             "anyOf": [
               {
@@ -12783,6 +12810,9 @@
                 "type": "null"
               }
             ]
+          },
+          "missing_means": {
+            "type": "string"
           },
           "denominator_field": {
             "anyOf": [
@@ -12803,31 +12833,6 @@
                 "type": "null"
               }
             ]
-          },
-          "label": {
-            "type": "string"
-          },
-          "missing_means": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "role": {
-            "type": "string"
-          },
-          "type": {
-            "type": "string"
-          },
-          "unit": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
           }
         },
         "required": [
@@ -12835,8 +12840,7 @@
           "label",
           "type",
           "role"
-        ],
-        "type": "object"
+        ]
       },
       "FieldSemantics": {
         "properties": {
@@ -15946,38 +15950,10 @@
         "type": "object"
       },
       "RenderJob": {
+        "type": "object",
         "properties": {
-          "config": {},
-          "created_at": {
-            "type": "integer"
-          },
-          "expires_at": {
-            "type": "integer"
-          },
-          "height": {
-            "type": "integer"
-          },
           "job_id": {
             "type": "string"
-          },
-          "mapping": {
-            "additionalProperties": {
-              "items": {
-                "type": "string"
-              },
-              "type": "array"
-            },
-            "type": "object"
-          },
-          "originating_scope": {
-            "type": "string"
-          },
-          "rows": {
-            "items": {},
-            "type": "array"
-          },
-          "scale": {
-            "type": "integer"
           },
           "status": {
             "type": "string"
@@ -15991,7 +15967,36 @@
           "visual": {
             "type": "string"
           },
+          "mapping": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "config": {},
+          "rows": {
+            "type": "array",
+            "items": {}
+          },
+          "originating_scope": {
+            "type": "string"
+          },
           "width": {
+            "type": "integer"
+          },
+          "height": {
+            "type": "integer"
+          },
+          "scale": {
+            "type": "integer"
+          },
+          "created_at": {
+            "type": "integer"
+          },
+          "expires_at": {
             "type": "integer"
           }
         },
@@ -16010,8 +16015,7 @@
           "scale",
           "created_at",
           "expires_at"
-        ],
-        "type": "object"
+        ]
       },
       "ReplaceDatasetInput": {
         "properties": {
@@ -19195,6 +19199,265 @@
           "order_by"
         ],
         "type": "object"
+      },
+      "Certifications_ReleaseReceipt": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "metadata": {
+            "$ref": "#/components/schemas/Certifications_AppReleaseMetadata"
+          }
+        },
+        "required": [
+          "id",
+          "active",
+          "metadata"
+        ]
+      },
+      "Certifications_AppReleaseMetadata": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "version": {
+            "type": "string"
+          },
+          "build_number": {
+            "type": "integer"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "size_bytes": {
+            "type": "integer"
+          },
+          "download_url": {
+            "type": "string"
+          },
+          "filename": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "build_number",
+          "sha256",
+          "size_bytes",
+          "download_url",
+          "filename"
+        ]
+      },
+      "Certifications_RegisterReleaseInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "version": {
+            "type": "string"
+          },
+          "build_number": {
+            "type": "integer"
+          },
+          "sha256": {
+            "type": "string"
+          },
+          "size_bytes": {
+            "type": "integer"
+          },
+          "fsm_ref": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "build_number",
+          "sha256",
+          "size_bytes",
+          "fsm_ref"
+        ]
+      },
+      "RenderJobSource": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string"
+          },
+          "report": {
+            "type": "string"
+          },
+          "dataset": {
+            "type": "string"
+          },
+          "filters": {
+            "type": "object",
+            "maxProperties": 32,
+            "additionalProperties": {
+              "type": "string",
+              "maxLength": 2048
+            },
+            "description": "Complete f.<field> filter keys, unchanged from the dataset query."
+          },
+          "lang": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "en",
+                  "pt-BR",
+                  "th"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "project",
+          "report",
+          "dataset"
+        ],
+        "additionalProperties": false
+      },
+      "Certifications_ReportRenderSource": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "project": {
+            "type": "string"
+          },
+          "report": {
+            "type": "string"
+          },
+          "dataset": {
+            "type": "string"
+          },
+          "filters": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Complete f.<field> filter query keys."
+          },
+          "lang": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "en",
+                  "pt-BR",
+                  "th"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "project",
+          "report",
+          "dataset"
+        ]
+      },
+      "CreateUserRenderJobInput": {
+        "type": "object",
+        "properties": {
+          "template_id": {
+            "type": "string"
+          },
+          "template_version": {
+            "type": "integer"
+          },
+          "source": {
+            "$ref": "#/components/schemas/RenderJobSource"
+          },
+          "mapping": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "config": {},
+          "width": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "height": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scale": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ttl_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "User jobs expire within 1 to 900 seconds."
+          }
+        },
+        "required": [
+          "template_id",
+          "template_version",
+          "source",
+          "mapping"
+        ],
+        "additionalProperties": false
+      },
+      "UserRenderJobResponse": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/RenderJob"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "fields": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/FieldInfo"
+                }
+              }
+            },
+            "required": [
+              "fields"
+            ]
+          }
+        ]
       }
     },
     "securitySchemes": {
@@ -19213,7 +19476,7 @@
   "info": {
     "description": "Central English documentation for authentication, support, telemetry and every registered application. Documentation is public. Operation permissions remain enforced. All contracts and explanatory content are owned by api_for_apps. Source discovery never fetches downstream OpenAPI documents. Backends receive x-display-name only when account identity is attached and a first or last name exists. The value joins nonblank stored first and last names with one space and percent-encodes their UTF-8 bytes. Decode once with a UTF-8 percent decoder, not a form decoder. Client-sent copies are removed on all proxy routes. No route or setting is added.",
     "title": "Asodya Application Gateway API",
-    "version": "1.5.7"
+    "version": "1.6.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -32487,101 +32750,6 @@
         "x-source-tree-sha256": "2aa0115335ab76c3f5a4bd89d41f1ce767586954cd16a36e36962582227608ba"
       }
     },
-    "/apps/certifications/v1/studies/{study_id}/questions/{question_id}/visual_jobs": {
-      "post": {
-        "description": "POST /studies/{study_id}/questions/{question_id}/visual_jobs. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nCertifications v2 service. Public routes serve catalog quizzes, reusable questions and certificate verification; /studies/*, /generations/*, /attempts/* and /me/* require a signed-in session; /admin/* and /logs/stream require administrator access.",
-        "operationId": "certifications_post__studies__study_id__questions__question_id__visual_jobs",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "study_id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "question_id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "description": "Required for cookie-authenticated mutation requests. Must equal the csrf cookie and session token. Administrative API-key calls bypass CSRF.",
-            "in": "header",
-            "name": "X-CSRF-Token",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Certifications_PrepareVisualJobInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Certifications_PreparedVisualJobResult"
-                }
-              }
-            },
-            "description": "Prepared visual render job descriptor."
-          },
-          "401": {
-            "description": "Authentication required."
-          },
-          "403": {
-            "description": "require_owner: caller does not own this study or question."
-          },
-          "404": {
-            "description": "Study or question not found."
-          },
-          "409": {
-            "description": "quiz_already_published or reused_question_immutable."
-          },
-          "410": {
-            "description": "study_expired: elapsed draft or expired study."
-          },
-          "422": {
-            "description": "invalid_dimensions, scale, or ttl."
-          },
-          "503": {
-            "description": "Reports service unavailable or render job preparation failed."
-          }
-        },
-        "security": [
-          {
-            "SessionCookie": []
-          }
-        ],
-        "summary": "POST /studies/{study_id}/questions/{question_id}/visual_jobs",
-        "tags": [
-          "certifications"
-        ],
-        "x-access-level": "session",
-        "x-codeSamples": [
-          {
-            "label": "cURL",
-            "lang": "Shell",
-            "source": "curl --request POST 'https://api.asodya.com/apps/certifications/v1/studies/{study_id}/questions/{question_id}/visual_jobs' \\\n  --cookie \"sid=<session>; csrf=<csrf>\" \\\n  --header \"X-CSRF-Token: <csrf>\" \\\n  --header \"Content-Type: application/json\" \\\n  --data '{\"template_id\": \"example\", \"template_version\": 1, \"mapping\": {}, \"config\": {}, \"rows\": [], \"width\": 1, \"height\": 1, \"scale\": 1, \"ttl_seconds\": 1}'"
-          }
-        ],
-        "x-source": "certifications_api/lib/presentation/authoring.rs:41",
-        "x-source-tree-sha256": "2aa0115335ab76c3f5a4bd89d41f1ce767586954cd16a36e36962582227608ba"
-      }
-    },
     "/apps/certifications/v1/studies/{study_id}/questions/{question_id}/visuals": {
       "post": {
         "description": "POST /studies/{study_id}/questions/{question_id}/visuals. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nCertifications v2 service. Public routes serve catalog quizzes, reusable questions and certificate verification; /studies/*, /generations/*, /attempts/* and /me/* require a signed-in session; /admin/* and /logs/stream require administrator access.",
@@ -37362,7 +37530,7 @@
     },
     "/apps/cortex/v1/remote/sessions": {
       "get": {
-        "description": "List the authenticated owner’s Remote Control sessions. Each session includes nullable `chat_session_id`, the currently bound CLI-origin chat when one is selected; a null value means no chat is bound.",
+        "description": "List the authenticated owner\u2019s Remote Control sessions. Each session includes nullable `chat_session_id`, the currently bound CLI-origin chat when one is selected; a null value means no chat is bound.",
         "operationId": "cortex_get__remote_sessions",
         "parameters": [],
         "responses": {
@@ -55834,6 +56002,785 @@
         },
         "x-source": "api_for_apps/src/presentation/annotations.rs",
         "x-access-level": "session"
+      }
+    },
+    "/apps/certifications/v1/admin/downloads/{platform}": {
+      "post": {
+        "operationId": "certifications_post__admin_downloads__platform_",
+        "tags": [
+          "certifications"
+        ],
+        "summary": "Stage app release",
+        "description": "Stage app release. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. Administrative access is required before execution. Use the administrative credential or an authorized administrator session. Mutable session requests require CSRF validation.\n\nAdministrator-only release management. Registration verifies the referenced package and leaves it inactive. Activation rechecks integrity before changing the active pointer.",
+        "parameters": [
+          {
+            "name": "platform",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Required for cookie-authenticated mutation requests. Must equal the csrf cookie and session token. Administrative API-key calls bypass CSRF."
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Verified release receipt.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Certifications_ReleaseReceipt"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "AdminKey": []
+          }
+        ],
+        "x-source": "certifications_api/lib/presentation/app_downloads.rs:25",
+        "x-access-level": "administrator",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Certifications_RegisterReleaseInput"
+              }
+            }
+          }
+        },
+        "x-codeSamples": [
+          {
+            "lang": "Shell",
+            "label": "cURL",
+            "source": "curl --request POST 'https://api.asodya.com/apps/certifications/v1/admin/downloads/{platform}' \\\n  --cookie \"sid=<session>; csrf=<csrf>\" \\\n  --header \"X-CSRF-Token: <csrf>\" \\\n  --header \"Content-Type: application/json\" \\\n  --data '{\"version\": \"example\", \"build_number\": 1, \"sha256\": \"example\", \"size_bytes\": 1, \"fsm_ref\": \"example\"}'"
+          }
+        ],
+        "x-source-tree-sha256": "8a25699c4447a533de0ed24366d4b5840e5b935a808302b2636342dfea78859c"
+      }
+    },
+    "/apps/certifications/v1/admin/downloads/{platform}/{id}/activate": {
+      "post": {
+        "operationId": "certifications_post__admin_downloads__platform___id__activate",
+        "tags": [
+          "certifications"
+        ],
+        "summary": "Activate verified app release",
+        "description": "Activate verified app release. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. Administrative access is required before execution. Use the administrative credential or an authorized administrator session. Mutable session requests require CSRF validation.\n\nAdministrator-only release management. Registration verifies the referenced package and leaves it inactive. Activation rechecks integrity before changing the active pointer.",
+        "parameters": [
+          {
+            "name": "platform",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Required for cookie-authenticated mutation requests. Must equal the csrf cookie and session token. Administrative API-key calls bypass CSRF."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Verified release receipt.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Certifications_ReleaseReceipt"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "AdminKey": []
+          }
+        ],
+        "x-source": "certifications_api/lib/presentation/app_downloads.rs:26",
+        "x-access-level": "administrator",
+        "x-codeSamples": [
+          {
+            "lang": "Shell",
+            "label": "cURL",
+            "source": "curl --request POST 'https://api.asodya.com/apps/certifications/v1/admin/downloads/{platform}/{id}/activate' \\\n  --cookie \"sid=<session>; csrf=<csrf>\" \\\n  --header \"X-CSRF-Token: <csrf>\""
+          }
+        ],
+        "x-source-tree-sha256": "8a25699c4447a533de0ed24366d4b5840e5b935a808302b2636342dfea78859c"
+      }
+    },
+    "/apps/certifications/v1/downloads/android": {
+      "get": {
+        "operationId": "certifications_get__downloads_android",
+        "tags": [
+          "certifications"
+        ],
+        "summary": "Read android release metadata",
+        "description": "Read android release metadata. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nOnly these two platform paths are public. The returned download_url uses the gateway API; package bytes remain in FSM behind the backend.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Current approved release metadata. No FSM reference or credential is exposed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Certifications_AppReleaseMetadata"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No active release exists for this platform."
+          }
+        },
+        "security": [],
+        "x-source": "certifications_api/lib/presentation/app_downloads.rs:22",
+        "x-access-level": "public",
+        "x-codeSamples": [
+          {
+            "lang": "Shell",
+            "label": "cURL",
+            "source": "curl --request GET 'https://api.asodya.com/apps/certifications/v1/downloads/android'"
+          }
+        ],
+        "x-source-tree-sha256": "8a25699c4447a533de0ed24366d4b5840e5b935a808302b2636342dfea78859c"
+      }
+    },
+    "/apps/certifications/v1/downloads/android/apk": {
+      "get": {
+        "operationId": "certifications_get__downloads_android_apk",
+        "tags": [
+          "certifications"
+        ],
+        "summary": "Download approved Android APK",
+        "description": "Download approved Android APK. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nPublic read-only API proxy. GET streams verified FSM bytes; HEAD has no body. Package metadata and activation are managed separately by an administrator.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Approved package bytes.",
+            "headers": {
+              "Content-Length": {
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Quoted SHA-256 digest."
+              }
+            },
+            "content": {
+              "application/vnd.android.package-archive": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No active release exists."
+          },
+          "503": {
+            "description": "FSM content is unavailable or fails integrity verification."
+          }
+        },
+        "security": [],
+        "x-source": "certifications_api/lib/presentation/app_downloads.rs:23",
+        "x-access-level": "public",
+        "x-codeSamples": [
+          {
+            "lang": "Shell",
+            "label": "cURL",
+            "source": "curl --request GET 'https://api.asodya.com/apps/certifications/v1/downloads/android/apk'"
+          }
+        ],
+        "x-source-tree-sha256": "8a25699c4447a533de0ed24366d4b5840e5b935a808302b2636342dfea78859c"
+      },
+      "head": {
+        "operationId": "certifications_head__downloads_android_apk",
+        "tags": [
+          "certifications"
+        ],
+        "summary": "Download approved Android APK",
+        "description": "Download approved Android APK. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nPublic read-only API proxy. GET streams verified FSM bytes; HEAD has no body. Package metadata and activation are managed separately by an administrator.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Package headers without a response body.",
+            "headers": {
+              "Content-Length": {
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Quoted SHA-256 digest."
+              }
+            }
+          },
+          "404": {
+            "description": "No active release exists."
+          },
+          "503": {
+            "description": "FSM content is unavailable or fails integrity verification."
+          }
+        },
+        "security": [],
+        "x-source": "certifications_api/lib/presentation/app_downloads.rs:23",
+        "x-access-level": "public",
+        "x-codeSamples": [
+          {
+            "lang": "Shell",
+            "label": "cURL",
+            "source": "curl --request HEAD 'https://api.asodya.com/apps/certifications/v1/downloads/android/apk'"
+          }
+        ],
+        "x-source-tree-sha256": "8a25699c4447a533de0ed24366d4b5840e5b935a808302b2636342dfea78859c"
+      }
+    },
+    "/apps/certifications/v1/downloads/linux-x64": {
+      "get": {
+        "operationId": "certifications_get__downloads_linux_x64",
+        "tags": [
+          "certifications"
+        ],
+        "summary": "Read linux-x64 release metadata",
+        "description": "Read linux-x64 release metadata. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nOnly these two platform paths are public. The returned download_url uses the gateway API; package bytes remain in FSM behind the backend.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Current approved release metadata. No FSM reference or credential is exposed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Certifications_AppReleaseMetadata"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No active release exists for this platform."
+          }
+        },
+        "security": [],
+        "x-source": "certifications_api/lib/presentation/app_downloads.rs:22",
+        "x-access-level": "public",
+        "x-codeSamples": [
+          {
+            "lang": "Shell",
+            "label": "cURL",
+            "source": "curl --request GET 'https://api.asodya.com/apps/certifications/v1/downloads/linux-x64'"
+          }
+        ],
+        "x-source-tree-sha256": "8a25699c4447a533de0ed24366d4b5840e5b935a808302b2636342dfea78859c"
+      }
+    },
+    "/apps/certifications/v1/downloads/linux-x64/tar.gz": {
+      "get": {
+        "operationId": "certifications_get__downloads_linux_x64_tar_gz",
+        "tags": [
+          "certifications"
+        ],
+        "summary": "Download approved Linux x64 archive",
+        "description": "Download approved Linux x64 archive. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nPublic read-only API proxy. GET streams verified FSM bytes; HEAD has no body. Package metadata and activation are managed separately by an administrator.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Approved package bytes.",
+            "headers": {
+              "Content-Length": {
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Quoted SHA-256 digest."
+              }
+            },
+            "content": {
+              "application/gzip": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No active release exists."
+          },
+          "503": {
+            "description": "FSM content is unavailable or fails integrity verification."
+          }
+        },
+        "security": [],
+        "x-source": "certifications_api/lib/presentation/app_downloads.rs:24",
+        "x-access-level": "public",
+        "x-codeSamples": [
+          {
+            "lang": "Shell",
+            "label": "cURL",
+            "source": "curl --request GET 'https://api.asodya.com/apps/certifications/v1/downloads/linux-x64/tar.gz'"
+          }
+        ],
+        "x-source-tree-sha256": "8a25699c4447a533de0ed24366d4b5840e5b935a808302b2636342dfea78859c"
+      },
+      "head": {
+        "operationId": "certifications_head__downloads_linux_x64_tar_gz",
+        "tags": [
+          "certifications"
+        ],
+        "summary": "Download approved Linux x64 archive",
+        "description": "Download approved Linux x64 archive. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nPublic read-only API proxy. GET streams verified FSM bytes; HEAD has no body. Package metadata and activation are managed separately by an administrator.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Package headers without a response body.",
+            "headers": {
+              "Content-Length": {
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Quoted SHA-256 digest."
+              }
+            }
+          },
+          "404": {
+            "description": "No active release exists."
+          },
+          "503": {
+            "description": "FSM content is unavailable or fails integrity verification."
+          }
+        },
+        "security": [],
+        "x-source": "certifications_api/lib/presentation/app_downloads.rs:24",
+        "x-access-level": "public",
+        "x-codeSamples": [
+          {
+            "lang": "Shell",
+            "label": "cURL",
+            "source": "curl --request HEAD 'https://api.asodya.com/apps/certifications/v1/downloads/linux-x64/tar.gz'"
+          }
+        ],
+        "x-source-tree-sha256": "8a25699c4447a533de0ed24366d4b5840e5b935a808302b2636342dfea78859c"
+      }
+    },
+    "/apps/certifications/v1/studies/{study_id}/questions/{question_id}/visual_jobs": {
+      "post": {
+        "operationId": "certifications_post__studies__study_id__questions__question_id__visual_jobs",
+        "tags": [
+          "certifications"
+        ],
+        "summary": "POST /studies/{study_id}/questions/{question_id}/visual_jobs",
+        "description": "POST /studies/{study_id}/questions/{question_id}/visual_jobs. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nCertifications v2 service. Public routes serve catalog quizzes, reusable questions and certificate verification; /studies/*, /generations/*, /attempts/* and /me/* require a signed-in session; /admin/* and /logs/stream require administrator access.",
+        "parameters": [
+          {
+            "name": "study_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "question_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Required for cookie-authenticated mutation requests. Must equal the csrf cookie and session token. Administrative API-key calls bypass CSRF."
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Prepared visual render job descriptor.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Certifications_PreparedVisualJobResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "require_owner: caller does not own this study or question."
+          },
+          "404": {
+            "description": "Study or question not found."
+          },
+          "409": {
+            "description": "quiz_already_published or reused_question_immutable."
+          },
+          "410": {
+            "description": "study_expired: elapsed draft or expired study."
+          },
+          "422": {
+            "description": "invalid_dimensions, scale, or ttl."
+          },
+          "503": {
+            "description": "Reports service unavailable or render job preparation failed."
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "x-source": "certifications_api/lib/presentation/authoring.rs:41",
+        "x-access-level": "session",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Certifications_PrepareVisualJobInput"
+              }
+            }
+          }
+        },
+        "x-codeSamples": [
+          {
+            "lang": "Shell",
+            "label": "cURL",
+            "source": "curl --request POST 'https://api.asodya.com/apps/certifications/v1/studies/{study_id}/questions/{question_id}/visual_jobs' \\\n  --cookie \"sid=<session>; csrf=<csrf>\" \\\n  --header \"X-CSRF-Token: <csrf>\" \\\n  --header \"Content-Type: application/json\" \\\n  --data '{\"template_id\": \"example\", \"template_version\": 1, \"mapping\": {}, \"config\": {}, \"width\": 1, \"height\": 1, \"scale\": 1, \"ttl_seconds\": 1, \"source\": {\"project\": \"example\", \"report\": \"example\", \"dataset\": \"example\", \"filters\": {}, \"lang\": \"en\"}}'"
+          }
+        ],
+        "x-source-tree-sha256": "8a25699c4447a533de0ed24366d4b5840e5b935a808302b2636342dfea78859c"
+      }
+    },
+    "/apps/reports/v1/me/render_jobs": {
+      "post": {
+        "operationId": "reports_post__me_render_jobs",
+        "tags": [
+          "reports"
+        ],
+        "summary": "POST /me/render_jobs",
+        "description": "POST /me/render_jobs. This operation belongs to reports. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nOwner-scoped render job The caller must have a real user session. Client identity, administrator and Reports service headers cannot replace this session. Source access is checked before create and read; other users and legacy administrator jobs are not exposed through this route. There is no user cleanup operation.",
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Must match the csrf cookie and this user session. An administrative key does not bypass this check."
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Owner-scoped render job",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserRenderJobResponse"
+                },
+                "example": "example"
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid template, source, filter, binding or size"
+          },
+          "401": {
+            "description": "User session required"
+          },
+          "403": {
+            "description": "Source access denied"
+          },
+          "404": {
+            "description": "Source is missing or hidden"
+          },
+          "422": {
+            "description": "Invalid or unknown request field"
+          },
+          "429": {
+            "description": "Four active jobs; Retry-After gives earliest expiry",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds until the earliest active job expires."
+              }
+            }
+          },
+          "503": {
+            "description": "Storage unavailable"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "x-source": "reports/engine/src/presentation/api/server.rs:287",
+        "x-access-level": "session",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateUserRenderJobInput"
+              },
+              "example": {
+                "template_id": "published-template-id",
+                "template_version": 1,
+                "source": {
+                  "project": "example-project",
+                  "report": "example-report",
+                  "dataset": "example-dataset",
+                  "filters": {
+                    "f.region": "west"
+                  },
+                  "lang": "en"
+                },
+                "mapping": {
+                  "x": [
+                    "category"
+                  ],
+                  "y": [
+                    "value"
+                  ]
+                },
+                "config": {},
+                "width": 800,
+                "height": 480,
+                "scale": 2,
+                "ttl_seconds": 900
+              }
+            }
+          }
+        },
+        "x-codeSamples": [
+          {
+            "lang": "Shell",
+            "label": "cURL",
+            "source": "curl --request POST 'https://api.asodya.com/apps/reports/v1/me/render_jobs' \\\n  --cookie \"sid=<session>; csrf=<csrf>\" \\\n  --header \"X-CSRF-Token: <csrf>\" \\\n  --header \"Content-Type: application/json\" \\\n  --data '{\"template_id\": \"example\", \"template_version\": 1, \"source\": {\"project\": \"example\", \"report\": \"example\", \"dataset\": \"example\", \"filters\": {}, \"lang\": \"en\"}, \"mapping\": {}, \"config\": \"example\", \"width\": 1, \"height\": 1, \"scale\": 1, \"ttl_seconds\": 1}'"
+          }
+        ],
+        "x-source-tree-sha256": "7af2dd29e96b175a18ba53fd7d3387e243cd1418fe26fd473af181e901406e71"
+      }
+    },
+    "/apps/reports/v1/me/render_jobs/{job_id}": {
+      "delete": {
+        "operationId": "reports_delete__me_render_jobs__job_id_",
+        "tags": [
+          "reports"
+        ],
+        "summary": "DELETE /me/render_jobs/{job_id}",
+        "description": "DELETE /me/render_jobs/{job_id}. This operation belongs to reports. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nDurable save confirmed The caller must have a real user session. Client identity, administrator and Reports service headers cannot replace this session. Source access is checked before create and read; other users and legacy administrator jobs are not exposed through this route. There is no user cleanup operation.",
+        "parameters": [
+          {
+            "name": "confirmed",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Must match the csrf cookie and this user session. An administrative key does not bypass this check."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Owned job discarded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeleteRenderJobOutcome"
+                },
+                "example": {
+                  "deleted": true,
+                  "job_id": "example"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "User session required"
+          },
+          "404": {
+            "description": "Missing, expired or not owned"
+          },
+          "409": {
+            "description": "Save confirmation required"
+          },
+          "503": {
+            "description": "Storage unavailable"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "x-source": "reports/engine/src/presentation/api/server.rs:288",
+        "x-access-level": "session",
+        "x-codeSamples": [
+          {
+            "lang": "Shell",
+            "label": "cURL",
+            "source": "curl --request DELETE 'https://api.asodya.com/apps/reports/v1/me/render_jobs/{job_id}' \\\n  --cookie \"sid=<session>; csrf=<csrf>\" \\\n  --header \"X-CSRF-Token: <csrf>\""
+          }
+        ],
+        "x-source-tree-sha256": "7af2dd29e96b175a18ba53fd7d3387e243cd1418fe26fd473af181e901406e71"
+      },
+      "get": {
+        "operationId": "reports_get__me_render_jobs__job_id_",
+        "tags": [
+          "reports"
+        ],
+        "summary": "GET /me/render_jobs/{job_id}",
+        "description": "GET /me/render_jobs/{job_id}. This operation belongs to reports. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nOwned job after source access check The caller must have a real user session. Client identity, administrator and Reports service headers cannot replace this session. Source access is checked before create and read; other users and legacy administrator jobs are not exposed through this route. There is no user cleanup operation.",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Owned job after source access check",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserRenderJobResponse"
+                },
+                "example": "example"
+              }
+            }
+          },
+          "400": {
+            "description": "Published template is unavailable"
+          },
+          "401": {
+            "description": "User session required"
+          },
+          "403": {
+            "description": "Source access revoked"
+          },
+          "404": {
+            "description": "Missing, hidden, expired or not owned"
+          },
+          "409": {
+            "description": "source_changed: prepare a new authorized snapshot"
+          },
+          "503": {
+            "description": "Storage unavailable"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "x-source": "reports/engine/src/presentation/api/server.rs:288",
+        "x-access-level": "session",
+        "x-codeSamples": [
+          {
+            "lang": "Shell",
+            "label": "cURL",
+            "source": "curl --request GET 'https://api.asodya.com/apps/reports/v1/me/render_jobs/{job_id}' \\\n  --cookie \"sid=<session>; csrf=<csrf>\""
+          }
+        ],
+        "x-source-tree-sha256": "7af2dd29e96b175a18ba53fd7d3387e243cd1418fe26fd473af181e901406e71"
       }
     }
   },

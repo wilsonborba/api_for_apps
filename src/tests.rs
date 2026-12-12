@@ -7584,3 +7584,65 @@ async fn reports_user_render_jobs_use_session_identity_and_mutation_csrf() {
     assert_eq!(body["service_key"], true);
     server.abort();
 }
+
+#[tokio::test]
+async fn certifications_earned_collection_requires_and_forwards_real_session_owner() {
+    use axum::{Router, extract::Request as Incoming, routing::any};
+    let upstream = Router::new().fallback(any(|request: Incoming| async move {
+        let uuid = request
+            .headers()
+            .get("x-uuid")
+            .and_then(|v| v.to_str().ok())
+            .unwrap_or("")
+            .to_owned();
+        axum::Json(json!({"uuid":uuid,"path":request.uri().path()}))
+    }));
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let task = tokio::spawn(async move { axum::serve(listener, upstream).await.unwrap() });
+    let mut s = state().await;
+    Arc::make_mut(&mut s.settings.values).insert(
+        "CERTIFICATIONS_UPSTREAM".into(),
+        format!("http://{address}"),
+    );
+    assert!(s.settings.matches(
+        "FORCE_AUTH_PROXY_ROUTES",
+        "certifications",
+        "GET",
+        "/me/certificates"
+    ));
+    assert!(!s.settings.matches(
+        "PUBLIC_PROXY_ROUTES",
+        "certifications",
+        "GET",
+        "/me/certificates"
+    ));
+    let (status, _) = call(
+        s.clone(),
+        "GET",
+        "/apps/certifications/v1/me/certificates",
+        json!({}),
+        &[("x-uuid", "forged")],
+    )
+    .await;
+    assert_eq!(status, 403);
+    s.db.insert(
+        "defaultdb_user",
+        &json!({"id":91,"uuid_id":"earned-owner","first_name":"Fixture","last_name":"Owner"}),
+    )
+    .await
+    .unwrap();
+    s.cache.set("exchange_auth_app:earned-session",json!({"user_id":91,"user_uuid_id":"earned-owner","access_level":3,"is_project_admin":false}),60,false).await.unwrap();
+    let (status, body) = call(
+        s.clone(),
+        "GET",
+        "/apps/certifications/v1/me/certificates?limit=1&offset=0",
+        json!({}),
+        &[("cookie", "sid=earned-session"), ("x-uuid", "forged")],
+    )
+    .await;
+    assert_eq!(status, 200);
+    assert_eq!(body["uuid"], "earned-owner");
+    assert_eq!(body["path"], "/me/certificates");
+    task.abort();
+}

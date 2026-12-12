@@ -245,6 +245,16 @@ async fn handle(
         }
         let suffix = format!("/{}", rest.trim_start_matches('/'));
         let decoded = percent_encoding::percent_decode_str(&suffix).decode_utf8_lossy();
+        // URL clients normalize dot segments before forwarding. Refuse those aliases
+        // for job routes so policy checks and the upstream target cannot disagree.
+        if app == "reports"
+            && decoded.split('/').any(|segment| segment == "render_jobs")
+            && decoded
+                .split('/')
+                .any(|segment| matches!(segment, "." | ".."))
+        {
+            return detail(400, "Invalid render job path");
+        }
         let reports_user_job = app == "reports"
             && (decoded == "/me/render_jobs" || decoded.starts_with("/me/render_jobs/"));
         if reports_user_job {

@@ -7465,6 +7465,28 @@ async fn reports_user_render_jobs_use_session_identity_and_mutation_csrf() {
             StatusCode::FORBIDDEN
         );
     }
+    for path in [
+        "/apps/reports/v1/me/../me/render_jobs",
+        "/apps/reports/v1/me/%2e%2e/me/render_jobs",
+        "/apps/reports/v1/me/../render_jobs/cleanup",
+    ] {
+        assert_eq!(
+            call(
+                s.clone(),
+                "POST",
+                path,
+                json!({}),
+                &[
+                    ("cookie", "sid=reports-user; csrf=valid-csrf"),
+                    ("authorization", "test-admin"),
+                    ("x-reports-service-key", "forged-service"),
+                ]
+            )
+            .await
+            .0,
+            StatusCode::BAD_REQUEST
+        );
+    }
     let headers = [
         ("cookie", "sid=reports-user; csrf=valid-csrf"),
         ("x-csrf-token", "valid-csrf"),

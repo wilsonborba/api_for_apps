@@ -102,6 +102,12 @@ def operation(app,path,method,summary,description,params,body,responses,source,w
  for param in re.findall(r'\{(\w+)\}',full):
   if not any(p['name']==param and p['in']=='path' for p in op['parameters']):op['parameters'].append({'name':param,'in':'path','required':True,'schema':{'type':'string'}})
  if level!='public' and method.lower() in ('post','put','patch','delete'):op['parameters'].append({'name':'X-CSRF-Token','in':'header','required':False,'schema':{'type':'string'},'description':'Required for cookie-authenticated mutation requests. Must equal the csrf cookie and session token. Administrative API-key calls bypass CSRF.'})
+ if app=='reports' and path.startswith('/me/render_jobs'):
+  op['description']+=' The caller must have a real user session. Client identity, administrator and Reports service headers cannot replace this session. Source access is checked before create and read; other users and legacy administrator jobs are not exposed through this route. There is no user cleanup operation.'
+  for parameter in op['parameters']:
+   if parameter.get('name')=='X-CSRF-Token':
+    parameter['required']=True
+    parameter['description']='Must match the csrf cookie and this user session. An administrative key does not bypass this check.'
  if body:op['requestBody']=body
  if ws:op['x-websocket']=True
  if unknown:op['x-discovery-gaps']=unknown;gaps.append({'path':full,'method':method,'gaps':unknown})
@@ -372,6 +378,11 @@ def rust_reports(repo):
  f=repo/'engine/src/presentation/api/server.rs'
  if not f.exists():return
  text=f.read_text();bindings={};source_texts=rust_models(repo);handlers={}
+ if any('pub struct UserRenderJobResponse' in text and '#[serde(flatten)]' in text for _,text in source_texts):
+  components['UserRenderJobResponse']={'allOf':[
+   {'$ref':'#/components/schemas/RenderJob'},
+   {'type':'object','properties':{'fields':{'type':'array','items':{'$ref':'#/components/schemas/FieldInfo'}}},'required':['fields']}
+  ]}
  for sf,st in source_texts:
   if '/presentation/api/' not in str(sf):continue
   for hm in re.finditer(r'pub async fn (\w+)\s*\((.*?)\)\s*->[^\{]+\{',st,re.S):handlers[hm.group(1)]=(hm.group(2),st[max(0,st.rfind('#[utoipa::path(',0,hm.start())):hm.start()])
@@ -417,6 +428,23 @@ def rust_reports(repo):
     elif not responses and full_path=='/me/items/{id}' and method=='delete':
      responses={'200':{'description':'Owner report item deleted.','content':{'application/json':{'schema':rust_schema('DeleteOwnerItemOutcome'),'example':example(rust_schema('DeleteOwnerItemOutcome'))}}},'401':{'description':'Unauthorized'},'403':{'description':'Forbidden'},'404':{'description':'Item not found'},'409':{'description':'Delete requires confirmation query (?confirm=true) when referenced'}}
     if not responses:unknown.append('Dynamic Rust response shape requires central review.')
+    if full_path.startswith('/me/render_jobs'):
+     if method=='get':responses.setdefault('409',{'description':'source_changed: the current authorized source no longer matches the captured fields and rows, or now exceeds the full-source limits.'})
+     if method=='post':
+      responses.setdefault('429',{'description':'Four active user jobs; wait until the earliest expiry.'})['headers']={'Retry-After':{'schema':{'type':'integer'},'description':'Seconds until the earliest active job expires.'}}
+      responses.setdefault('400',{'description':'Invalid source, filter, template, dimensions, TTL, incomplete dataset, or dataset exceeds 1000 rows or 1 MiB.'})
+      if 'CreateUserRenderJobInput' in components:components['CreateUserRenderJobInput']['additionalProperties']=False
+      if body:
+       body['content']['application/json']['example']={
+        'template_id':'published-template-id','template_version':1,
+        'source':{'project':'example-project','report':'example-report','dataset':'example-dataset','filters':{'f.region':'west'},'lang':'en'},
+        'mapping':{'x':['category'],'y':['value']},'config':{},'width':800,'height':480,'scale':2,'ttl_seconds':900
+       }
+      if 'RenderJobSource' in components:
+       components['RenderJobSource']['additionalProperties']=False
+       properties=components['RenderJobSource'].setdefault('properties',{})
+       properties['lang']={'anyOf':[{'type':'string','enum':['en','pt-BR','th']},{'type':'null'}]}
+       properties['filters']={'type':'object','maxProperties':32,'additionalProperties':{'type':'string','maxLength':2048},'description':'Complete f.<field> filter keys, unchanged from the dataset query.'}
     operation('reports',full_path,method,summary_match.group(1) if summary_match else method.upper()+' '+path,desc_match.group(1) if desc_match else 'Reports operation discovered directly from route registration and handler source.',params,body,responses or None,str(f.relative_to(a.workspace))+':'+str(text[:pos].count('\n')+1),unknown=unknown)
 
 def rust_annotations(repo):
@@ -928,6 +956,22 @@ def rust_certifications(repo):
   },
   'required':['template_id','template_version','mapping','config','rows']
  }
+ authoring_source=(repo/'lib/domain/authoring.rs').read_text()
+ user_visual_source=re.search(r'pub struct PrepareVisualJobInput\s*\{([^}]+)\}',authoring_source,re.S)
+ if user_visual_source and re.search(r'pub source\s*:',user_visual_source[1]):
+  components['Certifications_ReportRenderSource']={
+   'type':'object','additionalProperties':False,
+   'properties':{
+    'project':{'type':'string'},'report':{'type':'string'},'dataset':{'type':'string'},
+    'filters':{'type':'object','additionalProperties':{'type':'string'},'description':'Complete f.<field> filter query keys.'},
+    'lang':{'anyOf':[{'type':'string','enum':['en','pt-BR','th']},{'type':'null'}]}
+   },'required':['project','report','dataset']
+  }
+  prepare=components['Certifications_PrepareVisualJobInput']
+  prepare['additionalProperties']=False
+  prepare['properties'].pop('rows',None)
+  prepare['properties']['source']={'$ref':'#/components/schemas/Certifications_ReportRenderSource'}
+  prepare['required']=[key for key in prepare['required'] if key!='rows']+['source']
  components['Certifications_RenderJobDescriptor']={
   'type':'object',
   'properties':{
@@ -1037,6 +1081,11 @@ def rust_certifications(repo):
     'template_definition':{'type':'object','additionalProperties':True}
    }
   }
+ reports_source=(repo/'lib/dal/reports.rs').read_text()
+ render_descriptor=re.search(r'pub struct RenderJobDescriptor\s*\{([^}]+)\}',reports_source,re.S)
+ if render_descriptor and re.search(r'pub fields\s*:',render_descriptor[1]):
+  components['Certifications_RenderJobDescriptor']['properties']['fields']={'type':'array','items':{'$ref':'#/components/schemas/FieldInfo'}}
+  if 'fields' not in components['Certifications_RenderJobDescriptor']['required']:components['Certifications_RenderJobDescriptor']['required'].append('fields')
  desc='Certifications v2 service. Public routes serve catalog quizzes, reusable questions and certificate verification; /studies/*, /generations/*, /attempts/* and /me/* require a signed-in session; /admin/* and /logs/stream require administrator access.'
  for f in sorted((repo/'lib/presentation').glob('*.rs')):
   text=f.read_text()
@@ -1694,7 +1743,7 @@ if a.path_prefix:
  scoped=copy.deepcopy(previous)
  scoped.setdefault('paths',{})
  scoped['paths']={path:ops for path,ops in scoped['paths'].items() if not selected(path)}
- scoped['paths'].update({path:ops for path,ops in result['paths'].items() if selected(path)})
+ scoped['paths'].update({path:dict(sorted(ops.items())) for path,ops in result['paths'].items() if selected(path)})
  required=set(component_refs({path:ops for path,ops in result['paths'].items() if selected(path)}))
  pending=list(required)
  while pending:
@@ -1702,7 +1751,7 @@ if a.path_prefix:
   if name in result['components']['schemas']:
    for ref in component_refs(result['components']['schemas'][name]):
     if ref not in required:required.add(ref);pending.append(ref)
- for name in required:
+ for name in sorted(required):
   if name in result['components']['schemas']:
    scoped.setdefault('components',{}).setdefault('schemas',{})[name]=result['components']['schemas'][name]
  scoped['x-discovery-gaps']=[gap for gap in previous.get('x-discovery-gaps',[]) if not selected(gap.get('path',''))]+[gap for gap in result.get('x-discovery-gaps',[]) if selected(gap.get('path',''))]

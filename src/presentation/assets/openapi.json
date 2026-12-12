@@ -2780,6 +2780,39 @@
         ],
         "type": "object"
       },
+      "Certifications_AppReleaseMetadata": {
+        "additionalProperties": false,
+        "properties": {
+          "build_number": {
+            "type": "integer"
+          },
+          "download_url": {
+            "type": "string"
+          },
+          "filename": {
+            "type": "string"
+          },
+          "sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "type": "string"
+          },
+          "size_bytes": {
+            "type": "integer"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "build_number",
+          "sha256",
+          "size_bytes",
+          "download_url",
+          "filename"
+        ],
+        "type": "object"
+      },
       "Certifications_AttemptHistoryItem": {
         "properties": {
           "attempt_sequence": {
@@ -3086,6 +3119,96 @@
         ],
         "type": "object"
       },
+      "Certifications_AuthorQuestionPreview": {
+        "additionalProperties": false,
+        "properties": {
+          "alternatives": {
+            "items": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "text": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "text"
+                  ],
+                  "type": "object"
+                }
+              ]
+            },
+            "type": "array"
+          },
+          "id": {
+            "type": "string"
+          },
+          "language": {
+            "type": "string"
+          },
+          "origin": {
+            "type": "string"
+          },
+          "origin_quiz_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "origin_quiz_version_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "prompt": {
+            "type": "string"
+          },
+          "source_scope": {
+            "type": "string"
+          },
+          "version_id": {
+            "type": "string"
+          },
+          "version_num": {
+            "type": "integer"
+          },
+          "visuals": {
+            "items": {
+              "$ref": "#/components/schemas/Certifications_QuestionVisual"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "version_id",
+          "version_num",
+          "language",
+          "origin",
+          "source_scope",
+          "prompt",
+          "alternatives",
+          "visuals"
+        ],
+        "type": "object"
+      },
       "Certifications_AvailableStudyTag": {
         "properties": {
           "label": {
@@ -3193,19 +3316,53 @@
         ],
         "type": "object"
       },
-      "Certifications_CertificateRecord": {
-        "type": "object",
+      "Certifications_CertificatePage": {
         "properties": {
-          "id": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Certifications_CertificateRecord"
+            },
+            "type": "array"
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "offset": {
+            "type": "integer"
+          },
+          "total": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "type": "object"
+      },
+      "Certifications_CertificateRecord": {
+        "properties": {
+          "attempt_id": {
             "type": "string"
           },
-          "verification_code": {
+          "holder_name": {
             "type": "string"
           },
           "holder_public_id": {
             "type": "string"
           },
-          "holder_name": {
+          "id": {
+            "type": "string"
+          },
+          "image_url": {
+            "type": "string"
+          },
+          "issued_at": {
+            "type": "integer"
+          },
+          "pdf_url": {
             "type": "string"
           },
           "quiz_id": {
@@ -3214,23 +3371,8 @@
           "quiz_title": {
             "type": "string"
           },
-          "attempt_id": {
-            "type": "string"
-          },
-          "score_correct": {
-            "type": "integer"
-          },
-          "score_total": {
-            "type": "integer"
-          },
-          "status": {
-            "type": "string"
-          },
           "revocation_reason": {
             "type": "string"
-          },
-          "issued_at": {
-            "type": "integer"
           },
           "revoked_at": {
             "anyOf": [
@@ -3242,10 +3384,16 @@
               }
             ]
           },
-          "pdf_url": {
+          "score_correct": {
+            "type": "integer"
+          },
+          "score_total": {
+            "type": "integer"
+          },
+          "status": {
             "type": "string"
           },
-          "image_url": {
+          "verification_code": {
             "type": "string"
           }
         },
@@ -3264,7 +3412,8 @@
           "issued_at",
           "pdf_url",
           "image_url"
-        ]
+        ],
+        "type": "object"
       },
       "Certifications_CreateQuestionInput": {
         "properties": {
@@ -3517,6 +3666,16 @@
           "language": {
             "type": "string"
           },
+          "launch_intent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "queue_position": {
             "type": "integer"
           },
@@ -3692,36 +3851,11 @@
         "type": "object"
       },
       "Certifications_PrepareVisualJobInput": {
-        "type": "object",
+        "additionalProperties": false,
         "properties": {
-          "template_id": {
-            "type": "string"
-          },
-          "template_version": {
-            "type": "integer"
-          },
-          "mapping": {
-            "type": "object",
-            "additionalProperties": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
-            }
-          },
           "config": {
-            "type": "object",
-            "additionalProperties": true
-          },
-          "width": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "additionalProperties": true,
+            "type": "object"
           },
           "height": {
             "anyOf": [
@@ -3733,17 +3867,16 @@
               }
             ]
           },
-          "scale": {
-            "anyOf": [
-              {
-                "type": "integer"
+          "mapping": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
               },
-              {
-                "type": "null"
-              }
-            ]
+              "type": "array"
+            },
+            "type": "object"
           },
-          "ttl_seconds": {
+          "scale": {
             "anyOf": [
               {
                 "type": "integer"
@@ -3755,6 +3888,32 @@
           },
           "source": {
             "$ref": "#/components/schemas/Certifications_ReportRenderSource"
+          },
+          "template_id": {
+            "type": "string"
+          },
+          "template_version": {
+            "type": "integer"
+          },
+          "ttl_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "width": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -3764,7 +3923,7 @@
           "config",
           "source"
         ],
-        "additionalProperties": false
+        "type": "object"
       },
       "Certifications_PreparedSourceRef": {
         "additionalProperties": false,
@@ -3851,7 +4010,6 @@
         "type": "object"
       },
       "Certifications_PreparedVisualJobResult": {
-        "type": "object",
         "properties": {
           "question_id": {
             "type": "string"
@@ -3867,7 +4025,8 @@
           "question_id",
           "question_version_id",
           "render_job"
-        ]
+        ],
+        "type": "object"
       },
       "Certifications_ProvenanceGroupStats": {
         "properties": {
@@ -3967,8 +4126,34 @@
         "type": "object"
       },
       "Certifications_PublicQuestionPreview": {
+        "additionalProperties": false,
         "properties": {
-          "alternatives": {},
+          "alternatives": {
+            "items": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "text": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "text"
+                  ],
+                  "type": "object"
+                }
+              ]
+            },
+            "type": "array"
+          },
           "id": {
             "type": "string"
           },
@@ -4242,6 +4427,16 @@
       },
       "Certifications_PublishBody": {
         "properties": {
+          "expected_quiz_version_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "tags": {
             "anyOf": [
               {
@@ -4331,6 +4526,57 @@
         ],
         "type": "object"
       },
+      "Certifications_QuizLifecycle": {
+        "properties": {
+          "answer_knowledge_known": {
+            "type": "boolean"
+          },
+          "can_adopt_draft": {
+            "type": "boolean"
+          },
+          "can_edit": {
+            "type": "boolean"
+          },
+          "can_finalize": {
+            "type": "boolean"
+          },
+          "can_publish": {
+            "type": "boolean"
+          },
+          "quiz_id": {
+            "type": "string"
+          },
+          "quiz_lifecycle": {
+            "enum": [
+              "draft",
+              "active",
+              "legacy_unclassified"
+            ],
+            "type": "string"
+          },
+          "quiz_version_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "visibility": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "quiz_id",
+          "quiz_lifecycle",
+          "visibility",
+          "can_edit",
+          "can_finalize",
+          "can_adopt_draft",
+          "can_publish",
+          "answer_knowledge_known",
+          "quiz_version_id"
+        ],
+        "type": "object"
+      },
       "Certifications_QuotaMeter": {
         "properties": {
           "max_account_bytes": {
@@ -4362,11 +4608,92 @@
         ],
         "type": "object"
       },
-      "Certifications_RenderJobDescriptor": {
-        "type": "object",
+      "Certifications_RegisterReleaseInput": {
+        "additionalProperties": false,
         "properties": {
+          "build_number": {
+            "type": "integer"
+          },
+          "fsm_ref": {
+            "type": "string"
+          },
+          "sha256": {
+            "type": "string"
+          },
+          "size_bytes": {
+            "type": "integer"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "build_number",
+          "sha256",
+          "size_bytes",
+          "fsm_ref"
+        ],
+        "type": "object"
+      },
+      "Certifications_ReleaseReceipt": {
+        "properties": {
+          "active": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "metadata": {
+            "$ref": "#/components/schemas/Certifications_AppReleaseMetadata"
+          }
+        },
+        "required": [
+          "id",
+          "active",
+          "metadata"
+        ],
+        "type": "object"
+      },
+      "Certifications_RenderJobDescriptor": {
+        "properties": {
+          "config": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "expires_at": {
+            "type": "integer"
+          },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/FieldInfo"
+            },
+            "type": "array"
+          },
+          "height": {
+            "type": "integer"
+          },
           "job_id": {
             "type": "string"
+          },
+          "mapping": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": "object"
+          },
+          "rows": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "scale": {
+            "type": "integer"
           },
           "template_id": {
             "type": "string"
@@ -4374,43 +4701,8 @@
           "template_version": {
             "type": "integer"
           },
-          "mapping": {
-            "type": "object",
-            "additionalProperties": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
-            }
-          },
-          "config": {
-            "type": "object",
-            "additionalProperties": true
-          },
-          "rows": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "additionalProperties": true
-            }
-          },
           "width": {
             "type": "integer"
-          },
-          "height": {
-            "type": "integer"
-          },
-          "scale": {
-            "type": "integer"
-          },
-          "expires_at": {
-            "type": "integer"
-          },
-          "fields": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/FieldInfo"
-            }
           }
         },
         "required": [
@@ -4425,7 +4717,115 @@
           "scale",
           "expires_at",
           "fields"
-        ]
+        ],
+        "type": "object"
+      },
+      "Certifications_ReportRenderSource": {
+        "additionalProperties": false,
+        "properties": {
+          "dataset": {
+            "type": "string"
+          },
+          "filters": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Complete f.<field> filter query keys.",
+            "type": "object"
+          },
+          "lang": {
+            "anyOf": [
+              {
+                "enum": [
+                  "en",
+                  "pt-BR",
+                  "th"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "project": {
+            "type": "string"
+          },
+          "report": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "project",
+          "report",
+          "dataset"
+        ],
+        "type": "object"
+      },
+      "Certifications_ReuseQuestionsInput": {
+        "additionalProperties": false,
+        "properties": {
+          "question_version_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "question_version_ids"
+        ],
+        "type": "object"
+      },
+      "Certifications_ReuseQuestionsResult": {
+        "properties": {
+          "added_count": {
+            "type": "integer"
+          },
+          "already_present_count": {
+            "type": "integer"
+          },
+          "quiz_id": {
+            "type": "string"
+          },
+          "quiz_version_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "total_question_count": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "quiz_id",
+          "added_count",
+          "already_present_count",
+          "total_question_count"
+        ],
+        "type": "object"
+      },
+      "Certifications_RevealAnswerInput": {
+        "additionalProperties": false,
+        "properties": {
+          "acknowledge_practice_only": {
+            "const": true,
+            "type": "boolean"
+          },
+          "expected_version_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "expected_version_id",
+          "acknowledge_practice_only"
+        ],
+        "type": "object"
       },
       "Certifications_ReviewedQuestion": {
         "properties": {
@@ -4722,6 +5122,16 @@
           "language": {
             "type": "string"
           },
+          "launch_intent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "quiz_id": {
             "anyOf": [
               {
@@ -4829,8 +5239,64 @@
         ],
         "type": "object"
       },
+      "Certifications_StudyQuizLifecycle": {
+        "properties": {
+          "answer_knowledge_known": {
+            "type": "boolean"
+          },
+          "can_adopt_draft": {
+            "type": "boolean"
+          },
+          "can_edit": {
+            "type": "boolean"
+          },
+          "can_finalize": {
+            "type": "boolean"
+          },
+          "can_publish": {
+            "type": "boolean"
+          },
+          "quiz_lifecycle": {
+            "type": "string"
+          },
+          "quiz_version_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "quiz_lifecycle",
+          "can_edit",
+          "can_finalize",
+          "can_adopt_draft",
+          "can_publish",
+          "answer_knowledge_known"
+        ],
+        "type": "object"
+      },
       "Certifications_StudySummary": {
         "properties": {
+          "answer_knowledge_known": {
+            "type": "boolean"
+          },
+          "can_adopt_draft": {
+            "type": "boolean"
+          },
+          "can_edit": {
+            "type": "boolean"
+          },
+          "can_finalize": {
+            "type": "boolean"
+          },
+          "can_publish": {
+            "type": "boolean"
+          },
           "created_at": {
             "type": "integer"
           },
@@ -4850,8 +5316,32 @@
           "id": {
             "type": "string"
           },
+          "latest_generation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Certifications_GenerationJobSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "quiz_id": {
             "type": "string"
+          },
+          "quiz_lifecycle": {
+            "enum": [
+              "draft",
+              "active",
+              "legacy_unclassified"
+            ],
+            "type": "string"
+          },
+          "quiz_version_id": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "source_origin": {
             "type": "string"
@@ -4874,7 +5364,14 @@
           "status",
           "quiz_id",
           "created_at",
-          "updated_at"
+          "updated_at",
+          "quiz_lifecycle",
+          "can_edit",
+          "can_finalize",
+          "can_adopt_draft",
+          "can_publish",
+          "answer_knowledge_known",
+          "quiz_version_id"
         ],
         "type": "object"
       },
@@ -4984,6 +5481,16 @@
             ]
           },
           "correct_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "expected_version_id": {
             "anyOf": [
               {
                 "type": "string"
@@ -5214,6 +5721,21 @@
           "prepared_question_version_id",
           "result_question_version_id",
           "result_quiz_version_id"
+        ],
+        "type": "object"
+      },
+      "Certifications_VersionDecision": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_quiz_version_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "expected_quiz_version_id"
         ],
         "type": "object"
       },
@@ -10681,6 +11203,78 @@
         ],
         "type": "object"
       },
+      "CreateUserRenderJobInput": {
+        "additionalProperties": false,
+        "properties": {
+          "config": {},
+          "height": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "mapping": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": "object"
+          },
+          "scale": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source": {
+            "$ref": "#/components/schemas/RenderJobSource"
+          },
+          "template_id": {
+            "type": "string"
+          },
+          "template_version": {
+            "type": "integer"
+          },
+          "ttl_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "User jobs expire within 1 to 900 seconds."
+          },
+          "width": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "template_id",
+          "template_version",
+          "source",
+          "mapping"
+        ],
+        "type": "object"
+      },
       "D2Visual": {
         "properties": {
           "description": {
@@ -11389,7 +11983,6 @@
         "type": "object"
       },
       "DeleteRenderJobOutcome": {
-        "type": "object",
         "properties": {
           "deleted": {
             "type": "boolean"
@@ -11401,7 +11994,8 @@
         "required": [
           "deleted",
           "job_id"
-        ]
+        ],
+        "type": "object"
       },
       "DeleteRenderJobQuery": {
         "properties": {
@@ -12777,30 +13371,7 @@
         "type": "object"
       },
       "FieldInfo": {
-        "type": "object",
         "properties": {
-          "name": {
-            "type": "string"
-          },
-          "label": {
-            "type": "string"
-          },
-          "type": {
-            "type": "string"
-          },
-          "role": {
-            "type": "string"
-          },
-          "unit": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "decimals": {
             "anyOf": [
               {
@@ -12810,9 +13381,6 @@
                 "type": "null"
               }
             ]
-          },
-          "missing_means": {
-            "type": "string"
           },
           "denominator_field": {
             "anyOf": [
@@ -12833,6 +13401,31 @@
                 "type": "null"
               }
             ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "missing_means": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -12840,7 +13433,8 @@
           "label",
           "type",
           "role"
-        ]
+        ],
+        "type": "object"
       },
       "FieldSemantics": {
         "properties": {
@@ -15950,10 +16544,38 @@
         "type": "object"
       },
       "RenderJob": {
-        "type": "object",
         "properties": {
+          "config": {},
+          "created_at": {
+            "type": "integer"
+          },
+          "expires_at": {
+            "type": "integer"
+          },
+          "height": {
+            "type": "integer"
+          },
           "job_id": {
             "type": "string"
+          },
+          "mapping": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": "object"
+          },
+          "originating_scope": {
+            "type": "string"
+          },
+          "rows": {
+            "items": {},
+            "type": "array"
+          },
+          "scale": {
+            "type": "integer"
           },
           "status": {
             "type": "string"
@@ -15967,36 +16589,7 @@
           "visual": {
             "type": "string"
           },
-          "mapping": {
-            "type": "object",
-            "additionalProperties": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
-            }
-          },
-          "config": {},
-          "rows": {
-            "type": "array",
-            "items": {}
-          },
-          "originating_scope": {
-            "type": "string"
-          },
           "width": {
-            "type": "integer"
-          },
-          "height": {
-            "type": "integer"
-          },
-          "scale": {
-            "type": "integer"
-          },
-          "created_at": {
-            "type": "integer"
-          },
-          "expires_at": {
             "type": "integer"
           }
         },
@@ -16015,7 +16608,52 @@
           "scale",
           "created_at",
           "expires_at"
-        ]
+        ],
+        "type": "object"
+      },
+      "RenderJobSource": {
+        "additionalProperties": false,
+        "properties": {
+          "dataset": {
+            "type": "string"
+          },
+          "filters": {
+            "additionalProperties": {
+              "maxLength": 2048,
+              "type": "string"
+            },
+            "description": "Complete f.<field> filter keys, unchanged from the dataset query.",
+            "maxProperties": 32,
+            "type": "object"
+          },
+          "lang": {
+            "anyOf": [
+              {
+                "enum": [
+                  "en",
+                  "pt-BR",
+                  "th"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "project": {
+            "type": "string"
+          },
+          "report": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "project",
+          "report",
+          "dataset"
+        ],
+        "type": "object"
       },
       "ReplaceDatasetInput": {
         "properties": {
@@ -18711,6 +19349,27 @@
         ],
         "type": "object"
       },
+      "UserRenderJobResponse": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/RenderJob"
+          },
+          {
+            "properties": {
+              "fields": {
+                "items": {
+                  "$ref": "#/components/schemas/FieldInfo"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "fields"
+            ],
+            "type": "object"
+          }
+        ]
+      },
       "ValidationError": {
         "properties": {
           "error_type": {
@@ -19199,291 +19858,6 @@
           "order_by"
         ],
         "type": "object"
-      },
-      "Certifications_ReleaseReceipt": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "active": {
-            "type": "boolean"
-          },
-          "metadata": {
-            "$ref": "#/components/schemas/Certifications_AppReleaseMetadata"
-          }
-        },
-        "required": [
-          "id",
-          "active",
-          "metadata"
-        ]
-      },
-      "Certifications_AppReleaseMetadata": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "version": {
-            "type": "string"
-          },
-          "build_number": {
-            "type": "integer"
-          },
-          "sha256": {
-            "type": "string",
-            "pattern": "^[0-9a-f]{64}$"
-          },
-          "size_bytes": {
-            "type": "integer"
-          },
-          "download_url": {
-            "type": "string"
-          },
-          "filename": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "version",
-          "build_number",
-          "sha256",
-          "size_bytes",
-          "download_url",
-          "filename"
-        ]
-      },
-      "Certifications_RegisterReleaseInput": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "version": {
-            "type": "string"
-          },
-          "build_number": {
-            "type": "integer"
-          },
-          "sha256": {
-            "type": "string"
-          },
-          "size_bytes": {
-            "type": "integer"
-          },
-          "fsm_ref": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "version",
-          "build_number",
-          "sha256",
-          "size_bytes",
-          "fsm_ref"
-        ]
-      },
-      "RenderJobSource": {
-        "type": "object",
-        "properties": {
-          "project": {
-            "type": "string"
-          },
-          "report": {
-            "type": "string"
-          },
-          "dataset": {
-            "type": "string"
-          },
-          "filters": {
-            "type": "object",
-            "maxProperties": 32,
-            "additionalProperties": {
-              "type": "string",
-              "maxLength": 2048
-            },
-            "description": "Complete f.<field> filter keys, unchanged from the dataset query."
-          },
-          "lang": {
-            "anyOf": [
-              {
-                "type": "string",
-                "enum": [
-                  "en",
-                  "pt-BR",
-                  "th"
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "project",
-          "report",
-          "dataset"
-        ],
-        "additionalProperties": false
-      },
-      "Certifications_ReportRenderSource": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "project": {
-            "type": "string"
-          },
-          "report": {
-            "type": "string"
-          },
-          "dataset": {
-            "type": "string"
-          },
-          "filters": {
-            "type": "object",
-            "additionalProperties": {
-              "type": "string"
-            },
-            "description": "Complete f.<field> filter query keys."
-          },
-          "lang": {
-            "anyOf": [
-              {
-                "type": "string",
-                "enum": [
-                  "en",
-                  "pt-BR",
-                  "th"
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "project",
-          "report",
-          "dataset"
-        ]
-      },
-      "CreateUserRenderJobInput": {
-        "type": "object",
-        "properties": {
-          "template_id": {
-            "type": "string"
-          },
-          "template_version": {
-            "type": "integer"
-          },
-          "source": {
-            "$ref": "#/components/schemas/RenderJobSource"
-          },
-          "mapping": {
-            "type": "object",
-            "additionalProperties": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
-            }
-          },
-          "config": {},
-          "width": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "height": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "scale": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "ttl_seconds": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "User jobs expire within 1 to 900 seconds."
-          }
-        },
-        "required": [
-          "template_id",
-          "template_version",
-          "source",
-          "mapping"
-        ],
-        "additionalProperties": false
-      },
-      "UserRenderJobResponse": {
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/RenderJob"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "fields": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/components/schemas/FieldInfo"
-                }
-              }
-            },
-            "required": [
-              "fields"
-            ]
-          }
-        ]
-      },
-      "Certifications_CertificatePage": {
-        "type": "object",
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Certifications_CertificateRecord"
-            }
-          },
-          "total": {
-            "type": "integer"
-          },
-          "limit": {
-            "type": "integer"
-          },
-          "offset": {
-            "type": "integer"
-          }
-        },
-        "required": [
-          "items",
-          "total",
-          "limit",
-          "offset"
-        ]
       }
     },
     "securitySchemes": {
@@ -23490,6 +23864,147 @@
         ],
         "x-source": "annotations_api/lib/presentation/files.rs:34",
         "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
+      }
+    },
+    "/apps/annotations/v1/me/instant/{code}/manager": {
+      "get": {
+        "description": "Signed-in creator only. Room generation metadata is returned after authoritative ownership verification. Anonymous legacy rooms cannot be claimed. Expired rooms return 410.",
+        "operationId": "annotations_get_instant_manager",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{1,100}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current manager metadata."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Current room creator required."
+          },
+          "410": {
+            "description": "Room expired."
+          },
+          "422": {
+            "description": "Invalid filter or page."
+          },
+          "503": {
+            "description": "Existing telemetry storage unavailable."
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "Check current Instant room manager",
+        "tags": [
+          "annotations"
+        ],
+        "x-access-level": "session",
+        "x-source": "api_for_apps/src/presentation/annotations.rs"
+      }
+    },
+    "/apps/annotations/v1/me/instant/{code}/visitors": {
+      "get": {
+        "description": "Signed-in creator only, checked against the current room generation by the Annotations service before reading existing gateway telemetry. Filters exact room path and lifetime; excludes redacted room paths and other rooms. Masked email only. First/last activity are recorded observations, not exact entry/departure. Departure and viewing duration are unavailable. No collection mechanism is added.",
+        "operationId": "annotations_get_instant_visitors",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{1,100}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "default": 1,
+              "maximum": 10000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "account",
+            "schema": {
+              "default": "all",
+              "enum": [
+                "all",
+                "signed_in",
+                "anonymous"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "schema": {
+              "default": "newest",
+              "enum": [
+                "newest",
+                "oldest"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated existing records. items contain ip, entered_at, last_observed_at, departed_at:null, duration_minutes:null, observed_minutes, signed_in, masked_email, user_agent and locale; has_more indicates another page."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Current room creator required."
+          },
+          "410": {
+            "description": "Room expired."
+          },
+          "422": {
+            "description": "Invalid filter or page."
+          },
+          "503": {
+            "description": "Existing telemetry storage unavailable."
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "Read existing Instant visitor history",
+        "tags": [
+          "annotations"
+        ],
+        "x-access-level": "session",
+        "x-source": "api_for_apps/src/presentation/annotations.rs"
       }
     },
     "/apps/annotations/v1/me/model_downloads": {
@@ -28785,7 +29300,7 @@
           }
         ],
         "x-source": "certifications_api/lib/presentation/admin.rs:85",
-        "x-source-tree-sha256": "2aa0115335ab76c3f5a4bd89d41f1ce767586954cd16a36e36962582227608ba"
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
       }
     },
     "/apps/certifications/v1/admin/cleanup": {
@@ -28848,7 +29363,7 @@
           }
         ],
         "x-source": "certifications_api/lib/presentation/admin.rs:77",
-        "x-source-tree-sha256": "2aa0115335ab76c3f5a4bd89d41f1ce767586954cd16a36e36962582227608ba"
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
       }
     },
     "/apps/certifications/v1/admin/cleanup/{cleanup_id}/retry": {
@@ -28914,7 +29429,143 @@
           }
         ],
         "x-source": "certifications_api/lib/presentation/admin.rs:78",
-        "x-source-tree-sha256": "2aa0115335ab76c3f5a4bd89d41f1ce767586954cd16a36e36962582227608ba"
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
+      }
+    },
+    "/apps/certifications/v1/admin/downloads/{platform}": {
+      "post": {
+        "description": "Stage app release. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. Administrative access is required before execution. Use the administrative credential or an authorized administrator session. Mutable session requests require CSRF validation.\n\nAdministrator-only release management. Registration verifies the referenced package and leaves it inactive. Activation rechecks integrity before changing the active pointer.",
+        "operationId": "certifications_post__admin_downloads__platform_",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "platform",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Required for cookie-authenticated mutation requests. Must equal the csrf cookie and session token. Administrative API-key calls bypass CSRF.",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Certifications_RegisterReleaseInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Certifications_ReleaseReceipt"
+                }
+              }
+            },
+            "description": "Verified release receipt."
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "AdminKey": []
+          }
+        ],
+        "summary": "Stage app release",
+        "tags": [
+          "certifications"
+        ],
+        "x-access-level": "administrator",
+        "x-codeSamples": [
+          {
+            "label": "cURL",
+            "lang": "Shell",
+            "source": "curl --request POST 'https://api.asodya.com/apps/certifications/v1/admin/downloads/{platform}' \\\n  --cookie \"sid=<session>; csrf=<csrf>\" \\\n  --header \"X-CSRF-Token: <csrf>\" \\\n  --header \"Content-Type: application/json\" \\\n  --data '{\"version\": \"example\", \"build_number\": 1, \"sha256\": \"example\", \"size_bytes\": 1, \"fsm_ref\": \"example\"}'"
+          }
+        ],
+        "x-source": "certifications_api/lib/presentation/app_downloads.rs:25",
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
+      }
+    },
+    "/apps/certifications/v1/admin/downloads/{platform}/{id}/activate": {
+      "post": {
+        "description": "Activate verified app release. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. Administrative access is required before execution. Use the administrative credential or an authorized administrator session. Mutable session requests require CSRF validation.\n\nAdministrator-only release management. Registration verifies the referenced package and leaves it inactive. Activation rechecks integrity before changing the active pointer.",
+        "operationId": "certifications_post__admin_downloads__platform___id__activate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "platform",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Required for cookie-authenticated mutation requests. Must equal the csrf cookie and session token. Administrative API-key calls bypass CSRF.",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Certifications_ReleaseReceipt"
+                }
+              }
+            },
+            "description": "Verified release receipt."
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "AdminKey": []
+          }
+        ],
+        "summary": "Activate verified app release",
+        "tags": [
+          "certifications"
+        ],
+        "x-access-level": "administrator",
+        "x-codeSamples": [
+          {
+            "label": "cURL",
+            "lang": "Shell",
+            "source": "curl --request POST 'https://api.asodya.com/apps/certifications/v1/admin/downloads/{platform}/{id}/activate' \\\n  --cookie \"sid=<session>; csrf=<csrf>\" \\\n  --header \"X-CSRF-Token: <csrf>\""
+          }
+        ],
+        "x-source": "certifications_api/lib/presentation/app_downloads.rs:26",
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
       }
     },
     "/apps/certifications/v1/admin/holders/{holder_id}": {
@@ -28989,7 +29640,7 @@
           }
         ],
         "x-source": "certifications_api/lib/presentation/admin.rs:84",
-        "x-source-tree-sha256": "2aa0115335ab76c3f5a4bd89d41f1ce767586954cd16a36e36962582227608ba"
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
       }
     },
     "/apps/certifications/v1/admin/quizzes/{quiz_id}": {
@@ -29055,7 +29706,7 @@
           }
         ],
         "x-source": "certifications_api/lib/presentation/admin.rs:79",
-        "x-source-tree-sha256": "2aa0115335ab76c3f5a4bd89d41f1ce767586954cd16a36e36962582227608ba"
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
       }
     },
     "/apps/certifications/v1/admin/quizzes/{quiz_id}/origin": {
@@ -29131,7 +29782,7 @@
           }
         ],
         "x-source": "certifications_api/lib/presentation/admin.rs:80",
-        "x-source-tree-sha256": "2aa0115335ab76c3f5a4bd89d41f1ce767586954cd16a36e36962582227608ba"
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
       }
     },
     "/apps/certifications/v1/admin/schemas/{schema_name}/versions": {
@@ -29188,7 +29839,7 @@
           }
         ],
         "x-source": "certifications_api/lib/presentation/admin.rs:63",
-        "x-source-tree-sha256": "2aa0115335ab76c3f5a4bd89d41f1ce767586954cd16a36e36962582227608ba"
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
       },
       "post": {
         "description": "POST /admin/schemas/{schema_name}/versions. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. Administrative access is required before execution. Use the administrative credential or an authorized administrator session. Mutable session requests require CSRF validation.\n\nCertifications v2 service. Public routes serve catalog quizzes, reusable questions and certificate verification; /studies/*, /generations/*, /attempts/* and /me/* require a signed-in session; /admin/* and /logs/stream require administrator access.",
@@ -29262,7 +29913,7 @@
           }
         ],
         "x-source": "certifications_api/lib/presentation/admin.rs:63",
-        "x-source-tree-sha256": "2aa0115335ab76c3f5a4bd89d41f1ce767586954cd16a36e36962582227608ba"
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
       }
     },
     "/apps/certifications/v1/admin/schemas/{schema_name}/versions/{version}": {
@@ -29336,7 +29987,7 @@
           }
         ],
         "x-source": "certifications_api/lib/presentation/admin.rs:67",
-        "x-source-tree-sha256": "2aa0115335ab76c3f5a4bd89d41f1ce767586954cd16a36e36962582227608ba"
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
       },
       "get": {
         "description": "GET /admin/schemas/{schema_name}/versions/{version}. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. Administrative access is required before execution. Use the administrative credential or an authorized administrator session. Mutable session requests require CSRF validation.\n\nCertifications v2 service. Public routes serve catalog quizzes, reusable questions and certificate verification; /studies/*, /generations/*, /attempts/* and /me/* require a signed-in session; /admin/* and /logs/stream require administrator access.",
@@ -29399,7 +30050,7 @@
           }
         ],
         "x-source": "certifications_api/lib/presentation/admin.rs:67",
-        "x-source-tree-sha256": "2aa0115335ab76c3f5a4bd89d41f1ce767586954cd16a36e36962582227608ba"
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
       },
       "patch": {
         "description": "PATCH /admin/schemas/{schema_name}/versions/{version}. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. Administrative access is required before execution. Use the administrative credential or an authorized administrator session. Mutable session requests require CSRF validation.\n\nCertifications v2 service. Public routes serve catalog quizzes, reusable questions and certificate verification; /studies/*, /generations/*, /attempts/* and /me/* require a signed-in session; /admin/* and /logs/stream require administrator access.",
@@ -29481,7 +30132,7 @@
           }
         ],
         "x-source": "certifications_api/lib/presentation/admin.rs:67",
-        "x-source-tree-sha256": "2aa0115335ab76c3f5a4bd89d41f1ce767586954cd16a36e36962582227608ba"
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
       }
     },
     "/apps/certifications/v1/admin/schemas/{schema_name}/versions/{version}/status": {
@@ -29565,7 +30216,7 @@
           }
         ],
         "x-source": "certifications_api/lib/presentation/admin.rs:73",
-        "x-source-tree-sha256": "2aa0115335ab76c3f5a4bd89d41f1ce767586954cd16a36e36962582227608ba"
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
       }
     },
     "/apps/certifications/v1/admin/settings": {
@@ -29620,7 +30271,7 @@
           }
         ],
         "x-source": "certifications_api/lib/presentation/admin.rs:62",
-        "x-source-tree-sha256": "2aa0115335ab76c3f5a4bd89d41f1ce767586954cd16a36e36962582227608ba"
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
       },
       "patch": {
         "description": "PATCH /admin/settings. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. Administrative access is required before execution. Use the administrative credential or an authorized administrator session. Mutable session requests require CSRF validation.\n\nCertifications v2 service. Public routes serve catalog quizzes, reusable questions and certificate verification; /studies/*, /generations/*, /attempts/* and /me/* require a signed-in session; /admin/* and /logs/stream require administrator access.",
@@ -29693,7 +30344,7 @@
           }
         ],
         "x-source": "certifications_api/lib/presentation/admin.rs:62",
-        "x-source-tree-sha256": "2aa0115335ab76c3f5a4bd89d41f1ce767586954cd16a36e36962582227608ba"
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
       }
     },
     "/apps/certifications/v1/admin/statistics": {
@@ -29740,7 +30391,7 @@
           }
         ],
         "x-source": "certifications_api/lib/presentation/admin.rs:89",
-        "x-source-tree-sha256": "2aa0115335ab76c3f5a4bd89d41f1ce767586954cd16a36e36962582227608ba"
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
       }
     },
     "/apps/certifications/v1/attempts": {
@@ -29841,7 +30492,7 @@
           }
         ],
         "x-source": "certifications_api/lib/presentation/attempts.rs:43",
-        "x-source-tree-sha256": "2aa0115335ab76c3f5a4bd89d41f1ce767586954cd16a36e36962582227608ba"
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
       }
     },
     "/apps/certifications/v1/attempts/overview": {
@@ -29886,7 +30537,7 @@
           }
         ],
         "x-source": "certifications_api/lib/presentation/attempts.rs:44",
-        "x-source-tree-sha256": "2aa0115335ab76c3f5a4bd89d41f1ce767586954cd16a36e36962582227608ba"
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
       }
     },
     "/apps/certifications/v1/attempts/{attempt_id}": {
@@ -29939,7 +30590,7 @@
           }
         ],
         "x-source": "certifications_api/lib/presentation/attempts.rs:45",
-        "x-source-tree-sha256": "2aa0115335ab76c3f5a4bd89d41f1ce767586954cd16a36e36962582227608ba"
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
       }
     },
     "/apps/certifications/v1/attempts/{attempt_id}/answers/{question_id}": {
@@ -30024,7 +30675,129 @@
           }
         ],
         "x-source": "certifications_api/lib/presentation/attempts.rs:46",
-        "x-source-tree-sha256": "2aa0115335ab76c3f5a4bd89d41f1ce767586954cd16a36e36962582227608ba"
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
+      }
+    },
+    "/apps/certifications/v1/attempts/{attempt_id}/certificate": {
+      "get": {
+        "description": "GET /attempts/{attempt_id}/certificate. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nRead the existing certificate for an attempt owned by the authenticated caller, including revoked records. Never issues a certificate, confirms holder identity or renders files. Genuine owned absence is 404 certificate_not_found; a missing attempt is 404 not_found; another owner is 403 forbidden; storage failure is 503 service_unavailable. Return the persisted certificate snapshot independently of current issuance eligibility.",
+        "operationId": "certifications_get__attempts__attempt_id__certificate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "attempt_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Certifications_CertificateRecord"
+                }
+              }
+            },
+            "description": "Existing certificate snapshot, active or revoked."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "The caller does not own this attempt."
+          },
+          "404": {
+            "description": "certificate_not_found for an owned attempt with no certificate; not_found for a missing attempt."
+          },
+          "503": {
+            "description": "Required storage is unavailable; absence was not established."
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "GET /attempts/{attempt_id}/certificate",
+        "tags": [
+          "certifications"
+        ],
+        "x-access-level": "session",
+        "x-codeSamples": [
+          {
+            "label": "cURL",
+            "lang": "Shell",
+            "source": "curl --request GET 'https://api.asodya.com/apps/certifications/v1/attempts/{attempt_id}/certificate' \\\n  --cookie \"sid=<session>; csrf=<csrf>\""
+          }
+        ],
+        "x-source": "certifications_api/lib/presentation/certificates.rs:31",
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
+      },
+      "post": {
+        "description": "POST /attempts/{attempt_id}/certificate. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nCertifications v2 service. Public routes serve catalog quizzes, reusable questions and certificate verification; /studies/*, /generations/*, /attempts/* and /me/* require a signed-in session; /admin/* and /logs/stream require administrator access.",
+        "operationId": "certifications_post__attempts__attempt_id__certificate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "attempt_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Required for cookie-authenticated mutation requests. Must equal the csrf cookie and session token. Administrative API-key calls bypass CSRF.",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Certifications_CertificateRecord"
+                }
+              }
+            },
+            "description": "Operation result."
+          },
+          "403": {
+            "description": "answer_knowledge_practice_only or retained legacy creator_practice_only. Existing issued/revoked records remain idempotently retrievable."
+          },
+          "404": {
+            "description": "Resource not found."
+          },
+          "422": {
+            "description": "Input validation failed."
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "POST /attempts/{attempt_id}/certificate",
+        "tags": [
+          "certifications"
+        ],
+        "x-access-level": "session",
+        "x-codeSamples": [
+          {
+            "label": "cURL",
+            "lang": "Shell",
+            "source": "curl --request POST 'https://api.asodya.com/apps/certifications/v1/attempts/{attempt_id}/certificate' \\\n  --cookie \"sid=<session>; csrf=<csrf>\" \\\n  --header \"X-CSRF-Token: <csrf>\""
+          }
+        ],
+        "x-source": "certifications_api/lib/presentation/certificates.rs:31",
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
       }
     },
     "/apps/certifications/v1/attempts/{attempt_id}/events": {
@@ -30101,7 +30874,7 @@
           }
         ],
         "x-source": "certifications_api/lib/presentation/attempts.rs:50",
-        "x-source-tree-sha256": "2aa0115335ab76c3f5a4bd89d41f1ce767586954cd16a36e36962582227608ba"
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
       }
     },
     "/apps/certifications/v1/attempts/{attempt_id}/question_versions/{question_version_id}/visuals/{visual_id}": {
@@ -30193,7 +30966,7 @@
           }
         ],
         "x-source": "certifications_api/lib/presentation/attempts.rs:53",
-        "x-source-tree-sha256": "2aa0115335ab76c3f5a4bd89d41f1ce767586954cd16a36e36962582227608ba"
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
       }
     },
     "/apps/certifications/v1/attempts/{attempt_id}/results": {
@@ -30246,7 +31019,7 @@
           }
         ],
         "x-source": "certifications_api/lib/presentation/attempts.rs:52",
-        "x-source-tree-sha256": "2aa0115335ab76c3f5a4bd89d41f1ce767586954cd16a36e36962582227608ba"
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
       }
     },
     "/apps/certifications/v1/attempts/{attempt_id}/submit": {
@@ -30308,7 +31081,7 @@
           }
         ],
         "x-source": "certifications_api/lib/presentation/attempts.rs:51",
-        "x-source-tree-sha256": "2aa0115335ab76c3f5a4bd89d41f1ce767586954cd16a36e36962582227608ba"
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
       }
     },
     "/apps/certifications/v1/catalog": {
@@ -30397,8 +31170,8 @@
             "source": "curl --request GET 'https://api.asodya.com/apps/certifications/v1/catalog'"
           }
         ],
-        "x-source": "certifications_api/lib/presentation/catalog.rs:26",
-        "x-source-tree-sha256": "2aa0115335ab76c3f5a4bd89d41f1ce767586954cd16a36e36962582227608ba"
+        "x-source": "certifications_api/lib/presentation/catalog.rs:27",
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
       }
     },
     "/apps/certifications/v1/catalog/questions": {
@@ -30474,8 +31247,8 @@
             "source": "curl --request GET 'https://api.asodya.com/apps/certifications/v1/catalog/questions'"
           }
         ],
-        "x-source": "certifications_api/lib/presentation/catalog.rs:27",
-        "x-source-tree-sha256": "2aa0115335ab76c3f5a4bd89d41f1ce767586954cd16a36e36962582227608ba"
+        "x-source": "certifications_api/lib/presentation/catalog.rs:28",
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
       }
     },
     "/apps/certifications/v1/certificates/{certificate_code}": {
@@ -30523,8 +31296,8 @@
             "source": "curl --request GET 'https://api.asodya.com/apps/certifications/v1/certificates/{certificate_code}'"
           }
         ],
-        "x-source": "certifications_api/lib/presentation/certificates.rs:28",
-        "x-source-tree-sha256": "2aa0115335ab76c3f5a4bd89d41f1ce767586954cd16a36e36962582227608ba"
+        "x-source": "certifications_api/lib/presentation/certificates.rs:35",
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
       }
     },
     "/apps/certifications/v1/certificates/{certificate_code}/files/{format}": {
@@ -30583,8 +31356,298 @@
             "source": "curl --request GET 'https://api.asodya.com/apps/certifications/v1/certificates/{certificate_code}/files/{format}'"
           }
         ],
-        "x-source": "certifications_api/lib/presentation/certificates.rs:29",
-        "x-source-tree-sha256": "2aa0115335ab76c3f5a4bd89d41f1ce767586954cd16a36e36962582227608ba"
+        "x-source": "certifications_api/lib/presentation/certificates.rs:36",
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
+      }
+    },
+    "/apps/certifications/v1/downloads/android": {
+      "get": {
+        "description": "Read android release metadata. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nOnly these two platform paths are public. The returned download_url uses the gateway API; package bytes remain in FSM behind the backend.",
+        "operationId": "certifications_get__downloads_android",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Certifications_AppReleaseMetadata"
+                }
+              }
+            },
+            "description": "Current approved release metadata. No FSM reference or credential is exposed."
+          },
+          "404": {
+            "description": "No active release exists for this platform."
+          }
+        },
+        "security": [],
+        "summary": "Read android release metadata",
+        "tags": [
+          "certifications"
+        ],
+        "x-access-level": "public",
+        "x-codeSamples": [
+          {
+            "label": "cURL",
+            "lang": "Shell",
+            "source": "curl --request GET 'https://api.asodya.com/apps/certifications/v1/downloads/android'"
+          }
+        ],
+        "x-source": "certifications_api/lib/presentation/app_downloads.rs:22",
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
+      }
+    },
+    "/apps/certifications/v1/downloads/android/apk": {
+      "get": {
+        "description": "Download approved Android APK. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nPublic read-only API proxy. GET streams verified FSM bytes; HEAD has no body. Package metadata and activation are managed separately by an administrator.",
+        "operationId": "certifications_get__downloads_android_apk",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.android.package-archive": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Approved package bytes.",
+            "headers": {
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Length": {
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "ETag": {
+                "description": "Quoted SHA-256 digest.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No active release exists."
+          },
+          "503": {
+            "description": "FSM content is unavailable or fails integrity verification."
+          }
+        },
+        "security": [],
+        "summary": "Download approved Android APK",
+        "tags": [
+          "certifications"
+        ],
+        "x-access-level": "public",
+        "x-codeSamples": [
+          {
+            "label": "cURL",
+            "lang": "Shell",
+            "source": "curl --request GET 'https://api.asodya.com/apps/certifications/v1/downloads/android/apk'"
+          }
+        ],
+        "x-source": "certifications_api/lib/presentation/app_downloads.rs:23",
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
+      },
+      "head": {
+        "description": "Download approved Android APK. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nPublic read-only API proxy. GET streams verified FSM bytes; HEAD has no body. Package metadata and activation are managed separately by an administrator.",
+        "operationId": "certifications_head__downloads_android_apk",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Package headers without a response body.",
+            "headers": {
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Length": {
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "ETag": {
+                "description": "Quoted SHA-256 digest.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No active release exists."
+          },
+          "503": {
+            "description": "FSM content is unavailable or fails integrity verification."
+          }
+        },
+        "security": [],
+        "summary": "Download approved Android APK",
+        "tags": [
+          "certifications"
+        ],
+        "x-access-level": "public",
+        "x-codeSamples": [
+          {
+            "label": "cURL",
+            "lang": "Shell",
+            "source": "curl --request HEAD 'https://api.asodya.com/apps/certifications/v1/downloads/android/apk'"
+          }
+        ],
+        "x-source": "certifications_api/lib/presentation/app_downloads.rs:23",
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
+      }
+    },
+    "/apps/certifications/v1/downloads/linux-x64": {
+      "get": {
+        "description": "Read linux-x64 release metadata. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nOnly these two platform paths are public. The returned download_url uses the gateway API; package bytes remain in FSM behind the backend.",
+        "operationId": "certifications_get__downloads_linux_x64",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Certifications_AppReleaseMetadata"
+                }
+              }
+            },
+            "description": "Current approved release metadata. No FSM reference or credential is exposed."
+          },
+          "404": {
+            "description": "No active release exists for this platform."
+          }
+        },
+        "security": [],
+        "summary": "Read linux-x64 release metadata",
+        "tags": [
+          "certifications"
+        ],
+        "x-access-level": "public",
+        "x-codeSamples": [
+          {
+            "label": "cURL",
+            "lang": "Shell",
+            "source": "curl --request GET 'https://api.asodya.com/apps/certifications/v1/downloads/linux-x64'"
+          }
+        ],
+        "x-source": "certifications_api/lib/presentation/app_downloads.rs:22",
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
+      }
+    },
+    "/apps/certifications/v1/downloads/linux-x64/tar.gz": {
+      "get": {
+        "description": "Download approved Linux x64 archive. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nPublic read-only API proxy. GET streams verified FSM bytes; HEAD has no body. Package metadata and activation are managed separately by an administrator.",
+        "operationId": "certifications_get__downloads_linux_x64_tar_gz",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/gzip": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Approved package bytes.",
+            "headers": {
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Length": {
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "ETag": {
+                "description": "Quoted SHA-256 digest.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No active release exists."
+          },
+          "503": {
+            "description": "FSM content is unavailable or fails integrity verification."
+          }
+        },
+        "security": [],
+        "summary": "Download approved Linux x64 archive",
+        "tags": [
+          "certifications"
+        ],
+        "x-access-level": "public",
+        "x-codeSamples": [
+          {
+            "label": "cURL",
+            "lang": "Shell",
+            "source": "curl --request GET 'https://api.asodya.com/apps/certifications/v1/downloads/linux-x64/tar.gz'"
+          }
+        ],
+        "x-source": "certifications_api/lib/presentation/app_downloads.rs:24",
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
+      },
+      "head": {
+        "description": "Download approved Linux x64 archive. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nPublic read-only API proxy. GET streams verified FSM bytes; HEAD has no body. Package metadata and activation are managed separately by an administrator.",
+        "operationId": "certifications_head__downloads_linux_x64_tar_gz",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Package headers without a response body.",
+            "headers": {
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Length": {
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "ETag": {
+                "description": "Quoted SHA-256 digest.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No active release exists."
+          },
+          "503": {
+            "description": "FSM content is unavailable or fails integrity verification."
+          }
+        },
+        "security": [],
+        "summary": "Download approved Linux x64 archive",
+        "tags": [
+          "certifications"
+        ],
+        "x-access-level": "public",
+        "x-codeSamples": [
+          {
+            "label": "cURL",
+            "lang": "Shell",
+            "source": "curl --request HEAD 'https://api.asodya.com/apps/certifications/v1/downloads/linux-x64/tar.gz'"
+          }
+        ],
+        "x-source": "certifications_api/lib/presentation/app_downloads.rs:24",
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
       }
     },
     "/apps/certifications/v1/generations/{job_id}": {
@@ -30637,7 +31700,7 @@
           }
         ],
         "x-source": "certifications_api/lib/presentation/generations.rs:41",
-        "x-source-tree-sha256": "2aa0115335ab76c3f5a4bd89d41f1ce767586954cd16a36e36962582227608ba"
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
       }
     },
     "/apps/certifications/v1/generations/{job_id}/events": {
@@ -30692,7 +31755,7 @@
           }
         ],
         "x-source": "certifications_api/lib/presentation/generations.rs:42",
-        "x-source-tree-sha256": "2aa0115335ab76c3f5a4bd89d41f1ce767586954cd16a36e36962582227608ba"
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
       }
     },
     "/apps/certifications/v1/generations/{job_id}/resume": {
@@ -30754,7 +31817,7 @@
           }
         ],
         "x-source": "certifications_api/lib/presentation/generations.rs:44",
-        "x-source-tree-sha256": "2aa0115335ab76c3f5a4bd89d41f1ce767586954cd16a36e36962582227608ba"
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
       }
     },
     "/apps/certifications/v1/generations/{job_id}/stop": {
@@ -30816,7 +31879,7 @@
           }
         ],
         "x-source": "certifications_api/lib/presentation/generations.rs:43",
-        "x-source-tree-sha256": "2aa0115335ab76c3f5a4bd89d41f1ce767586954cd16a36e36962582227608ba"
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
       }
     },
     "/apps/certifications/v1/health": {
@@ -30856,8 +31919,8 @@
             "source": "curl --request GET 'https://api.asodya.com/apps/certifications/v1/health'"
           }
         ],
-        "x-source": "certifications_api/lib/presentation/mod.rs:17",
-        "x-source-tree-sha256": "2aa0115335ab76c3f5a4bd89d41f1ce767586954cd16a36e36962582227608ba"
+        "x-source": "certifications_api/lib/presentation/mod.rs:18",
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
       }
     },
     "/apps/certifications/v1/logs/stream": {
@@ -30903,6 +31966,78 @@
         "x-websocket": true
       }
     },
+    "/apps/certifications/v1/me/certificates": {
+      "get": {
+        "description": "GET /me/certificates. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nRead only the authenticated account\u2019s already issued certificates, including active and revoked records. Stable issued_at descending then id descending. This read never issues a certificate or confirms a holder name. No answers, internal account identifiers or private activity details are returned.",
+        "operationId": "certifications_get__me_certificates",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 50,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Certifications_CertificatePage"
+                }
+              }
+            },
+            "description": "Operation result."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Invalid or expired authenticated session."
+          },
+          "404": {
+            "description": "Resource not found."
+          },
+          "422": {
+            "description": "Input validation failed."
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "GET /me/certificates",
+        "tags": [
+          "certifications"
+        ],
+        "x-access-level": "session",
+        "x-codeSamples": [
+          {
+            "label": "cURL",
+            "lang": "Shell",
+            "source": "curl --request GET 'https://api.asodya.com/apps/certifications/v1/me/certificates' \\\n  --cookie \"sid=<session>; csrf=<csrf>\""
+          }
+        ],
+        "x-source": "certifications_api/lib/presentation/certificates.rs:29",
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
+      }
+    },
     "/apps/certifications/v1/me/identity": {
       "get": {
         "description": "GET /me/identity. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nCertifications v2 service. Public routes serve catalog quizzes, reusable questions and certificate verification; /studies/*, /generations/*, /attempts/* and /me/* require a signed-in session; /admin/* and /logs/stream require administrator access.",
@@ -30943,8 +32078,8 @@
             "source": "curl --request GET 'https://api.asodya.com/apps/certifications/v1/me/identity' \\\n  --cookie \"sid=<session>; csrf=<csrf>\""
           }
         ],
-        "x-source": "certifications_api/lib/presentation/certificates.rs:23",
-        "x-source-tree-sha256": "2aa0115335ab76c3f5a4bd89d41f1ce767586954cd16a36e36962582227608ba"
+        "x-source": "certifications_api/lib/presentation/certificates.rs:30",
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
       },
       "put": {
         "description": "PUT /me/identity. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nCertifications v2 service. Public routes serve catalog quizzes, reusable questions and certificate verification; /studies/*, /generations/*, /attempts/* and /me/* require a signed-in session; /admin/* and /logs/stream require administrator access.",
@@ -31005,8 +32140,8 @@
             "source": "curl --request PUT 'https://api.asodya.com/apps/certifications/v1/me/identity' \\\n  --cookie \"sid=<session>; csrf=<csrf>\" \\\n  --header \"X-CSRF-Token: <csrf>\" \\\n  --header \"Content-Type: application/json\" \\\n  --data '{\"display_name\": \"example\"}'"
           }
         ],
-        "x-source": "certifications_api/lib/presentation/certificates.rs:23",
-        "x-source-tree-sha256": "2aa0115335ab76c3f5a4bd89d41f1ce767586954cd16a36e36962582227608ba"
+        "x-source": "certifications_api/lib/presentation/certificates.rs:30",
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
       }
     },
     "/apps/certifications/v1/me/quizzes/{quiz_id}/statistics": {
@@ -31058,8 +32193,8 @@
             "source": "curl --request GET 'https://api.asodya.com/apps/certifications/v1/me/quizzes/{quiz_id}/statistics' \\\n  --cookie \"sid=<session>; csrf=<csrf>\""
           }
         ],
-        "x-source": "certifications_api/lib/presentation/catalog.rs:30",
-        "x-source-tree-sha256": "2aa0115335ab76c3f5a4bd89d41f1ce767586954cd16a36e36962582227608ba"
+        "x-source": "certifications_api/lib/presentation/catalog.rs:31",
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
       }
     },
     "/apps/certifications/v1/me/quizzes/{quiz_id}/summary": {
@@ -31111,8 +32246,8 @@
             "source": "curl --request GET 'https://api.asodya.com/apps/certifications/v1/me/quizzes/{quiz_id}/summary' \\\n  --cookie \"sid=<session>; csrf=<csrf>\""
           }
         ],
-        "x-source": "certifications_api/lib/presentation/catalog.rs:34",
-        "x-source-tree-sha256": "2aa0115335ab76c3f5a4bd89d41f1ce767586954cd16a36e36962582227608ba"
+        "x-source": "certifications_api/lib/presentation/catalog.rs:35",
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
       }
     },
     "/apps/certifications/v1/quizzes/{quiz_id}": {
@@ -31174,8 +32309,8 @@
             "source": "curl --request DELETE 'https://api.asodya.com/apps/certifications/v1/quizzes/{quiz_id}' \\\n  --cookie \"sid=<session>; csrf=<csrf>\" \\\n  --header \"X-CSRF-Token: <csrf>\""
           }
         ],
-        "x-source": "certifications_api/lib/presentation/studies.rs:94",
-        "x-source-tree-sha256": "2aa0115335ab76c3f5a4bd89d41f1ce767586954cd16a36e36962582227608ba"
+        "x-source": "certifications_api/lib/presentation/studies.rs:96",
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
       },
       "get": {
         "description": "GET /quizzes/{quiz_id}. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nCertifications v2 service. Public routes serve catalog quizzes, reusable questions and certificate verification; /studies/*, /generations/*, /attempts/* and /me/* require a signed-in session; /admin/* and /logs/stream require administrator access.",
@@ -31221,8 +32356,8 @@
             "source": "curl --request GET 'https://api.asodya.com/apps/certifications/v1/quizzes/{quiz_id}'"
           }
         ],
-        "x-source": "certifications_api/lib/presentation/catalog.rs:28",
-        "x-source-tree-sha256": "2aa0115335ab76c3f5a4bd89d41f1ce767586954cd16a36e36962582227608ba"
+        "x-source": "certifications_api/lib/presentation/catalog.rs:29",
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
       }
     },
     "/apps/certifications/v1/quizzes/{quiz_id}/attempts": {
@@ -31262,6 +32397,9 @@
           "404": {
             "description": "Resource not found."
           },
+          "409": {
+            "description": "quiz_not_finalized: explicitly finish the draft before starting an attempt."
+          },
           "422": {
             "description": "Input validation failed."
           }
@@ -31284,7 +32422,7 @@
           }
         ],
         "x-source": "certifications_api/lib/presentation/attempts.rs:42",
-        "x-source-tree-sha256": "2aa0115335ab76c3f5a4bd89d41f1ce767586954cd16a36e36962582227608ba"
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
       }
     },
     "/apps/certifications/v1/quizzes/{quiz_id}/statistics": {
@@ -31332,8 +32470,8 @@
             "source": "curl --request GET 'https://api.asodya.com/apps/certifications/v1/quizzes/{quiz_id}/statistics'"
           }
         ],
-        "x-source": "certifications_api/lib/presentation/catalog.rs:29",
-        "x-source-tree-sha256": "2aa0115335ab76c3f5a4bd89d41f1ce767586954cd16a36e36962582227608ba"
+        "x-source": "certifications_api/lib/presentation/catalog.rs:30",
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
       }
     },
     "/apps/certifications/v1/ready": {
@@ -31373,8 +32511,8 @@
             "source": "curl --request GET 'https://api.asodya.com/apps/certifications/v1/ready'"
           }
         ],
-        "x-source": "certifications_api/lib/presentation/mod.rs:21",
-        "x-source-tree-sha256": "2aa0115335ab76c3f5a4bd89d41f1ce767586954cd16a36e36962582227608ba"
+        "x-source": "certifications_api/lib/presentation/mod.rs:24",
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
       }
     },
     "/apps/certifications/v1/reports/picker": {
@@ -31433,8 +32571,8 @@
             "source": "curl --request GET 'https://api.asodya.com/apps/certifications/v1/reports/picker' \\\n  --cookie \"sid=<session>; csrf=<csrf>\""
           }
         ],
-        "x-source": "certifications_api/lib/presentation/studies.rs:93",
-        "x-source-tree-sha256": "2aa0115335ab76c3f5a4bd89d41f1ce767586954cd16a36e36962582227608ba"
+        "x-source": "certifications_api/lib/presentation/studies.rs:95",
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
       }
     },
     "/apps/certifications/v1/studies": {
@@ -31535,7 +32673,7 @@
           }
         ],
         "x-source": "certifications_api/lib/presentation/studies.rs:62",
-        "x-source-tree-sha256": "2aa0115335ab76c3f5a4bd89d41f1ce767586954cd16a36e36962582227608ba"
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
       },
       "post": {
         "description": "POST /studies. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nCertifications v2 service. Public routes serve catalog quizzes, reusable questions and certificate verification; /studies/*, /generations/*, /attempts/* and /me/* require a signed-in session; /admin/* and /logs/stream require administrator access.",
@@ -31566,12 +32704,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "properties": {
-                    "study": {
-                      "$ref": "#/components/schemas/Certifications_StudySummary"
-                    }
-                  },
-                  "type": "object"
+                  "$ref": "#/components/schemas/Certifications_StudySummary"
                 }
               }
             },
@@ -31602,7 +32735,7 @@
           }
         ],
         "x-source": "certifications_api/lib/presentation/studies.rs:62",
-        "x-source-tree-sha256": "2aa0115335ab76c3f5a4bd89d41f1ce767586954cd16a36e36962582227608ba"
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
       }
     },
     "/apps/certifications/v1/studies/prepared": {
@@ -31666,7 +32799,7 @@
           }
         ],
         "x-source": "certifications_api/lib/presentation/studies.rs:63",
-        "x-source-tree-sha256": "2aa0115335ab76c3f5a4bd89d41f1ce767586954cd16a36e36962582227608ba"
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
       }
     },
     "/apps/certifications/v1/studies/{study_id}": {
@@ -31728,8 +32861,8 @@
             "source": "curl --request DELETE 'https://api.asodya.com/apps/certifications/v1/studies/{study_id}' \\\n  --cookie \"sid=<session>; csrf=<csrf>\" \\\n  --header \"X-CSRF-Token: <csrf>\""
           }
         ],
-        "x-source": "certifications_api/lib/presentation/studies.rs:64",
-        "x-source-tree-sha256": "2aa0115335ab76c3f5a4bd89d41f1ce767586954cd16a36e36962582227608ba"
+        "x-source": "certifications_api/lib/presentation/studies.rs:66",
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
       },
       "get": {
         "description": "GET /studies/{study_id}. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nCertifications v2 service. Public routes serve catalog quizzes, reusable questions and certificate verification; /studies/*, /generations/*, /attempts/* and /me/* require a signed-in session; /admin/* and /logs/stream require administrator access.",
@@ -31779,8 +32912,8 @@
             "source": "curl --request GET 'https://api.asodya.com/apps/certifications/v1/studies/{study_id}' \\\n  --cookie \"sid=<session>; csrf=<csrf>\""
           }
         ],
-        "x-source": "certifications_api/lib/presentation/studies.rs:64",
-        "x-source-tree-sha256": "2aa0115335ab76c3f5a4bd89d41f1ce767586954cd16a36e36962582227608ba"
+        "x-source": "certifications_api/lib/presentation/studies.rs:66",
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
       },
       "patch": {
         "description": "PATCH /studies/{study_id}. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nCertifications v2 service. Public routes serve catalog quizzes, reusable questions and certificate verification; /studies/*, /generations/*, /attempts/* and /me/* require a signed-in session; /admin/* and /logs/stream require administrator access.",
@@ -31849,8 +32982,8 @@
             "source": "curl --request PATCH 'https://api.asodya.com/apps/certifications/v1/studies/{study_id}' \\\n  --cookie \"sid=<session>; csrf=<csrf>\" \\\n  --header \"X-CSRF-Token: <csrf>\" \\\n  --header \"Content-Type: application/json\" \\\n  --data '{\"title\": \"example\", \"description\": \"example\"}'"
           }
         ],
-        "x-source": "certifications_api/lib/presentation/studies.rs:64",
-        "x-source-tree-sha256": "2aa0115335ab76c3f5a4bd89d41f1ce767586954cd16a36e36962582227608ba"
+        "x-source": "certifications_api/lib/presentation/studies.rs:66",
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
       }
     },
     "/apps/certifications/v1/studies/{study_id}/analysis": {
@@ -31902,8 +33035,8 @@
             "source": "curl --request GET 'https://api.asodya.com/apps/certifications/v1/studies/{study_id}/analysis' \\\n  --cookie \"sid=<session>; csrf=<csrf>\""
           }
         ],
-        "x-source": "certifications_api/lib/presentation/studies.rs:88",
-        "x-source-tree-sha256": "2aa0115335ab76c3f5a4bd89d41f1ce767586954cd16a36e36962582227608ba"
+        "x-source": "certifications_api/lib/presentation/studies.rs:90",
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
       },
       "post": {
         "description": "POST /studies/{study_id}/analysis. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nCertifications v2 service. Public routes serve catalog quizzes, reusable questions and certificate verification; /studies/*, /generations/*, /attempts/* and /me/* require a signed-in session; /admin/* and /logs/stream require administrator access.",
@@ -31962,8 +33095,8 @@
             "source": "curl --request POST 'https://api.asodya.com/apps/certifications/v1/studies/{study_id}/analysis' \\\n  --cookie \"sid=<session>; csrf=<csrf>\" \\\n  --header \"X-CSRF-Token: <csrf>\""
           }
         ],
-        "x-source": "certifications_api/lib/presentation/studies.rs:88",
-        "x-source-tree-sha256": "2aa0115335ab76c3f5a4bd89d41f1ce767586954cd16a36e36962582227608ba"
+        "x-source": "certifications_api/lib/presentation/studies.rs:90",
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
       }
     },
     "/apps/certifications/v1/studies/{study_id}/analysis/stream": {
@@ -32025,8 +33158,92 @@
             "source": "curl --request POST 'https://api.asodya.com/apps/certifications/v1/studies/{study_id}/analysis/stream' \\\n  --cookie \"sid=<session>; csrf=<csrf>\" \\\n  --header \"X-CSRF-Token: <csrf>\""
           }
         ],
-        "x-source": "certifications_api/lib/presentation/studies.rs:92",
-        "x-source-tree-sha256": "2aa0115335ab76c3f5a4bd89d41f1ce767586954cd16a36e36962582227608ba"
+        "x-source": "certifications_api/lib/presentation/studies.rs:94",
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
+      }
+    },
+    "/apps/certifications/v1/studies/{study_id}/draft-adoption": {
+      "post": {
+        "description": "POST /studies/{study_id}/draft-adoption. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nExplicitly continue an owned ambiguous legacy draft. Requires the current quiz version (explicit null only for an empty legacy quiz). Preserves saved content, visibility and retention; finalized quizzes cannot be reopened.",
+        "operationId": "certifications_post__studies__study_id__draft_adoption",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "study_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Required for cookie-authenticated mutation requests. Must equal the csrf cookie and session token. Administrative API-key calls bypass CSRF.",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Certifications_VersionDecision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Certifications_QuizLifecycle"
+                }
+              }
+            },
+            "description": "Operation result."
+          },
+          "401": {
+            "description": "Signed-in session required."
+          },
+          "403": {
+            "description": "Caller does not own this study."
+          },
+          "404": {
+            "description": "Resource not found."
+          },
+          "409": {
+            "description": "quiz_not_editable, quiz_version_changed, question_version_changed or generation_in_progress: reload the owned current state."
+          },
+          "410": {
+            "description": "Abandoned study expired."
+          },
+          "422": {
+            "description": "Input validation failed."
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "POST /studies/{study_id}/draft-adoption",
+        "tags": [
+          "certifications"
+        ],
+        "x-access-level": "session",
+        "x-codeSamples": [
+          {
+            "label": "cURL",
+            "lang": "Shell",
+            "source": "curl --request POST 'https://api.asodya.com/apps/certifications/v1/studies/{study_id}/draft-adoption' \\\n  --cookie \"sid=<session>; csrf=<csrf>\" \\\n  --header \"X-CSRF-Token: <csrf>\" \\\n  --header \"Content-Type: application/json\" \\\n  --data '{\"expected_quiz_version_id\": \"example\"}'"
+          }
+        ],
+        "x-source": "certifications_api/lib/presentation/studies.rs:64",
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
       }
     },
     "/apps/certifications/v1/studies/{study_id}/estimate": {
@@ -32093,7 +33310,91 @@
           }
         ],
         "x-source": "certifications_api/lib/presentation/generations.rs:39",
-        "x-source-tree-sha256": "2aa0115335ab76c3f5a4bd89d41f1ce767586954cd16a36e36962582227608ba"
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
+      }
+    },
+    "/apps/certifications/v1/studies/{study_id}/finalization": {
+      "post": {
+        "description": "POST /studies/{study_id}/finalization. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nExplicitly finish the current owned nonempty draft while retaining private/public visibility. Freezes the saved immutable version; creates no attempt and reveals no answers. Publication and Start consent remain separate decisions.",
+        "operationId": "certifications_post__studies__study_id__finalization",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "study_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Required for cookie-authenticated mutation requests. Must equal the csrf cookie and session token. Administrative API-key calls bypass CSRF.",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Certifications_VersionDecision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Certifications_QuizLifecycle"
+                }
+              }
+            },
+            "description": "Operation result."
+          },
+          "401": {
+            "description": "Signed-in session required."
+          },
+          "403": {
+            "description": "Caller does not own this study."
+          },
+          "404": {
+            "description": "Resource not found."
+          },
+          "409": {
+            "description": "quiz_not_editable, quiz_version_changed, question_version_changed or generation_in_progress: reload the owned current state."
+          },
+          "410": {
+            "description": "Abandoned study expired."
+          },
+          "422": {
+            "description": "Input validation failed."
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "POST /studies/{study_id}/finalization",
+        "tags": [
+          "certifications"
+        ],
+        "x-access-level": "session",
+        "x-codeSamples": [
+          {
+            "label": "cURL",
+            "lang": "Shell",
+            "source": "curl --request POST 'https://api.asodya.com/apps/certifications/v1/studies/{study_id}/finalization' \\\n  --cookie \"sid=<session>; csrf=<csrf>\" \\\n  --header \"X-CSRF-Token: <csrf>\" \\\n  --header \"Content-Type: application/json\" \\\n  --data '{\"expected_quiz_version_id\": \"example\"}'"
+          }
+        ],
+        "x-source": "certifications_api/lib/presentation/studies.rs:65",
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
       }
     },
     "/apps/certifications/v1/studies/{study_id}/generations": {
@@ -32161,11 +33462,11 @@
           {
             "label": "cURL",
             "lang": "Shell",
-            "source": "curl --request POST 'https://api.asodya.com/apps/certifications/v1/studies/{study_id}/generations' \\\n  --cookie \"sid=<session>; csrf=<csrf>\" \\\n  --header \"X-CSRF-Token: <csrf>\" \\\n  --header \"Content-Type: application/json\" \\\n  --data '{\"language\": \"example\", \"count\": 1, \"idempotency_key\": \"example\", \"quiz_id\": \"example\"}'"
+            "source": "curl --request POST 'https://api.asodya.com/apps/certifications/v1/studies/{study_id}/generations' \\\n  --cookie \"sid=<session>; csrf=<csrf>\" \\\n  --header \"X-CSRF-Token: <csrf>\" \\\n  --header \"Content-Type: application/json\" \\\n  --data '{\"launch_intent\": \"example\", \"language\": \"example\", \"count\": 1, \"idempotency_key\": \"example\", \"quiz_id\": \"example\"}'"
           }
         ],
         "x-source": "certifications_api/lib/presentation/generations.rs:40",
-        "x-source-tree-sha256": "2aa0115335ab76c3f5a4bd89d41f1ce767586954cd16a36e36962582227608ba"
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
       }
     },
     "/apps/certifications/v1/studies/{study_id}/publication": {
@@ -32215,6 +33516,9 @@
           "404": {
             "description": "Resource not found."
           },
+          "409": {
+            "description": "quiz_version_changed, generation_in_progress or immutable_quiz_metadata. Active private quizzes may publish only frozen content with title/tags omitted."
+          },
           "422": {
             "description": "Input validation failed."
           }
@@ -32233,11 +33537,11 @@
           {
             "label": "cURL",
             "lang": "Shell",
-            "source": "curl --request POST 'https://api.asodya.com/apps/certifications/v1/studies/{study_id}/publication' \\\n  --cookie \"sid=<session>; csrf=<csrf>\" \\\n  --header \"X-CSRF-Token: <csrf>\" \\\n  --header \"Content-Type: application/json\" \\\n  --data '{\"title\": \"example\", \"tags\": []}'"
+            "source": "curl --request POST 'https://api.asodya.com/apps/certifications/v1/studies/{study_id}/publication' \\\n  --cookie \"sid=<session>; csrf=<csrf>\" \\\n  --header \"X-CSRF-Token: <csrf>\" \\\n  --header \"Content-Type: application/json\" \\\n  --data '{\"expected_quiz_version_id\": \"example\", \"title\": \"example\", \"tags\": []}'"
           }
         ],
-        "x-source": "certifications_api/lib/presentation/catalog.rs:36",
-        "x-source-tree-sha256": "2aa0115335ab76c3f5a4bd89d41f1ce767586954cd16a36e36962582227608ba"
+        "x-source": "certifications_api/lib/presentation/catalog.rs:37",
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
       }
     },
     "/apps/certifications/v1/studies/{study_id}/questions": {
@@ -32252,6 +33556,17 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "description": "Use preview for answer-neutral composition. Omitted view is legacy full-key access requiring prior explicit advance knowledge.",
+            "in": "query",
+            "name": "view",
+            "schema": {
+              "enum": [
+                "preview"
+              ],
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -32260,13 +33575,23 @@
               "application/json": {
                 "schema": {
                   "properties": {
-                    "questions": {
+                    "items": {
                       "items": {
-                        "$ref": "#/components/schemas/Certifications_AuthorQuestion"
+                        "oneOf": [
+                          {
+                            "$ref": "#/components/schemas/Certifications_AuthorQuestionPreview"
+                          },
+                          {
+                            "$ref": "#/components/schemas/Certifications_AuthorQuestion"
+                          }
+                        ]
                       },
                       "type": "array"
                     }
                   },
+                  "required": [
+                    "items"
+                  ],
                   "type": "object"
                 }
               }
@@ -32276,8 +33601,14 @@
           "404": {
             "description": "Resource not found."
           },
+          "409": {
+            "description": "quiz_not_editable or question_version_changed. Active quiz content is immutable."
+          },
           "422": {
             "description": "Input validation failed."
+          },
+          "428": {
+            "description": "answer_reveal_confirmation_required: obtain explicit practice-only consent with answer-reveal before accessing draft keys. Preview remains answer-neutral."
           }
         },
         "security": [
@@ -32298,7 +33629,7 @@
           }
         ],
         "x-source": "certifications_api/lib/presentation/authoring.rs:28",
-        "x-source-tree-sha256": "2aa0115335ab76c3f5a4bd89d41f1ce767586954cd16a36e36962582227608ba"
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
       },
       "post": {
         "description": "POST /studies/{study_id}/questions. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nCertifications v2 service. Public routes serve catalog quizzes, reusable questions and certificate verification; /studies/*, /generations/*, /attempts/* and /me/* require a signed-in session; /admin/* and /logs/stream require administrator access.",
@@ -32368,7 +33699,7 @@
           }
         ],
         "x-source": "certifications_api/lib/presentation/authoring.rs:28",
-        "x-source-tree-sha256": "2aa0115335ab76c3f5a4bd89d41f1ce767586954cd16a36e36962582227608ba"
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
       }
     },
     "/apps/certifications/v1/studies/{study_id}/questions/import": {
@@ -32439,8 +33770,8 @@
             "source": "curl --request POST 'https://api.asodya.com/apps/certifications/v1/studies/{study_id}/questions/import' \\\n  --cookie \"sid=<session>; csrf=<csrf>\" \\\n  --header \"X-CSRF-Token: <csrf>\" \\\n  --header \"Content-Type: application/json\" \\\n  --data '{\"csv_text\": \"example\", \"confirm\": true, \"origin\": \"example\"}'"
           }
         ],
-        "x-source": "certifications_api/lib/presentation/authoring.rs:33",
-        "x-source-tree-sha256": "2aa0115335ab76c3f5a4bd89d41f1ce767586954cd16a36e36962582227608ba"
+        "x-source": "certifications_api/lib/presentation/authoring.rs:37",
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
       }
     },
     "/apps/certifications/v1/studies/{study_id}/questions/reuse": {
@@ -32466,13 +33797,22 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Certifications_ReuseQuestionsInput"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "type": "object"
+                  "$ref": "#/components/schemas/Certifications_ReuseQuestionsResult"
                 }
               }
             },
@@ -32499,11 +33839,11 @@
           {
             "label": "cURL",
             "lang": "Shell",
-            "source": "curl --request POST 'https://api.asodya.com/apps/certifications/v1/studies/{study_id}/questions/reuse' \\\n  --cookie \"sid=<session>; csrf=<csrf>\" \\\n  --header \"X-CSRF-Token: <csrf>\""
+            "source": "curl --request POST 'https://api.asodya.com/apps/certifications/v1/studies/{study_id}/questions/reuse' \\\n  --cookie \"sid=<session>; csrf=<csrf>\" \\\n  --header \"X-CSRF-Token: <csrf>\" \\\n  --header \"Content-Type: application/json\" \\\n  --data '{\"question_version_ids\": []}'"
           }
         ],
         "x-source": "certifications_api/lib/presentation/authoring.rs:32",
-        "x-source-tree-sha256": "2aa0115335ab76c3f5a4bd89d41f1ce767586954cd16a36e36962582227608ba"
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
       }
     },
     "/apps/certifications/v1/studies/{study_id}/questions/{question_id}": {
@@ -32565,8 +33905,73 @@
             "source": "curl --request DELETE 'https://api.asodya.com/apps/certifications/v1/studies/{study_id}/questions/{question_id}' \\\n  --cookie \"sid=<session>; csrf=<csrf>\" \\\n  --header \"X-CSRF-Token: <csrf>\""
           }
         ],
-        "x-source": "certifications_api/lib/presentation/authoring.rs:37",
-        "x-source-tree-sha256": "2aa0115335ab76c3f5a4bd89d41f1ce767586954cd16a36e36962582227608ba"
+        "x-source": "certifications_api/lib/presentation/authoring.rs:41",
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
+      },
+      "get": {
+        "description": "GET /studies/{study_id}/questions/{question_id}. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nCertifications v2 service. Public routes serve catalog quizzes, reusable questions and certificate verification; /studies/*, /generations/*, /attempts/* and /me/* require a signed-in session; /admin/* and /logs/stream require administrator access.",
+        "operationId": "certifications_get__studies__study_id__questions__question_id_",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "study_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "question_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Certifications_AuthorQuestion"
+                }
+              }
+            },
+            "description": "Operation result."
+          },
+          "404": {
+            "description": "Resource not found."
+          },
+          "409": {
+            "description": "quiz_not_editable or question_version_changed. Active quiz content is immutable."
+          },
+          "422": {
+            "description": "Input validation failed."
+          },
+          "428": {
+            "description": "answer_reveal_confirmation_required: obtain explicit practice-only consent with answer-reveal before accessing draft keys. Preview remains answer-neutral."
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "GET /studies/{study_id}/questions/{question_id}",
+        "tags": [
+          "certifications"
+        ],
+        "x-access-level": "session",
+        "x-codeSamples": [
+          {
+            "label": "cURL",
+            "lang": "Shell",
+            "source": "curl --request GET 'https://api.asodya.com/apps/certifications/v1/studies/{study_id}/questions/{question_id}' \\\n  --cookie \"sid=<session>; csrf=<csrf>\""
+          }
+        ],
+        "x-source": "certifications_api/lib/presentation/authoring.rs:41",
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
       },
       "patch": {
         "description": "PATCH /studies/{study_id}/questions/{question_id}. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nCertifications v2 service. Public routes serve catalog quizzes, reusable questions and certificate verification; /studies/*, /generations/*, /attempts/* and /me/* require a signed-in session; /admin/* and /logs/stream require administrator access.",
@@ -32640,11 +34045,103 @@
           {
             "label": "cURL",
             "lang": "Shell",
-            "source": "curl --request PATCH 'https://api.asodya.com/apps/certifications/v1/studies/{study_id}/questions/{question_id}' \\\n  --cookie \"sid=<session>; csrf=<csrf>\" \\\n  --header \"X-CSRF-Token: <csrf>\" \\\n  --header \"Content-Type: application/json\" \\\n  --data '{\"language\": \"example\", \"prompt\": \"example\", \"alternatives\": [], \"correct_id\": \"example\", \"explanation\": \"example\", \"citation_ref\": \"example\", \"origin\": \"example\"}'"
+            "source": "curl --request PATCH 'https://api.asodya.com/apps/certifications/v1/studies/{study_id}/questions/{question_id}' \\\n  --cookie \"sid=<session>; csrf=<csrf>\" \\\n  --header \"X-CSRF-Token: <csrf>\" \\\n  --header \"Content-Type: application/json\" \\\n  --data '{\"expected_version_id\": \"example\", \"language\": \"example\", \"prompt\": \"example\", \"alternatives\": [], \"correct_id\": \"example\", \"explanation\": \"example\", \"citation_ref\": \"example\", \"origin\": \"example\"}'"
           }
         ],
-        "x-source": "certifications_api/lib/presentation/authoring.rs:37",
-        "x-source-tree-sha256": "2aa0115335ab76c3f5a4bd89d41f1ce767586954cd16a36e36962582227608ba"
+        "x-source": "certifications_api/lib/presentation/authoring.rs:41",
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
+      }
+    },
+    "/apps/certifications/v1/studies/{study_id}/questions/{question_id}/answer-reveal": {
+      "post": {
+        "description": "POST /studies/{study_id}/questions/{question_id}/answer-reveal. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nExplicitly acknowledge permanent practice-only eligibility before reading the selected draft answer key. Atomically records advance knowledge for the actor, quiz and exact immutable question version before returning AuthorQuestion. Does not disclose another question or affect another actor. Normal submitted results review is separate.",
+        "operationId": "certifications_post__studies__study_id__questions__question_id__answer_reveal",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "study_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "question_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Required for cookie-authenticated mutation requests. Must equal the csrf cookie and session token. Administrative API-key calls bypass CSRF.",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Certifications_RevealAnswerInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Certifications_AuthorQuestion"
+                }
+              }
+            },
+            "description": "Operation result."
+          },
+          "401": {
+            "description": "Signed-in session required."
+          },
+          "403": {
+            "description": "Caller does not own this study."
+          },
+          "404": {
+            "description": "Resource not found."
+          },
+          "409": {
+            "description": "quiz_not_editable, quiz_version_changed, question_version_changed or generation_in_progress: reload the owned current state."
+          },
+          "410": {
+            "description": "Abandoned study expired."
+          },
+          "422": {
+            "description": "Input validation failed."
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "POST /studies/{study_id}/questions/{question_id}/answer-reveal",
+        "tags": [
+          "certifications"
+        ],
+        "x-access-level": "session",
+        "x-codeSamples": [
+          {
+            "label": "cURL",
+            "lang": "Shell",
+            "source": "curl --request POST 'https://api.asodya.com/apps/certifications/v1/studies/{study_id}/questions/{question_id}/answer-reveal' \\\n  --cookie \"sid=<session>; csrf=<csrf>\" \\\n  --header \"X-CSRF-Token: <csrf>\" \\\n  --header \"Content-Type: application/json\" \\\n  --data '{\"expected_version_id\": \"example\", \"acknowledge_practice_only\": true}'"
+          }
+        ],
+        "x-source": "certifications_api/lib/presentation/authoring.rs:33",
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
       }
     },
     "/apps/certifications/v1/studies/{study_id}/questions/{question_id}/visual": {
@@ -32710,8 +34207,103 @@
             "source": "curl --request POST 'https://api.asodya.com/apps/certifications/v1/studies/{study_id}/questions/{question_id}/visual' \\\n  --cookie \"sid=<session>; csrf=<csrf>\" \\\n  --header \"X-CSRF-Token: <csrf>\""
           }
         ],
-        "x-source": "certifications_api/lib/presentation/authoring.rs:53",
-        "x-source-tree-sha256": "2aa0115335ab76c3f5a4bd89d41f1ce767586954cd16a36e36962582227608ba"
+        "x-source": "certifications_api/lib/presentation/authoring.rs:59",
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
+      }
+    },
+    "/apps/certifications/v1/studies/{study_id}/questions/{question_id}/visual_jobs": {
+      "post": {
+        "description": "POST /studies/{study_id}/questions/{question_id}/visual_jobs. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nCertifications v2 service. Public routes serve catalog quizzes, reusable questions and certificate verification; /studies/*, /generations/*, /attempts/* and /me/* require a signed-in session; /admin/* and /logs/stream require administrator access.",
+        "operationId": "certifications_post__studies__study_id__questions__question_id__visual_jobs",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "study_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "question_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Required for cookie-authenticated mutation requests. Must equal the csrf cookie and session token. Administrative API-key calls bypass CSRF.",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Certifications_PrepareVisualJobInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Certifications_PreparedVisualJobResult"
+                }
+              }
+            },
+            "description": "Prepared visual render job descriptor."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "require_owner: caller does not own this study or question."
+          },
+          "404": {
+            "description": "Study or question not found."
+          },
+          "409": {
+            "description": "quiz_already_published or reused_question_immutable."
+          },
+          "410": {
+            "description": "study_expired: elapsed draft or expired study."
+          },
+          "422": {
+            "description": "invalid_dimensions, scale, or ttl."
+          },
+          "503": {
+            "description": "Reports service unavailable or render job preparation failed."
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "POST /studies/{study_id}/questions/{question_id}/visual_jobs",
+        "tags": [
+          "certifications"
+        ],
+        "x-access-level": "session",
+        "x-codeSamples": [
+          {
+            "label": "cURL",
+            "lang": "Shell",
+            "source": "curl --request POST 'https://api.asodya.com/apps/certifications/v1/studies/{study_id}/questions/{question_id}/visual_jobs' \\\n  --cookie \"sid=<session>; csrf=<csrf>\" \\\n  --header \"X-CSRF-Token: <csrf>\" \\\n  --header \"Content-Type: application/json\" \\\n  --data '{\"template_id\": \"example\", \"template_version\": 1, \"mapping\": {}, \"config\": {}, \"width\": 1, \"height\": 1, \"scale\": 1, \"ttl_seconds\": 1, \"source\": {\"project\": \"example\", \"report\": \"example\", \"dataset\": \"example\", \"filters\": {}, \"lang\": \"en\"}}'"
+          }
+        ],
+        "x-source": "certifications_api/lib/presentation/authoring.rs:47",
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
       }
     },
     "/apps/certifications/v1/studies/{study_id}/questions/{question_id}/visuals": {
@@ -32808,8 +34400,8 @@
             "source": "curl --request POST 'https://api.asodya.com/apps/certifications/v1/studies/{study_id}/questions/{question_id}/visuals' \\\n  --cookie \"sid=<session>; csrf=<csrf>\" \\\n  --header \"X-CSRF-Token: <csrf>\" \\\n  --header \"Content-Type: application/json\" \\\n  --data '{\"question_version_id\": \"example\", \"render_job_id\": \"example\", \"expected_width\": 1, \"expected_height\": 1, \"expected_scale\": 1, \"png_base64\": \"example\"}'"
           }
         ],
-        "x-source": "certifications_api/lib/presentation/authoring.rs:45",
-        "x-source-tree-sha256": "2aa0115335ab76c3f5a4bd89d41f1ce767586954cd16a36e36962582227608ba"
+        "x-source": "certifications_api/lib/presentation/authoring.rs:51",
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
       }
     },
     "/apps/certifications/v1/studies/{study_id}/questions/{question_id}/visuals/{visual_id}": {
@@ -32890,8 +34482,8 @@
             "source": "curl --request GET 'https://api.asodya.com/apps/certifications/v1/studies/{study_id}/questions/{question_id}/visuals/{visual_id}' \\\n  --cookie \"sid=<session>; csrf=<csrf>\""
           }
         ],
-        "x-source": "certifications_api/lib/presentation/authoring.rs:49",
-        "x-source-tree-sha256": "2aa0115335ab76c3f5a4bd89d41f1ce767586954cd16a36e36962582227608ba"
+        "x-source": "certifications_api/lib/presentation/authoring.rs:55",
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
       }
     },
     "/apps/certifications/v1/studies/{study_id}/sources": {
@@ -32986,8 +34578,8 @@
             "source": "curl --request POST 'https://api.asodya.com/apps/certifications/v1/studies/{study_id}/sources' \\\n  --cookie \"sid=<session>; csrf=<csrf>\" \\\n  --header \"X-CSRF-Token: <csrf>\" \\\n  --header \"Content-Type: application/json\" \\\n  --data '{\"kind\": \"example\", \"filename\": \"example\", \"mime_type\": \"text/plain\", \"content_text\": \"example\", \"external_ref\": \"example\", \"fsm_ref\": \"example\", \"size_bytes\": 1, \"is_restricted\": false}'"
           }
         ],
-        "x-source": "certifications_api/lib/presentation/studies.rs:68",
-        "x-source-tree-sha256": "2aa0115335ab76c3f5a4bd89d41f1ce767586954cd16a36e36962582227608ba"
+        "x-source": "certifications_api/lib/presentation/studies.rs:70",
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
       }
     },
     "/apps/certifications/v1/studies/{study_id}/sources/{source_id}": {
@@ -33057,8 +34649,8 @@
             "source": "curl --request DELETE 'https://api.asodya.com/apps/certifications/v1/studies/{study_id}/sources/{source_id}' \\\n  --cookie \"sid=<session>; csrf=<csrf>\" \\\n  --header \"X-CSRF-Token: <csrf>\""
           }
         ],
-        "x-source": "certifications_api/lib/presentation/studies.rs:72",
-        "x-source-tree-sha256": "2aa0115335ab76c3f5a4bd89d41f1ce767586954cd16a36e36962582227608ba"
+        "x-source": "certifications_api/lib/presentation/studies.rs:74",
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
       },
       "get": {
         "description": "GET /studies/{study_id}/sources/{source_id}. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nCertifications v2 service. Public routes serve catalog quizzes, reusable questions and certificate verification; /studies/*, /generations/*, /attempts/* and /me/* require a signed-in session; /admin/* and /logs/stream require administrator access.",
@@ -33116,8 +34708,8 @@
             "source": "curl --request GET 'https://api.asodya.com/apps/certifications/v1/studies/{study_id}/sources/{source_id}' \\\n  --cookie \"sid=<session>; csrf=<csrf>\""
           }
         ],
-        "x-source": "certifications_api/lib/presentation/studies.rs:72",
-        "x-source-tree-sha256": "2aa0115335ab76c3f5a4bd89d41f1ce767586954cd16a36e36962582227608ba"
+        "x-source": "certifications_api/lib/presentation/studies.rs:74",
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
       }
     },
     "/apps/certifications/v1/studies/{study_id}/sources/{source_id}/content": {
@@ -33188,8 +34780,8 @@
             "source": "curl --request GET 'https://api.asodya.com/apps/certifications/v1/studies/{study_id}/sources/{source_id}/content' \\\n  --cookie \"sid=<session>; csrf=<csrf>\""
           }
         ],
-        "x-source": "certifications_api/lib/presentation/studies.rs:76",
-        "x-source-tree-sha256": "2aa0115335ab76c3f5a4bd89d41f1ce767586954cd16a36e36962582227608ba"
+        "x-source": "certifications_api/lib/presentation/studies.rs:78",
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
       }
     },
     "/apps/certifications/v1/studies/{study_id}/sources/{source_id}/preview": {
@@ -33250,8 +34842,8 @@
             "source": "curl --request GET 'https://api.asodya.com/apps/certifications/v1/studies/{study_id}/sources/{source_id}/preview' \\\n  --cookie \"sid=<session>; csrf=<csrf>\""
           }
         ],
-        "x-source": "certifications_api/lib/presentation/studies.rs:80",
-        "x-source-tree-sha256": "2aa0115335ab76c3f5a4bd89d41f1ce767586954cd16a36e36962582227608ba"
+        "x-source": "certifications_api/lib/presentation/studies.rs:82",
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
       }
     },
     "/apps/certifications/v1/studies/{study_id}/sources/{source_id}/selection": {
@@ -33330,8 +34922,8 @@
             "source": "curl --request PATCH 'https://api.asodya.com/apps/certifications/v1/studies/{study_id}/sources/{source_id}/selection' \\\n  --cookie \"sid=<session>; csrf=<csrf>\" \\\n  --header \"X-CSRF-Token: <csrf>\" \\\n  --header \"Content-Type: application/json\" \\\n  --data '{\"kind\": \"example\", \"spec\": \"example\"}'"
           }
         ],
-        "x-source": "certifications_api/lib/presentation/studies.rs:84",
-        "x-source-tree-sha256": "2aa0115335ab76c3f5a4bd89d41f1ce767586954cd16a36e36962582227608ba"
+        "x-source": "certifications_api/lib/presentation/studies.rs:86",
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
       }
     },
     "/apps/certifications/v1/studies/{study_id}/tags/suggestions": {
@@ -33391,8 +34983,8 @@
             "source": "curl --request GET 'https://api.asodya.com/apps/certifications/v1/studies/{study_id}/tags/suggestions' \\\n  --cookie \"sid=<session>; csrf=<csrf>\""
           }
         ],
-        "x-source": "certifications_api/lib/presentation/catalog.rs:35",
-        "x-source-tree-sha256": "2aa0115335ab76c3f5a4bd89d41f1ce767586954cd16a36e36962582227608ba"
+        "x-source": "certifications_api/lib/presentation/catalog.rs:36",
+        "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
       }
     },
     "/apps/certifications/v1/waitlist": {
@@ -45984,6 +47576,264 @@
         "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       }
     },
+    "/apps/reports/v1/me/render_jobs": {
+      "post": {
+        "description": "POST /me/render_jobs. This operation belongs to reports. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nOwner-scoped render job The caller must have a real user session. Client identity, administrator and Reports service headers cannot replace this session. Source access is checked before create and read; other users and legacy administrator jobs are not exposed through this route. There is no user cleanup operation.",
+        "operationId": "reports_post__me_render_jobs",
+        "parameters": [
+          {
+            "description": "Must match the csrf cookie and this user session. An administrative key does not bypass this check.",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "config": {},
+                "height": 480,
+                "mapping": {
+                  "x": [
+                    "category"
+                  ],
+                  "y": [
+                    "value"
+                  ]
+                },
+                "scale": 2,
+                "source": {
+                  "dataset": "example-dataset",
+                  "filters": {
+                    "f.region": "west"
+                  },
+                  "lang": "en",
+                  "project": "example-project",
+                  "report": "example-report"
+                },
+                "template_id": "published-template-id",
+                "template_version": 1,
+                "ttl_seconds": 900,
+                "width": 800
+              },
+              "schema": {
+                "$ref": "#/components/schemas/CreateUserRenderJobInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "example": "example",
+                "schema": {
+                  "$ref": "#/components/schemas/UserRenderJobResponse"
+                }
+              }
+            },
+            "description": "Owner-scoped render job"
+          },
+          "400": {
+            "description": "Invalid template, source, filter, binding or size"
+          },
+          "401": {
+            "description": "User session required"
+          },
+          "403": {
+            "description": "Source access denied"
+          },
+          "404": {
+            "description": "Source is missing or hidden"
+          },
+          "422": {
+            "description": "Invalid or unknown request field"
+          },
+          "429": {
+            "description": "Four active jobs; Retry-After gives earliest expiry",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the earliest active job expires.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Storage unavailable"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "POST /me/render_jobs",
+        "tags": [
+          "reports"
+        ],
+        "x-access-level": "session",
+        "x-codeSamples": [
+          {
+            "label": "cURL",
+            "lang": "Shell",
+            "source": "curl --request POST 'https://api.asodya.com/apps/reports/v1/me/render_jobs' \\\n  --cookie \"sid=<session>; csrf=<csrf>\" \\\n  --header \"X-CSRF-Token: <csrf>\" \\\n  --header \"Content-Type: application/json\" \\\n  --data '{\"template_id\": \"example\", \"template_version\": 1, \"source\": {\"project\": \"example\", \"report\": \"example\", \"dataset\": \"example\", \"filters\": {}, \"lang\": \"en\"}, \"mapping\": {}, \"config\": \"example\", \"width\": 1, \"height\": 1, \"scale\": 1, \"ttl_seconds\": 1}'"
+          }
+        ],
+        "x-source": "reports/engine/src/presentation/api/server.rs:287",
+        "x-source-tree-sha256": "7af2dd29e96b175a18ba53fd7d3387e243cd1418fe26fd473af181e901406e71"
+      }
+    },
+    "/apps/reports/v1/me/render_jobs/{job_id}": {
+      "delete": {
+        "description": "DELETE /me/render_jobs/{job_id}. This operation belongs to reports. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nDurable save confirmed The caller must have a real user session. Client identity, administrator and Reports service headers cannot replace this session. Source access is checked before create and read; other users and legacy administrator jobs are not exposed through this route. There is no user cleanup operation.",
+        "operationId": "reports_delete__me_render_jobs__job_id_",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "confirmed",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Must match the csrf cookie and this user session. An administrative key does not bypass this check.",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "deleted": true,
+                  "job_id": "example"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/DeleteRenderJobOutcome"
+                }
+              }
+            },
+            "description": "Owned job discarded"
+          },
+          "401": {
+            "description": "User session required"
+          },
+          "404": {
+            "description": "Missing, expired or not owned"
+          },
+          "409": {
+            "description": "Save confirmation required"
+          },
+          "503": {
+            "description": "Storage unavailable"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "DELETE /me/render_jobs/{job_id}",
+        "tags": [
+          "reports"
+        ],
+        "x-access-level": "session",
+        "x-codeSamples": [
+          {
+            "label": "cURL",
+            "lang": "Shell",
+            "source": "curl --request DELETE 'https://api.asodya.com/apps/reports/v1/me/render_jobs/{job_id}' \\\n  --cookie \"sid=<session>; csrf=<csrf>\" \\\n  --header \"X-CSRF-Token: <csrf>\""
+          }
+        ],
+        "x-source": "reports/engine/src/presentation/api/server.rs:288",
+        "x-source-tree-sha256": "7af2dd29e96b175a18ba53fd7d3387e243cd1418fe26fd473af181e901406e71"
+      },
+      "get": {
+        "description": "GET /me/render_jobs/{job_id}. This operation belongs to reports. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nOwned job after source access check The caller must have a real user session. Client identity, administrator and Reports service headers cannot replace this session. Source access is checked before create and read; other users and legacy administrator jobs are not exposed through this route. There is no user cleanup operation.",
+        "operationId": "reports_get__me_render_jobs__job_id_",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": "example",
+                "schema": {
+                  "$ref": "#/components/schemas/UserRenderJobResponse"
+                }
+              }
+            },
+            "description": "Owned job after source access check"
+          },
+          "400": {
+            "description": "Published template is unavailable"
+          },
+          "401": {
+            "description": "User session required"
+          },
+          "403": {
+            "description": "Source access revoked"
+          },
+          "404": {
+            "description": "Missing, hidden, expired or not owned"
+          },
+          "409": {
+            "description": "source_changed: prepare a new authorized snapshot"
+          },
+          "503": {
+            "description": "Storage unavailable"
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "GET /me/render_jobs/{job_id}",
+        "tags": [
+          "reports"
+        ],
+        "x-access-level": "session",
+        "x-codeSamples": [
+          {
+            "label": "cURL",
+            "lang": "Shell",
+            "source": "curl --request GET 'https://api.asodya.com/apps/reports/v1/me/render_jobs/{job_id}' \\\n  --cookie \"sid=<session>; csrf=<csrf>\""
+          }
+        ],
+        "x-source": "reports/engine/src/presentation/api/server.rs:288",
+        "x-source-tree-sha256": "7af2dd29e96b175a18ba53fd7d3387e243cd1418fe26fd473af181e901406e71"
+      }
+    },
     "/apps/reports/v1/projects": {
       "get": {
         "description": "List the selected projects. This operation belongs to reports. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nActive Reports projects. Public. `report_count` counts only reports that a guest can read. Example: `curl https://api.asodya.com/apps/reports/v1/catalog`",
@@ -55825,1117 +57675,6 @@
         ],
         "x-python-baseline-source": "api_for_apps/src/presentation/routes/hello_user_route.py:15",
         "x-source": "api_for_apps/src/presentation/auth_routes.rs"
-      }
-    },
-    "/apps/annotations/v1/me/instant/{code}/manager": {
-      "get": {
-        "operationId": "annotations_get_instant_manager",
-        "tags": [
-          "annotations"
-        ],
-        "summary": "Check current Instant room manager",
-        "description": "Signed-in creator only. Room generation metadata is returned after authoritative ownership verification. Anonymous legacy rooms cannot be claimed. Expired rooms return 410.",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "code",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "pattern": "^[A-Za-z0-9_-]{1,100}$"
-            }
-          }
-        ],
-        "security": [
-          {
-            "SessionCookie": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Current manager metadata."
-          },
-          "401": {
-            "description": "Authentication required."
-          },
-          "403": {
-            "description": "Current room creator required."
-          },
-          "410": {
-            "description": "Room expired."
-          },
-          "422": {
-            "description": "Invalid filter or page."
-          },
-          "503": {
-            "description": "Existing telemetry storage unavailable."
-          }
-        },
-        "x-source": "api_for_apps/src/presentation/annotations.rs",
-        "x-access-level": "session"
-      }
-    },
-    "/apps/annotations/v1/me/instant/{code}/visitors": {
-      "get": {
-        "operationId": "annotations_get_instant_visitors",
-        "tags": [
-          "annotations"
-        ],
-        "summary": "Read existing Instant visitor history",
-        "description": "Signed-in creator only, checked against the current room generation by the Annotations service before reading existing gateway telemetry. Filters exact room path and lifetime; excludes redacted room paths and other rooms. Masked email only. First/last activity are recorded observations, not exact entry/departure. Departure and viewing duration are unavailable. No collection mechanism is added.",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "code",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "pattern": "^[A-Za-z0-9_-]{1,100}$"
-            }
-          },
-          {
-            "in": "query",
-            "name": "page",
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 10000,
-              "default": 1
-            }
-          },
-          {
-            "in": "query",
-            "name": "limit",
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 100,
-              "default": 25
-            }
-          },
-          {
-            "in": "query",
-            "name": "account",
-            "schema": {
-              "type": "string",
-              "enum": [
-                "all",
-                "signed_in",
-                "anonymous"
-              ],
-              "default": "all"
-            }
-          },
-          {
-            "in": "query",
-            "name": "sort",
-            "schema": {
-              "type": "string",
-              "enum": [
-                "newest",
-                "oldest"
-              ],
-              "default": "newest"
-            }
-          }
-        ],
-        "security": [
-          {
-            "SessionCookie": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Paginated existing records. items contain ip, entered_at, last_observed_at, departed_at:null, duration_minutes:null, observed_minutes, signed_in, masked_email, user_agent and locale; has_more indicates another page."
-          },
-          "401": {
-            "description": "Authentication required."
-          },
-          "403": {
-            "description": "Current room creator required."
-          },
-          "410": {
-            "description": "Room expired."
-          },
-          "422": {
-            "description": "Invalid filter or page."
-          },
-          "503": {
-            "description": "Existing telemetry storage unavailable."
-          }
-        },
-        "x-source": "api_for_apps/src/presentation/annotations.rs",
-        "x-access-level": "session"
-      }
-    },
-    "/apps/certifications/v1/admin/downloads/{platform}": {
-      "post": {
-        "operationId": "certifications_post__admin_downloads__platform_",
-        "tags": [
-          "certifications"
-        ],
-        "summary": "Stage app release",
-        "description": "Stage app release. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. Administrative access is required before execution. Use the administrative credential or an authorized administrator session. Mutable session requests require CSRF validation.\n\nAdministrator-only release management. Registration verifies the referenced package and leaves it inactive. Activation rechecks integrity before changing the active pointer.",
-        "parameters": [
-          {
-            "name": "platform",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "X-CSRF-Token",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string"
-            },
-            "description": "Required for cookie-authenticated mutation requests. Must equal the csrf cookie and session token. Administrative API-key calls bypass CSRF."
-          }
-        ],
-        "responses": {
-          "201": {
-            "description": "Verified release receipt.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Certifications_ReleaseReceipt"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "SessionCookie": []
-          },
-          {
-            "AdminKey": []
-          }
-        ],
-        "x-source": "certifications_api/lib/presentation/app_downloads.rs:25",
-        "x-access-level": "administrator",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Certifications_RegisterReleaseInput"
-              }
-            }
-          }
-        },
-        "x-codeSamples": [
-          {
-            "lang": "Shell",
-            "label": "cURL",
-            "source": "curl --request POST 'https://api.asodya.com/apps/certifications/v1/admin/downloads/{platform}' \\\n  --cookie \"sid=<session>; csrf=<csrf>\" \\\n  --header \"X-CSRF-Token: <csrf>\" \\\n  --header \"Content-Type: application/json\" \\\n  --data '{\"version\": \"example\", \"build_number\": 1, \"sha256\": \"example\", \"size_bytes\": 1, \"fsm_ref\": \"example\"}'"
-          }
-        ],
-        "x-source-tree-sha256": "8a25699c4447a533de0ed24366d4b5840e5b935a808302b2636342dfea78859c"
-      }
-    },
-    "/apps/certifications/v1/admin/downloads/{platform}/{id}/activate": {
-      "post": {
-        "operationId": "certifications_post__admin_downloads__platform___id__activate",
-        "tags": [
-          "certifications"
-        ],
-        "summary": "Activate verified app release",
-        "description": "Activate verified app release. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. Administrative access is required before execution. Use the administrative credential or an authorized administrator session. Mutable session requests require CSRF validation.\n\nAdministrator-only release management. Registration verifies the referenced package and leaves it inactive. Activation rechecks integrity before changing the active pointer.",
-        "parameters": [
-          {
-            "name": "platform",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "X-CSRF-Token",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string"
-            },
-            "description": "Required for cookie-authenticated mutation requests. Must equal the csrf cookie and session token. Administrative API-key calls bypass CSRF."
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Verified release receipt.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Certifications_ReleaseReceipt"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "SessionCookie": []
-          },
-          {
-            "AdminKey": []
-          }
-        ],
-        "x-source": "certifications_api/lib/presentation/app_downloads.rs:26",
-        "x-access-level": "administrator",
-        "x-codeSamples": [
-          {
-            "lang": "Shell",
-            "label": "cURL",
-            "source": "curl --request POST 'https://api.asodya.com/apps/certifications/v1/admin/downloads/{platform}/{id}/activate' \\\n  --cookie \"sid=<session>; csrf=<csrf>\" \\\n  --header \"X-CSRF-Token: <csrf>\""
-          }
-        ],
-        "x-source-tree-sha256": "8a25699c4447a533de0ed24366d4b5840e5b935a808302b2636342dfea78859c"
-      }
-    },
-    "/apps/certifications/v1/downloads/android": {
-      "get": {
-        "operationId": "certifications_get__downloads_android",
-        "tags": [
-          "certifications"
-        ],
-        "summary": "Read android release metadata",
-        "description": "Read android release metadata. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nOnly these two platform paths are public. The returned download_url uses the gateway API; package bytes remain in FSM behind the backend.",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "Current approved release metadata. No FSM reference or credential is exposed.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Certifications_AppReleaseMetadata"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "No active release exists for this platform."
-          }
-        },
-        "security": [],
-        "x-source": "certifications_api/lib/presentation/app_downloads.rs:22",
-        "x-access-level": "public",
-        "x-codeSamples": [
-          {
-            "lang": "Shell",
-            "label": "cURL",
-            "source": "curl --request GET 'https://api.asodya.com/apps/certifications/v1/downloads/android'"
-          }
-        ],
-        "x-source-tree-sha256": "8a25699c4447a533de0ed24366d4b5840e5b935a808302b2636342dfea78859c"
-      }
-    },
-    "/apps/certifications/v1/downloads/android/apk": {
-      "get": {
-        "operationId": "certifications_get__downloads_android_apk",
-        "tags": [
-          "certifications"
-        ],
-        "summary": "Download approved Android APK",
-        "description": "Download approved Android APK. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nPublic read-only API proxy. GET streams verified FSM bytes; HEAD has no body. Package metadata and activation are managed separately by an administrator.",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "Approved package bytes.",
-            "headers": {
-              "Content-Length": {
-                "schema": {
-                  "type": "integer"
-                }
-              },
-              "Content-Disposition": {
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "ETag": {
-                "schema": {
-                  "type": "string"
-                },
-                "description": "Quoted SHA-256 digest."
-              }
-            },
-            "content": {
-              "application/vnd.android.package-archive": {
-                "schema": {
-                  "type": "string",
-                  "format": "binary"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "No active release exists."
-          },
-          "503": {
-            "description": "FSM content is unavailable or fails integrity verification."
-          }
-        },
-        "security": [],
-        "x-source": "certifications_api/lib/presentation/app_downloads.rs:23",
-        "x-access-level": "public",
-        "x-codeSamples": [
-          {
-            "lang": "Shell",
-            "label": "cURL",
-            "source": "curl --request GET 'https://api.asodya.com/apps/certifications/v1/downloads/android/apk'"
-          }
-        ],
-        "x-source-tree-sha256": "8a25699c4447a533de0ed24366d4b5840e5b935a808302b2636342dfea78859c"
-      },
-      "head": {
-        "operationId": "certifications_head__downloads_android_apk",
-        "tags": [
-          "certifications"
-        ],
-        "summary": "Download approved Android APK",
-        "description": "Download approved Android APK. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nPublic read-only API proxy. GET streams verified FSM bytes; HEAD has no body. Package metadata and activation are managed separately by an administrator.",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "Package headers without a response body.",
-            "headers": {
-              "Content-Length": {
-                "schema": {
-                  "type": "integer"
-                }
-              },
-              "Content-Disposition": {
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "ETag": {
-                "schema": {
-                  "type": "string"
-                },
-                "description": "Quoted SHA-256 digest."
-              }
-            }
-          },
-          "404": {
-            "description": "No active release exists."
-          },
-          "503": {
-            "description": "FSM content is unavailable or fails integrity verification."
-          }
-        },
-        "security": [],
-        "x-source": "certifications_api/lib/presentation/app_downloads.rs:23",
-        "x-access-level": "public",
-        "x-codeSamples": [
-          {
-            "lang": "Shell",
-            "label": "cURL",
-            "source": "curl --request HEAD 'https://api.asodya.com/apps/certifications/v1/downloads/android/apk'"
-          }
-        ],
-        "x-source-tree-sha256": "8a25699c4447a533de0ed24366d4b5840e5b935a808302b2636342dfea78859c"
-      }
-    },
-    "/apps/certifications/v1/downloads/linux-x64": {
-      "get": {
-        "operationId": "certifications_get__downloads_linux_x64",
-        "tags": [
-          "certifications"
-        ],
-        "summary": "Read linux-x64 release metadata",
-        "description": "Read linux-x64 release metadata. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nOnly these two platform paths are public. The returned download_url uses the gateway API; package bytes remain in FSM behind the backend.",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "Current approved release metadata. No FSM reference or credential is exposed.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Certifications_AppReleaseMetadata"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "No active release exists for this platform."
-          }
-        },
-        "security": [],
-        "x-source": "certifications_api/lib/presentation/app_downloads.rs:22",
-        "x-access-level": "public",
-        "x-codeSamples": [
-          {
-            "lang": "Shell",
-            "label": "cURL",
-            "source": "curl --request GET 'https://api.asodya.com/apps/certifications/v1/downloads/linux-x64'"
-          }
-        ],
-        "x-source-tree-sha256": "8a25699c4447a533de0ed24366d4b5840e5b935a808302b2636342dfea78859c"
-      }
-    },
-    "/apps/certifications/v1/downloads/linux-x64/tar.gz": {
-      "get": {
-        "operationId": "certifications_get__downloads_linux_x64_tar_gz",
-        "tags": [
-          "certifications"
-        ],
-        "summary": "Download approved Linux x64 archive",
-        "description": "Download approved Linux x64 archive. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nPublic read-only API proxy. GET streams verified FSM bytes; HEAD has no body. Package metadata and activation are managed separately by an administrator.",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "Approved package bytes.",
-            "headers": {
-              "Content-Length": {
-                "schema": {
-                  "type": "integer"
-                }
-              },
-              "Content-Disposition": {
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "ETag": {
-                "schema": {
-                  "type": "string"
-                },
-                "description": "Quoted SHA-256 digest."
-              }
-            },
-            "content": {
-              "application/gzip": {
-                "schema": {
-                  "type": "string",
-                  "format": "binary"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "No active release exists."
-          },
-          "503": {
-            "description": "FSM content is unavailable or fails integrity verification."
-          }
-        },
-        "security": [],
-        "x-source": "certifications_api/lib/presentation/app_downloads.rs:24",
-        "x-access-level": "public",
-        "x-codeSamples": [
-          {
-            "lang": "Shell",
-            "label": "cURL",
-            "source": "curl --request GET 'https://api.asodya.com/apps/certifications/v1/downloads/linux-x64/tar.gz'"
-          }
-        ],
-        "x-source-tree-sha256": "8a25699c4447a533de0ed24366d4b5840e5b935a808302b2636342dfea78859c"
-      },
-      "head": {
-        "operationId": "certifications_head__downloads_linux_x64_tar_gz",
-        "tags": [
-          "certifications"
-        ],
-        "summary": "Download approved Linux x64 archive",
-        "description": "Download approved Linux x64 archive. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nPublic read-only API proxy. GET streams verified FSM bytes; HEAD has no body. Package metadata and activation are managed separately by an administrator.",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "Package headers without a response body.",
-            "headers": {
-              "Content-Length": {
-                "schema": {
-                  "type": "integer"
-                }
-              },
-              "Content-Disposition": {
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "ETag": {
-                "schema": {
-                  "type": "string"
-                },
-                "description": "Quoted SHA-256 digest."
-              }
-            }
-          },
-          "404": {
-            "description": "No active release exists."
-          },
-          "503": {
-            "description": "FSM content is unavailable or fails integrity verification."
-          }
-        },
-        "security": [],
-        "x-source": "certifications_api/lib/presentation/app_downloads.rs:24",
-        "x-access-level": "public",
-        "x-codeSamples": [
-          {
-            "lang": "Shell",
-            "label": "cURL",
-            "source": "curl --request HEAD 'https://api.asodya.com/apps/certifications/v1/downloads/linux-x64/tar.gz'"
-          }
-        ],
-        "x-source-tree-sha256": "8a25699c4447a533de0ed24366d4b5840e5b935a808302b2636342dfea78859c"
-      }
-    },
-    "/apps/certifications/v1/studies/{study_id}/questions/{question_id}/visual_jobs": {
-      "post": {
-        "operationId": "certifications_post__studies__study_id__questions__question_id__visual_jobs",
-        "tags": [
-          "certifications"
-        ],
-        "summary": "POST /studies/{study_id}/questions/{question_id}/visual_jobs",
-        "description": "POST /studies/{study_id}/questions/{question_id}/visual_jobs. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nCertifications v2 service. Public routes serve catalog quizzes, reusable questions and certificate verification; /studies/*, /generations/*, /attempts/* and /me/* require a signed-in session; /admin/* and /logs/stream require administrator access.",
-        "parameters": [
-          {
-            "name": "study_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "question_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "X-CSRF-Token",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string"
-            },
-            "description": "Required for cookie-authenticated mutation requests. Must equal the csrf cookie and session token. Administrative API-key calls bypass CSRF."
-          }
-        ],
-        "responses": {
-          "201": {
-            "description": "Prepared visual render job descriptor.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Certifications_PreparedVisualJobResult"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Authentication required."
-          },
-          "403": {
-            "description": "require_owner: caller does not own this study or question."
-          },
-          "404": {
-            "description": "Study or question not found."
-          },
-          "409": {
-            "description": "quiz_already_published or reused_question_immutable."
-          },
-          "410": {
-            "description": "study_expired: elapsed draft or expired study."
-          },
-          "422": {
-            "description": "invalid_dimensions, scale, or ttl."
-          },
-          "503": {
-            "description": "Reports service unavailable or render job preparation failed."
-          }
-        },
-        "security": [
-          {
-            "SessionCookie": []
-          }
-        ],
-        "x-source": "certifications_api/lib/presentation/authoring.rs:41",
-        "x-access-level": "session",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Certifications_PrepareVisualJobInput"
-              }
-            }
-          }
-        },
-        "x-codeSamples": [
-          {
-            "lang": "Shell",
-            "label": "cURL",
-            "source": "curl --request POST 'https://api.asodya.com/apps/certifications/v1/studies/{study_id}/questions/{question_id}/visual_jobs' \\\n  --cookie \"sid=<session>; csrf=<csrf>\" \\\n  --header \"X-CSRF-Token: <csrf>\" \\\n  --header \"Content-Type: application/json\" \\\n  --data '{\"template_id\": \"example\", \"template_version\": 1, \"mapping\": {}, \"config\": {}, \"width\": 1, \"height\": 1, \"scale\": 1, \"ttl_seconds\": 1, \"source\": {\"project\": \"example\", \"report\": \"example\", \"dataset\": \"example\", \"filters\": {}, \"lang\": \"en\"}}'"
-          }
-        ],
-        "x-source-tree-sha256": "8a25699c4447a533de0ed24366d4b5840e5b935a808302b2636342dfea78859c"
-      }
-    },
-    "/apps/reports/v1/me/render_jobs": {
-      "post": {
-        "operationId": "reports_post__me_render_jobs",
-        "tags": [
-          "reports"
-        ],
-        "summary": "POST /me/render_jobs",
-        "description": "POST /me/render_jobs. This operation belongs to reports. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nOwner-scoped render job The caller must have a real user session. Client identity, administrator and Reports service headers cannot replace this session. Source access is checked before create and read; other users and legacy administrator jobs are not exposed through this route. There is no user cleanup operation.",
-        "parameters": [
-          {
-            "name": "X-CSRF-Token",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "description": "Must match the csrf cookie and this user session. An administrative key does not bypass this check."
-          }
-        ],
-        "responses": {
-          "201": {
-            "description": "Owner-scoped render job",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/UserRenderJobResponse"
-                },
-                "example": "example"
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid template, source, filter, binding or size"
-          },
-          "401": {
-            "description": "User session required"
-          },
-          "403": {
-            "description": "Source access denied"
-          },
-          "404": {
-            "description": "Source is missing or hidden"
-          },
-          "422": {
-            "description": "Invalid or unknown request field"
-          },
-          "429": {
-            "description": "Four active jobs; Retry-After gives earliest expiry",
-            "headers": {
-              "Retry-After": {
-                "schema": {
-                  "type": "integer"
-                },
-                "description": "Seconds until the earliest active job expires."
-              }
-            }
-          },
-          "503": {
-            "description": "Storage unavailable"
-          }
-        },
-        "security": [
-          {
-            "SessionCookie": []
-          }
-        ],
-        "x-source": "reports/engine/src/presentation/api/server.rs:287",
-        "x-access-level": "session",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateUserRenderJobInput"
-              },
-              "example": {
-                "template_id": "published-template-id",
-                "template_version": 1,
-                "source": {
-                  "project": "example-project",
-                  "report": "example-report",
-                  "dataset": "example-dataset",
-                  "filters": {
-                    "f.region": "west"
-                  },
-                  "lang": "en"
-                },
-                "mapping": {
-                  "x": [
-                    "category"
-                  ],
-                  "y": [
-                    "value"
-                  ]
-                },
-                "config": {},
-                "width": 800,
-                "height": 480,
-                "scale": 2,
-                "ttl_seconds": 900
-              }
-            }
-          }
-        },
-        "x-codeSamples": [
-          {
-            "lang": "Shell",
-            "label": "cURL",
-            "source": "curl --request POST 'https://api.asodya.com/apps/reports/v1/me/render_jobs' \\\n  --cookie \"sid=<session>; csrf=<csrf>\" \\\n  --header \"X-CSRF-Token: <csrf>\" \\\n  --header \"Content-Type: application/json\" \\\n  --data '{\"template_id\": \"example\", \"template_version\": 1, \"source\": {\"project\": \"example\", \"report\": \"example\", \"dataset\": \"example\", \"filters\": {}, \"lang\": \"en\"}, \"mapping\": {}, \"config\": \"example\", \"width\": 1, \"height\": 1, \"scale\": 1, \"ttl_seconds\": 1}'"
-          }
-        ],
-        "x-source-tree-sha256": "7af2dd29e96b175a18ba53fd7d3387e243cd1418fe26fd473af181e901406e71"
-      }
-    },
-    "/apps/reports/v1/me/render_jobs/{job_id}": {
-      "delete": {
-        "operationId": "reports_delete__me_render_jobs__job_id_",
-        "tags": [
-          "reports"
-        ],
-        "summary": "DELETE /me/render_jobs/{job_id}",
-        "description": "DELETE /me/render_jobs/{job_id}. This operation belongs to reports. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nDurable save confirmed The caller must have a real user session. Client identity, administrator and Reports service headers cannot replace this session. Source access is checked before create and read; other users and legacy administrator jobs are not exposed through this route. There is no user cleanup operation.",
-        "parameters": [
-          {
-            "name": "confirmed",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "boolean"
-            }
-          },
-          {
-            "name": "job_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "X-CSRF-Token",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "description": "Must match the csrf cookie and this user session. An administrative key does not bypass this check."
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Owned job discarded",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DeleteRenderJobOutcome"
-                },
-                "example": {
-                  "deleted": true,
-                  "job_id": "example"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "User session required"
-          },
-          "404": {
-            "description": "Missing, expired or not owned"
-          },
-          "409": {
-            "description": "Save confirmation required"
-          },
-          "503": {
-            "description": "Storage unavailable"
-          }
-        },
-        "security": [
-          {
-            "SessionCookie": []
-          }
-        ],
-        "x-source": "reports/engine/src/presentation/api/server.rs:288",
-        "x-access-level": "session",
-        "x-codeSamples": [
-          {
-            "lang": "Shell",
-            "label": "cURL",
-            "source": "curl --request DELETE 'https://api.asodya.com/apps/reports/v1/me/render_jobs/{job_id}' \\\n  --cookie \"sid=<session>; csrf=<csrf>\" \\\n  --header \"X-CSRF-Token: <csrf>\""
-          }
-        ],
-        "x-source-tree-sha256": "7af2dd29e96b175a18ba53fd7d3387e243cd1418fe26fd473af181e901406e71"
-      },
-      "get": {
-        "operationId": "reports_get__me_render_jobs__job_id_",
-        "tags": [
-          "reports"
-        ],
-        "summary": "GET /me/render_jobs/{job_id}",
-        "description": "GET /me/render_jobs/{job_id}. This operation belongs to reports. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nOwned job after source access check The caller must have a real user session. Client identity, administrator and Reports service headers cannot replace this session. Source access is checked before create and read; other users and legacy administrator jobs are not exposed through this route. There is no user cleanup operation.",
-        "parameters": [
-          {
-            "name": "job_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Owned job after source access check",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/UserRenderJobResponse"
-                },
-                "example": "example"
-              }
-            }
-          },
-          "400": {
-            "description": "Published template is unavailable"
-          },
-          "401": {
-            "description": "User session required"
-          },
-          "403": {
-            "description": "Source access revoked"
-          },
-          "404": {
-            "description": "Missing, hidden, expired or not owned"
-          },
-          "409": {
-            "description": "source_changed: prepare a new authorized snapshot"
-          },
-          "503": {
-            "description": "Storage unavailable"
-          }
-        },
-        "security": [
-          {
-            "SessionCookie": []
-          }
-        ],
-        "x-source": "reports/engine/src/presentation/api/server.rs:288",
-        "x-access-level": "session",
-        "x-codeSamples": [
-          {
-            "lang": "Shell",
-            "label": "cURL",
-            "source": "curl --request GET 'https://api.asodya.com/apps/reports/v1/me/render_jobs/{job_id}' \\\n  --cookie \"sid=<session>; csrf=<csrf>\""
-          }
-        ],
-        "x-source-tree-sha256": "7af2dd29e96b175a18ba53fd7d3387e243cd1418fe26fd473af181e901406e71"
-      }
-    },
-    "/apps/certifications/v1/me/certificates": {
-      "get": {
-        "operationId": "certifications_get__me_certificates",
-        "tags": [
-          "certifications"
-        ],
-        "summary": "GET /me/certificates",
-        "description": "GET /me/certificates. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nRead only the authenticated account\u2019s already issued certificates, including active and revoked records. Stable issued_at descending then id descending. This read never issues a certificate or confirms a holder name. No answers, internal account identifiers or private activity details are returned.",
-        "parameters": [
-          {
-            "name": "limit",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 50,
-              "default": 20
-            }
-          },
-          {
-            "name": "offset",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "minimum": 0,
-              "default": 0
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Operation result.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Certifications_CertificatePage"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Resource not found."
-          },
-          "422": {
-            "description": "Input validation failed."
-          },
-          "401": {
-            "description": "Authentication required."
-          },
-          "403": {
-            "description": "Invalid or expired authenticated session."
-          }
-        },
-        "security": [
-          {
-            "SessionCookie": []
-          }
-        ],
-        "x-source": "certifications_api/lib/presentation/certificates.rs:29",
-        "x-access-level": "session",
-        "x-codeSamples": [
-          {
-            "lang": "Shell",
-            "label": "cURL",
-            "source": "curl --request GET 'https://api.asodya.com/apps/certifications/v1/me/certificates' \\\n  --cookie \"sid=<session>; csrf=<csrf>\""
-          }
-        ],
-        "x-source-tree-sha256": "40f6ea19c101ec607a6b37e6619d68dfe27a3cb9b9e5e8eee1d20b3611cb6978"
-      }
-    },
-    "/apps/certifications/v1/attempts/{attempt_id}/certificate": {
-      "get": {
-        "operationId": "certifications_get__attempts__attempt_id__certificate",
-        "tags": [
-          "certifications"
-        ],
-        "summary": "GET /attempts/{attempt_id}/certificate",
-        "description": "GET /attempts/{attempt_id}/certificate. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nRead the existing certificate for an attempt owned by the authenticated caller, including revoked records. Never issues a certificate, confirms holder identity or renders files. Genuine owned absence is 404 certificate_not_found; a missing attempt is 404 not_found; another owner is 403 forbidden; storage failure is 503 service_unavailable. Return the persisted certificate snapshot independently of current issuance eligibility.",
-        "parameters": [
-          {
-            "name": "attempt_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Existing certificate snapshot, active or revoked.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Certifications_CertificateRecord"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Authentication required."
-          },
-          "403": {
-            "description": "The caller does not own this attempt."
-          },
-          "404": {
-            "description": "certificate_not_found for an owned attempt with no certificate; not_found for a missing attempt."
-          },
-          "503": {
-            "description": "Required storage is unavailable; absence was not established."
-          }
-        },
-        "security": [
-          {
-            "SessionCookie": []
-          }
-        ],
-        "x-source": "certifications_api/lib/presentation/certificates.rs:31",
-        "x-access-level": "session",
-        "x-codeSamples": [
-          {
-            "lang": "Shell",
-            "label": "cURL",
-            "source": "curl --request GET 'https://api.asodya.com/apps/certifications/v1/attempts/{attempt_id}/certificate' \\\n  --cookie \"sid=<session>; csrf=<csrf>\""
-          }
-        ],
-        "x-source-tree-sha256": "9dc1714ff5ed3a2ecfcc634fd99e89d8f5c4e3ddcb9e695ecc7232ae344b448d"
-      },
-      "post": {
-        "operationId": "certifications_post__attempts__attempt_id__certificate",
-        "tags": [
-          "certifications"
-        ],
-        "summary": "POST /attempts/{attempt_id}/certificate",
-        "description": "POST /attempts/{attempt_id}/certificate. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nRead the existing certificate for an attempt owned by the authenticated caller, including revoked records. Never issues a certificate, confirms holder identity or renders files. Genuine owned absence is 404 certificate_not_found; a missing attempt is 404 not_found; another owner is 403 forbidden; storage failure is 503 service_unavailable. Return the persisted certificate snapshot independently of current issuance eligibility.",
-        "parameters": [
-          {
-            "name": "attempt_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "X-CSRF-Token",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string"
-            },
-            "description": "Required for cookie-authenticated mutation requests. Must equal the csrf cookie and session token. Administrative API-key calls bypass CSRF."
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Operation result.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Certifications_CertificateRecord"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Resource not found."
-          },
-          "422": {
-            "description": "Input validation failed."
-          }
-        },
-        "security": [
-          {
-            "SessionCookie": []
-          }
-        ],
-        "x-source": "certifications_api/lib/presentation/certificates.rs:31",
-        "x-access-level": "session",
-        "x-codeSamples": [
-          {
-            "lang": "Shell",
-            "label": "cURL",
-            "source": "curl --request POST 'https://api.asodya.com/apps/certifications/v1/attempts/{attempt_id}/certificate' \\\n  --cookie \"sid=<session>; csrf=<csrf>\" \\\n  --header \"X-CSRF-Token: <csrf>\""
-          }
-        ],
-        "x-source-tree-sha256": "9dc1714ff5ed3a2ecfcc634fd99e89d8f5c4e3ddcb9e695ecc7232ae344b448d"
       }
     }
   },

@@ -16,6 +16,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - *(reports)* Reject ambiguous render job proxy paths ([`4cf0fb9`](https://github.com/wilsonborba/api_for_apps/commit/4cf0fb93e073af85d13e26658a43632f3f5cf667))
 
+### 🚜 Refactor
+
+- *(proxy)* Simplify the protected-header filter ([`b891059`](https://github.com/wilsonborba/api_for_apps/commit/b89105955eb9c6df097622f3d89ef5d4cfd5cb94))
+
+### 📚 Documentation
+
+- *(reports)* Bind the final user-render contract source ([`abc1a92`](https://github.com/wilsonborba/api_for_apps/commit/abc1a92187baeb60365b64d26a225fb06bfb227e))
+
 ### ⚙️ Miscellaneous Tasks
 
 - *(gitflow)* Back-merge v1.5.7 into feature/main ([`9121f54`](https://github.com/wilsonborba/api_for_apps/commit/9121f5490d8e25a8c42806b0e661ed90ab31daf6))

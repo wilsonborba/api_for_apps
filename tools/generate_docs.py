@@ -1287,6 +1287,7 @@ def rust_certifications(repo):
       ('/attempts/{attempt_id}/events','post'):{'type':'object','properties':{'recorded':{'type':'integer'}}},
       ('/attempts/{attempt_id}/submit','post'):{'$ref':'#/components/schemas/Certifications_AttemptResults'},
       ('/attempts/{attempt_id}/results','get'):{'$ref':'#/components/schemas/Certifications_AttemptResults'},
+      ('/attempts/{attempt_id}/certificate','get'):{'$ref':'#/components/schemas/Certifications_CertificateRecord'},
       ('/attempts/{attempt_id}/certificate','post'):{'$ref':'#/components/schemas/Certifications_CertificateRecord'},
       ('/certificates/{certificate_code}','get'):{'$ref':'#/components/schemas/Certifications_PublicCertificateVerification'},
       ('/admin/settings','get'):{'type':'object','properties':{'items':{'type':'array','items':{'$ref':'#/components/schemas/Certifications_RuntimeSettingItem'}}}},
@@ -1296,12 +1297,16 @@ def rust_certifications(repo):
      }
      sc=schema_map.get((path,method),{'type':'object','additionalProperties':True})
      status_code='201' if method=='post' and (path.endswith('/attempts') or path.endswith('/prepared') or path.endswith('/sources') or path.endswith('/generations') or path.endswith('/certificate') or path.endswith('/visual_jobs') or path.endswith('/visuals') or path=='/studies' or path.endswith('/questions')) else '204' if method=='delete' and path.endswith('/{question_id}') else '200'
+     if path=='/attempts/{attempt_id}/certificate':status_code='200'
      if status_code=='204':
       responses={'204':{'description':'Operation completed. The response has no body.'}}
      else:
       responses={status_code:{'description':'Operation result.','content':{'application/json':{'schema':sc}}}}
      responses['404']={'description':'Resource not found.'}
      responses['422']={'description':'Input validation failed.'}
+    if path=='/attempts/{attempt_id}/certificate' and method=='get':
+     desc='Read the existing certificate for an attempt owned by the authenticated caller, including revoked records. Never issues a certificate, confirms holder identity or renders files. Genuine owned absence is 404 certificate_not_found; a missing attempt is 404 not_found; another owner is 403 forbidden; storage failure is 503 service_unavailable. Return the persisted certificate snapshot independently of current issuance eligibility.'
+     responses={'200':{'description':'Existing certificate snapshot, active or revoked.','content':{'application/json':{'schema':sc}}},'401':{'description':'Authentication required.'},'403':{'description':'The caller does not own this attempt.'},'404':{'description':'certificate_not_found for an owned attempt with no certificate; not_found for a missing attempt.'},'503':{'description':'Required storage is unavailable; absence was not established.'}}
     if path=='/me/certificates' and method=='get':
      desc='Read only the authenticated account’s already issued certificates, including active and revoked records. Stable issued_at descending then id descending. This read never issues a certificate or confirms a holder name. No answers, internal account identifiers or private activity details are returned.'
      params=[{'name':'limit','in':'query','required':False,'schema':{'type':'integer','minimum':1,'maximum':50,'default':20}},{'name':'offset','in':'query','required':False,'schema':{'type':'integer','minimum':0,'default':0}}]

@@ -594,6 +594,16 @@ async fn oauth_round_trip_preserves_state_when_provider_returns_only_code() {
     )
     .await;
     assert_eq!(status, 200, "{started}");
+    // The contract check accepts `app_id` alone, as the handler does.
+    let (status, named) = call(
+        s.clone(),
+        "POST",
+        "/user/sync/v1/oauth/start",
+        json!({"provider":"google","app_id":"reports","intent":"login"}),
+        &[],
+    )
+    .await;
+    assert_eq!(status, 200, "{named}");
     let authorize = started["data"]["authorization_url"].as_str().unwrap();
     let provider_client = reqwest::Client::builder()
         .redirect(reqwest::redirect::Policy::none())
@@ -1903,6 +1913,61 @@ fn telemetry_does_not_trust_forwarded_ip_from_direct_peers() {
 }
 
 #[tokio::test]
+async fn telemetry_retry_after_is_browser_readable_without_relaxing_limits_or_origins() {
+    use domain::services::telemetry::{RATE_WINDOW_SECONDS, REQUESTS_PER_MINUTE};
+    let s = telemetry_state().await;
+    for _ in 0..REQUESTS_PER_MINUTE {
+        s.cache
+            .increment("ratelimit:tracking:198.51.100.77", RATE_WINDOW_SECONDS)
+            .await
+            .unwrap();
+    }
+    let mut request = Request::builder()
+        .method("POST")
+        .uri("/apps/api/v1/telemetry/events")
+        .header("origin", "https://annotations.asodya.com")
+        .header("cf-connecting-ip", "198.51.100.77")
+        .body(Body::from(serde_json::to_vec(&event_batch()).unwrap()))
+        .unwrap();
+    request.extensions_mut().insert(ConnectInfo(
+        "127.0.0.1:5000".parse::<std::net::SocketAddr>().unwrap(),
+    ));
+    let response = presentation::router(s.clone())
+        .oneshot(request)
+        .await
+        .unwrap();
+    assert_eq!(response.status(), 429);
+    assert_eq!(
+        response.headers()["retry-after"],
+        RATE_WINDOW_SECONDS.to_string()
+    );
+    assert_eq!(
+        response.headers()["access-control-expose-headers"],
+        "Retry-After"
+    );
+    assert_eq!(
+        response.headers()["access-control-allow-origin"],
+        "https://annotations.asodya.com"
+    );
+    let mut request = Request::builder()
+        .method("POST")
+        .uri("/apps/api/v1/telemetry/events")
+        .header("origin", "https://untrusted.invalid")
+        .body(Body::from("{}"))
+        .unwrap();
+    request.extensions_mut().insert(ConnectInfo(
+        "127.0.0.1:5000".parse::<std::net::SocketAddr>().unwrap(),
+    ));
+    let response = presentation::router(s).oneshot(request).await.unwrap();
+    assert_eq!(response.status(), 403);
+    assert!(
+        !response
+            .headers()
+            .contains_key("access-control-expose-headers")
+    );
+}
+
+#[tokio::test]
 async fn cortex_log_source_reads_sse_without_websocket_upgrade() {
     use axum::{Router, http::HeaderMap, routing::get};
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -2648,6 +2713,24 @@ mod native_handoff {
         assert_eq!(web.0, 200);
         assert_eq!(web.1["message"], "User logged in successfully.");
         assert!(web.1["data"].is_string());
+        // Asodya apps send the application as `app_id`; `app_id` wins over the
+        // `app` that installed clients built before the rename still send.
+        for (body, ip) in [
+            (
+                json!({"email":"web@example.test","password":"fixture","app_id":"reports","platform":"linux"}),
+                "203.0.113.41",
+            ),
+            (
+                json!({"email":"web@example.test","password":"fixture","app":"unknown","app_id":"reports","platform":"linux"}),
+                "203.0.113.42",
+            ),
+        ] {
+            let named = send(&s, "PATCH", "/user/sync/v1/log-in", body, ip, None).await;
+            assert_eq!(named.0, 200, "{}", named.1);
+            assert!(named.1["data"].is_string());
+        }
+        let unknown = send(&s, "PATCH", "/user/sync/v1/log-in", json!({"email":"web@example.test","password":"fixture","app":"reports","app_id":"unknown","platform":"linux"}), "203.0.113.43", None).await;
+        assert_ne!(unknown.0, 200, "{}", unknown.1);
         task.abort();
     }
 
@@ -6659,5 +6742,845 @@ async fn support_upload_uses_its_own_credential_and_authenticated_user_album() {
             assert_eq!(value["data"]["attachment_reference"], "preserved-file-key");
         }
     }
+    server.abort();
+}
+
+#[tokio::test]
+async fn instant_visitors_read_only_projection_has_exact_room_lifetime_filters_and_masking() {
+    use crate::dal::local::instant_visitors::{Query, mask_email};
+    let s = telemetry_state().await;
+    let dal::database::Database::Sqlite(pool) = &s.db else {
+        unreachable!()
+    };
+    sqlx::query(
+        "INSERT INTO defaultdb_user(id,uuid_id,email) VALUES(1,'visitor-a','matilda@example.com')",
+    )
+    .execute(pool)
+    .await
+    .unwrap();
+    let from = chrono::DateTime::from_timestamp(1000, 0).unwrap();
+    let to = chrono::DateTime::from_timestamp(1900, 0).unwrap();
+    for (index, path, stamp, user) in [
+        (0, "/v1/instant/room", 1001, Some("visitor-a")),
+        (1, "/v1/instant/other", 1002, None),
+        (2, "/v1/instant/:code", 1003, None),
+        (3, "/v1/instant/room", 999, None),
+        (4, "/v1/instant/room", 1900, None),
+        (5, "/v1/instant/room", 1005, None),
+    ] {
+        let id = format!("00000000-0000-4000-8000-{index:012}");
+        sqlx::query("INSERT INTO defaultdb_usage_session(id,app_id,user_id,started_at,user_agent,ip,locale,theme,viewport_width,viewport_height) VALUES($1,'annotations',$2,$3,'Synthetic QA','192.0.2.1','en','light',100,100)").bind(&id).bind(user).bind(from).execute(pool).await.unwrap();
+        sqlx::query("INSERT INTO defaultdb_usage_event(session_id,seq,event_type,screen,route,path,element_id,element_label,element_path,created_at) VALUES($1,0,'view','instant','/v1/instant/:code',$2,'instant.room.open','Open','instant > room',$3)").bind(&id).bind(path).bind(chrono::DateTime::from_timestamp(stamp,0).unwrap()).execute(pool).await.unwrap();
+    }
+    let q = Query::default();
+    let rows = s.db.instant_visitors("room", from, to, &q).await.unwrap();
+    assert_eq!(rows.len(), 2);
+    assert!(rows[0].user_id.is_none());
+    assert_eq!(
+        mask_email(rows[1].email.as_deref().unwrap()),
+        "mat***@example.com"
+    );
+    assert_eq!(mask_email("a@example.com"), "***@example.com");
+    assert_eq!(mask_email("broken"), "***");
+    let q = Query {
+        account: Some("signed_in".into()),
+        ..Query::default()
+    };
+    assert_eq!(
+        s.db.instant_visitors("room", from, to, &q)
+            .await
+            .unwrap()
+            .len(),
+        1
+    );
+    let q = Query {
+        account: Some("anonymous".into()),
+        ..Query::default()
+    };
+    assert_eq!(
+        s.db.instant_visitors("room", from, to, &q)
+            .await
+            .unwrap()
+            .len(),
+        1
+    );
+    let q = Query {
+        limit: Some(1),
+        page: Some(2),
+        sort: Some("oldest".into()),
+        ..Query::default()
+    };
+    let rows = s.db.instant_visitors("room", from, to, &q).await.unwrap();
+    assert_eq!(rows.len(), 1);
+    assert!(rows[0].user_id.is_none());
+    let (status, _) = call(
+        s,
+        "GET",
+        "/apps/annotations/v1/me/instant/room/visitors",
+        json!({}),
+        &[("x-uuid", "owner-a")],
+    )
+    .await;
+    assert_eq!(status, 401);
+}
+
+#[tokio::test]
+async fn instant_history_checks_room_manager_before_reading_and_never_forwards_spoofed_identity() {
+    let mut s = telemetry_state().await;
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let upstream = axum::Router::new().route(
+        "/me/instant/{code}/manager",
+        axum::routing::get(|h: axum::http::HeaderMap| async move {
+            assert_eq!(h["x-uuid"], "owner-real");
+            (
+                StatusCode::FORBIDDEN,
+                axum::Json(json!({"error":"room_manager_required"})),
+            )
+        }),
+    );
+    let server = tokio::spawn(async move { axum::serve(listener, upstream).await.unwrap() });
+    Arc::make_mut(&mut s.settings.values)
+        .insert("ANNOTATIONS_UPSTREAM".into(), format!("http://{addr}"));
+    // Existing auth prefix is resolved from settings instead of assuming the production prefix.
+    let key = format!("{}:manager", s.settings.get("CACHE_AUTH_PREFIX"));
+    s.cache
+        .set(
+            &key,
+            json!({"user_uuid_id":"owner-real","access_level":3}),
+            60,
+            false,
+        )
+        .await
+        .unwrap();
+    let cookie = format!("{}=manager", s.settings.get("HTTP_ONLY_COOKIE_KEY_NAME"));
+    let (status, _) = call(
+        s.clone(),
+        "GET",
+        "/apps/annotations/v1/me/instant/qa/visitors",
+        json!({}),
+        &[("cookie", &cookie), ("x-uuid", "spoofed")],
+    )
+    .await;
+    assert_eq!(status, 403);
+    let (status, _) = call(
+        s,
+        "GET",
+        "/apps/annotations/v1/me/instant/qa/visitors?page=0",
+        json!({}),
+        &[("cookie", &cookie)],
+    )
+    .await;
+    assert_eq!(status, 422);
+    server.abort();
+}
+
+#[tokio::test]
+async fn instant_public_create_attaches_only_verified_creator_with_csrf() {
+    let mut s = state().await;
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let upstream = axum::Router::new().route(
+        "/instant/{code}",
+        axum::routing::put(|h: axum::http::HeaderMap| async move {
+            axum::Json(json!({"identity":h.get("x-uuid").and_then(|v|v.to_str().ok())}))
+        }),
+    );
+    let server = tokio::spawn(async move { axum::serve(listener, upstream).await.unwrap() });
+    Arc::make_mut(&mut s.settings.values)
+        .insert("ANNOTATIONS_UPSTREAM".into(), format!("http://{addr}"));
+    let (status, value) = call(
+        s.clone(),
+        "PUT",
+        "/apps/annotations/v1/instant/qa",
+        json!({}),
+        &[("x-uuid", "spoofed")],
+    )
+    .await;
+    assert_eq!(status, 200);
+    assert!(value["identity"].is_null());
+    let key = format!("{}:creator", s.settings.get("CACHE_AUTH_PREFIX"));
+    s.cache
+        .set(
+            &key,
+            json!({"user_uuid_id":"creator-real","access_level":3,"csrf_token":"qa-csrf"}),
+            60,
+            false,
+        )
+        .await
+        .unwrap();
+    let cookie = format!(
+        "{}=creator; {}=qa-csrf",
+        s.settings.get("HTTP_ONLY_COOKIE_KEY_NAME"),
+        s.settings.get("CSRF_COOKIE_KEY_NAME")
+    );
+    let (status, _) = call(
+        s.clone(),
+        "PUT",
+        "/apps/annotations/v1/instant/qa",
+        json!({}),
+        &[("cookie", &cookie)],
+    )
+    .await;
+    assert_eq!(status, 403);
+    let (status, value) = call(
+        s,
+        "PUT",
+        "/apps/annotations/v1/instant/qa",
+        json!({}),
+        &[
+            ("cookie", &cookie),
+            ("x-csrf-token", "qa-csrf"),
+            ("x-uuid", "spoofed"),
+        ],
+    )
+    .await;
+    assert_eq!(status, 200);
+    assert_eq!(value["identity"], "creator-real");
+    server.abort();
+}
+
+fn room_view_batch(seq: i64) -> crate::domain::services::telemetry::EventBatch {
+    let mut v = event_batch();
+    v["events"][0]["seq"] = json!(seq);
+    v["events"][0]["event_type"] = json!("view");
+    v["events"][0]["path"] = json!("/v1/instant/:code");
+    v["events"][0]["route"] = json!("/v1/instant/:code");
+    serde_json::from_value(v).unwrap()
+}
+#[tokio::test]
+async fn instant_private_fresh_events_never_borrow_session_profile_and_replays_do_not_link() {
+    use crate::domain::services::instant_visit_links::{self, LinkContext, RoomRef};
+    let s = telemetry_state().await;
+    let now = chrono::Utc::now().timestamp();
+    let room = RoomRef {
+        code: "private-room".into(),
+        created_at: now - 5,
+        expires_at: now + 60,
+    };
+    let mut ctx = LinkContext {
+        cache: s.cache.clone(),
+        entries: HashMap::from([(0, room.clone())]),
+        masked_email: None,
+        incomplete_rooms: vec![],
+    };
+    let old = room_view_batch(0);
+    s.db.insert_event_batch(&old, None, "203.0.113.8", "past-profile-agent")
+        .await
+        .unwrap();
+    assert_eq!(
+        s.db.insert_event_batch_linked(&old, None, "198.51.100.9", "current-agent", Some(&ctx))
+            .await
+            .unwrap(),
+        0
+    );
+    assert!(
+        instant_visit_links::read(&s, &room)
+            .await
+            .unwrap()
+            .0
+            .is_empty()
+    );
+    ctx.entries = HashMap::from([(1, room.clone())]);
+    let fresh = room_view_batch(1);
+    assert_eq!(
+        s.db.insert_event_batch_linked(&fresh, None, "198.51.100.9", "current-agent", Some(&ctx))
+            .await
+            .unwrap(),
+        1
+    );
+    let rows = instant_visit_links::read(&s, &room).await.unwrap().0;
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].ip, "198.51.100.9");
+    assert_eq!(rows[0].user_agent, "current-agent");
+    assert!(!rows[0].signed_in);
+    assert_eq!(
+        s.db.insert_event_batch_linked(&fresh, None, "192.0.2.55", "replayed-agent", Some(&ctx))
+            .await
+            .unwrap(),
+        0
+    );
+    let retry = instant_visit_links::read(&s, &room).await.unwrap().0;
+    assert_eq!(retry.len(), 1);
+    assert_eq!(retry[0].ip, "198.51.100.9");
+    let other = RoomRef {
+        code: "another-room".into(),
+        ..room.clone()
+    };
+    assert!(
+        instant_visit_links::read(&s, &other)
+            .await
+            .unwrap()
+            .0
+            .is_empty()
+    );
+    let replacement = RoomRef {
+        created_at: now + 1,
+        expires_at: now + 61,
+        ..room.clone()
+    };
+    assert!(
+        instant_visit_links::read(&s, &replacement)
+            .await
+            .unwrap()
+            .0
+            .is_empty()
+    );
+    let expired = RoomRef {
+        expires_at: now - 1,
+        ..room
+    };
+    assert!(
+        instant_visit_links::read(&s, &expired)
+            .await
+            .unwrap()
+            .0
+            .is_empty()
+    );
+}
+#[tokio::test]
+async fn instant_private_precommit_orphan_cannot_match_another_rolled_back_event() {
+    use crate::domain::services::instant_visit_links::{self, FreshEvent, LinkContext, RoomRef};
+    let s = telemetry_state().await;
+    let now = chrono::Utc::now();
+    let room = RoomRef {
+        code: "rollback-room".into(),
+        created_at: now.timestamp() - 5,
+        expires_at: now.timestamp() + 60,
+    };
+    let seed = room_view_batch(0);
+    s.db.insert_event_batch(&seed, None, "203.0.113.8", "seed")
+        .await
+        .unwrap();
+    let dal::database::Database::Sqlite(pool) = &s.db else {
+        unreachable!()
+    };
+    let at = chrono::DateTime::from_timestamp_micros(now.timestamp_micros()).unwrap();
+    let mut tx = pool.begin().await.unwrap();
+    let id:i64=sqlx::query_scalar("INSERT INTO defaultdb_usage_event(session_id,seq,event_type,screen,route,path,element_id,element_label,element_path,created_at) VALUES($1,9,'view','room','/v1/instant/:code','/v1/instant/:code','room.view','Room','room', $2) RETURNING id").bind(&seed.session_id).bind(at).fetch_one(&mut *tx).await.unwrap();
+    let batch = room_view_batch(9);
+    let ctx = LinkContext {
+        cache: s.cache.clone(),
+        entries: HashMap::from([(9, room.clone())]),
+        masked_email: None,
+        incomplete_rooms: vec![],
+    };
+    ctx.publish(
+        &[FreshEvent {
+            id,
+            seq: 9,
+            collected_at: at,
+        }],
+        &batch,
+        None,
+        "192.0.2.1",
+        "aborted",
+    )
+    .await
+    .unwrap();
+    tx.rollback().await.unwrap();
+    assert!(
+        instant_visit_links::read(&s, &room)
+            .await
+            .unwrap()
+            .0
+            .is_empty()
+    );
+    sqlx::query("INSERT INTO defaultdb_usage_event(id,session_id,seq,event_type,screen,route,path,element_id,element_label,element_path,created_at) VALUES($1,$2,9,'view','room','/v1/instant/:code','/v1/instant/:code','room.view','Room','room',$3)").bind(id).bind(&seed.session_id).bind(at+chrono::Duration::seconds(1)).execute(pool).await.unwrap();
+    assert!(
+        instant_visit_links::read(&s, &room)
+            .await
+            .unwrap()
+            .0
+            .is_empty()
+    );
+}
+#[tokio::test]
+async fn instant_private_capacity_and_bad_hints_do_not_block_unrelated_telemetry() {
+    use crate::domain::services::instant_visit_links::{self, LinkContext, LinkedVisit, RoomRef};
+    let s = telemetry_state().await;
+    let now = chrono::Utc::now();
+    let room = RoomRef {
+        code: "capacity-room".into(),
+        created_at: now.timestamp() - 5,
+        expires_at: now.timestamp() + 60,
+    };
+    let fake = LinkedVisit {
+        event_id: -1,
+        session_id: "uncommitted".into(),
+        seq: 0,
+        collected_at: now,
+        ip: "192.0.2.1".into(),
+        signed_in: false,
+        masked_email: None,
+        user_agent: "synthetic".into(),
+        locale: "en".into(),
+    };
+    s.cache
+        .set(
+            &room.key(),
+            json!({"entries":vec![fake;5000],"incomplete":false}),
+            60,
+            false,
+        )
+        .await
+        .unwrap();
+    let ctx = LinkContext {
+        cache: s.cache.clone(),
+        entries: HashMap::from([(0, room.clone())]),
+        masked_email: None,
+        incomplete_rooms: vec![],
+    };
+    assert_eq!(
+        s.db.insert_event_batch_linked(
+            &room_view_batch(0),
+            None,
+            "192.0.2.2",
+            "current",
+            Some(&ctx)
+        )
+        .await
+        .unwrap(),
+        1
+    );
+    let (rows, complete) = instant_visit_links::read(&s, &room).await.unwrap();
+    assert!(rows.is_empty());
+    assert!(!complete);
+    let mut batch = event_batch();
+    batch["events"][0]["seq"] = json!(1);
+    let (status, body) = call(
+        s,
+        "POST",
+        "/apps/api/v1/telemetry/events",
+        batch,
+        &[("x-instant-entries", "malformed")],
+    )
+    .await;
+    assert_eq!(status, 202, "{body}");
+    assert_eq!(body["accepted"], 1);
+}
+#[tokio::test]
+async fn instant_private_manager_guard_forwards_generation_and_client_paths_stay_redacted() {
+    let mut s = telemetry_state().await;
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let upstream = axum::Router::new().route(
+        "/me/instant/{code}/manager",
+        axum::routing::get(|h: axum::http::HeaderMap| async move {
+            assert_eq!(h["x-uuid"], "manager");
+            assert_eq!(h["x-room-expires-at"], "123");
+            (
+                StatusCode::GONE,
+                axum::Json(json!({"error":"room_generation_changed"})),
+            )
+        }),
+    );
+    let server = tokio::spawn(async move { axum::serve(listener, upstream).await.unwrap() });
+    Arc::make_mut(&mut s.settings.values)
+        .insert("ANNOTATIONS_UPSTREAM".into(), format!("http://{addr}"));
+    s.cache
+        .set(
+            &format!("{}:manager", s.settings.get("CACHE_AUTH_PREFIX")),
+            json!({"user_uuid_id":"manager","access_level":3}),
+            60,
+            false,
+        )
+        .await
+        .unwrap();
+    let cookie = format!("{}=manager", s.settings.get("HTTP_ONLY_COOKIE_KEY_NAME"));
+    let (status, _) = call(
+        s.clone(),
+        "GET",
+        "/apps/annotations/v1/me/instant/test/visitors",
+        json!({}),
+        &[("cookie", &cookie), ("x-room-expires-at", "123")],
+    )
+    .await;
+    assert_eq!(status, 410);
+    server.abort();
+    let mut event = room_view_batch(0);
+    event.events[0].path = "/v1/instant/private-name".into();
+    event.events[0].route = event.events[0].path.clone();
+    assert!(event.validate(&crate::core::logs::Redactor::new(&s.settings)));
+    assert_eq!(event.events[0].path, "/v1/instant/:code");
+    assert!(
+        !crate::core::logs::Redactor::new(&s.settings)
+            .clean("GET /v1/instant/private-name")
+            .contains("private-name")
+    );
+}
+
+#[tokio::test]
+async fn instant_private_encrypted_generation_is_validated_once_and_expired_hints_are_ignored() {
+    use crate::domain::services::instant_visit_links::{self, RoomRef};
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    let mut s = telemetry_state().await;
+    Arc::make_mut(&mut s.settings.values).insert(
+        "SERVER_FERNET_KEY_SECRET".into(),
+        "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=".into(),
+    );
+    let now = chrono::Utc::now().timestamp();
+    let room = json!({"created_at":now-5,"expires_at":now+60});
+    let calls = Arc::new(AtomicUsize::new(0));
+    let seen = calls.clone();
+    let upstream = axum::Router::new().route(
+        "/instant/{code}",
+        axum::routing::get(move |h: axum::http::HeaderMap| {
+            let seen = seen.clone();
+            async move {
+                seen.fetch_add(1, Ordering::SeqCst);
+                assert_eq!(h["x-room-expires-at"], (now + 60).to_string());
+                axum::Json(json!({"created_at":now-5,"expires_at":now+60}))
+            }
+        }),
+    );
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let server = tokio::spawn(async move { axum::serve(listener, upstream).await.unwrap() });
+    Arc::make_mut(&mut s.settings.values)
+        .insert("ANNOTATIONS_UPSTREAM".into(), format!("http://{addr}"));
+    let token = instant_visit_links::issue(&s, "ordinary-name", &room).unwrap();
+    assert!(!token.contains("ordinary-name"));
+    let expired = fernet::Fernet::new(&s.settings.get("SERVER_FERNET_KEY_SECRET"))
+        .unwrap()
+        .encrypt(
+            &serde_json::to_vec(&RoomRef {
+                code: "old".into(),
+                created_at: now - 60,
+                expires_at: now - 1,
+            })
+            .unwrap(),
+        );
+    let header = json!({"0":token,"1":token,"2":expired,"3":"malformed"}).to_string();
+    let ctx = instant_visit_links::context(&s, Some(&header), None)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(ctx.entries.len(), 2);
+    assert_eq!(calls.load(Ordering::SeqCst), 1);
+    assert!(ctx.masked_email.is_none());
+    assert!(
+        instant_visit_links::issue(&s, "old", &json!({"created_at":now-60,"expires_at":now-1}))
+            .is_none()
+    );
+    // A signed reference for an earlier lifetime cannot attach to the active one.
+    let stale = fernet::Fernet::new(&s.settings.get("SERVER_FERNET_KEY_SECRET"))
+        .unwrap()
+        .encrypt(
+            &serde_json::to_vec(&RoomRef {
+                code: "ordinary-name".into(),
+                created_at: now - 6,
+                expires_at: now + 60,
+            })
+            .unwrap(),
+        );
+    let stale_header = json!({"4":stale}).to_string();
+    assert!(
+        instant_visit_links::context(&s, Some(&stale_header), None)
+            .await
+            .unwrap()
+            .unwrap()
+            .entries
+            .is_empty()
+    );
+    server.abort();
+}
+
+#[test]
+fn certifications_distribution_routes_are_public_read_only() {
+    let settings = core::settings::Settings {
+        values: Arc::new(HashMap::new()),
+        defaults: Arc::new(serde_json::from_str(include_str!("core/defaults.json")).unwrap()),
+    };
+    for path in [
+        "/downloads/android",
+        "/downloads/android/apk",
+        "/downloads/linux-x64",
+        "/downloads/linux-x64/tar.gz",
+    ] {
+        assert!(settings.matches("PUBLIC_PROXY_ROUTES", "certifications", "GET", path));
+        assert!(!settings.matches("FORCE_AUTH_PROXY_ROUTES", "certifications", "GET", path));
+        for method in ["POST", "PUT", "PATCH", "DELETE"] {
+            assert!(!settings.matches("PUBLIC_PROXY_ROUTES", "certifications", method, path));
+        }
+    }
+    for path in ["/downloads/android/apk", "/downloads/linux-x64/tar.gz"] {
+        assert!(settings.matches("PUBLIC_PROXY_ROUTES", "certifications", "HEAD", path));
+    }
+    for path in [
+        "/downloads/android",
+        "/downloads/linux-x64",
+        "/downloads/windows",
+        "/admin/downloads/android",
+    ] {
+        assert!(!settings.matches("PUBLIC_PROXY_ROUTES", "certifications", "HEAD", path));
+    }
+}
+
+#[tokio::test]
+async fn certifications_native_handoff_accepts_only_android_and_linux() {
+    use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
+    let s = state().await;
+    let id = URL_SAFE_NO_PAD.encode([1_u8; 32]);
+    let challenge = URL_SAFE_NO_PAD.encode([2_u8; 32]);
+    for platform in ["android", "linux"] {
+        assert!(
+            domain::services::auth::handoff_request(
+                &s,
+                "certifications",
+                &json!({"handoff_id":id,"challenge":challenge,"platform":platform})
+            )
+            .unwrap()
+            .is_some()
+        );
+    }
+    for platform in ["ios", "ipados", "macos", "windows", "cli", ""] {
+        assert!(
+            domain::services::auth::handoff_request(
+                &s,
+                "certifications",
+                &json!({"handoff_id":id,"challenge":challenge,"platform":platform})
+            )
+            .is_err()
+        );
+    }
+}
+
+#[tokio::test]
+async fn certifications_public_download_boundary_does_not_require_or_forward_identity() {
+    use axum::{Router, extract::Request as Incoming, routing::any};
+    let upstream = Router::new().fallback(any(|request: Incoming| async move {
+        axum::Json(json!({"path":request.uri().path(),
+            "user":request.headers().get("x-uuid").is_some(),
+            "admin":request.headers().get("x-access-level").is_some()}))
+    }));
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let task = tokio::spawn(async move {
+        axum::serve(listener, upstream).await.unwrap();
+    });
+    let mut s = state().await;
+    Arc::make_mut(&mut s.settings.values).insert(
+        "CERTIFICATIONS_UPSTREAM".into(),
+        format!("http://{address}"),
+    );
+    for path in ["/downloads/android", "/downloads/linux-x64"] {
+        let (status, body) = call(
+            s.clone(),
+            "GET",
+            &format!("/apps/certifications/v1{path}"),
+            json!({}),
+            &[("x-uuid", "forged-user"), ("x-access-level", "1")],
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(body["path"], path);
+        assert_eq!(body["user"], false);
+        assert_eq!(body["admin"], false);
+    }
+    for path in ["/downloads/android/apk", "/downloads/linux-x64/tar.gz"] {
+        let (status, body) = call(
+            s.clone(),
+            "HEAD",
+            &format!("/apps/certifications/v1{path}"),
+            json!({}),
+            &[],
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(body, Value::Null);
+    }
+    for (method, path) in [
+        ("POST", "/downloads/android/apk"),
+        ("POST", "/admin/downloads/android"),
+        ("HEAD", "/downloads/android"),
+    ] {
+        assert_eq!(
+            call(
+                s.clone(),
+                method,
+                &format!("/apps/certifications/v1{path}"),
+                json!({}),
+                &[]
+            )
+            .await
+            .0,
+            StatusCode::FORBIDDEN
+        );
+    }
+    task.abort();
+}
+
+#[tokio::test]
+async fn reports_user_render_jobs_use_session_identity_and_mutation_csrf() {
+    use axum::{Router, extract::Request as Incoming, routing::any};
+    let upstream = Router::new().fallback(any(|request: Incoming| async move {
+        axum::Json(json!({
+            "path": request.uri().to_string(),
+            "uuid": request.headers().get("x-uuid").and_then(|v|v.to_str().ok()),
+            "level": request.headers().get("x-access-level").and_then(|v|v.to_str().ok()),
+            "project_admin": request.headers().get("x-project-admin").is_some(),
+            "service_key": request.headers().get("x-reports-service-key").is_some(),
+            "cookie": request.headers().get("cookie").is_some(),
+            "authorization": request.headers().get("authorization").is_some(),
+        }))
+    }));
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let server = tokio::spawn(async move { axum::serve(listener, upstream).await.unwrap() });
+    let mut s = state().await;
+    Arc::make_mut(&mut s.settings.values)
+        .insert("REPORTS_UPSTREAM".into(), format!("http://{address}"));
+    // A stale environment policy cannot turn these session-only routes public.
+    Arc::make_mut(&mut s.settings.values).insert(
+        "PUBLIC_PROXY_ROUTES".into(),
+        json!({"reports":{"POST":["/me/render_jobs"],"GET":["/me/*"]}}).to_string(),
+    );
+    let owner = "00000000-0000-4000-8000-000000000078";
+    s.cache
+        .set(
+            "exchange_auth_app:reports-user",
+            json!({"user_uuid_id":owner,"access_level":3,"csrf_token":"valid-csrf"}),
+            60,
+            false,
+        )
+        .await
+        .unwrap();
+    let base = "/apps/reports/v1/me/render_jobs";
+    for headers in [
+        vec![],
+        vec![("authorization", "test-admin"), ("x-uuid", "forged")],
+        vec![("cookie", "sid=reports-user; csrf=valid-csrf")],
+        vec![
+            ("cookie", "sid=reports-user; csrf=valid-csrf"),
+            ("authorization", "test-admin"),
+        ],
+        vec![
+            ("cookie", "sid=reports-user; csrf=valid-csrf"),
+            ("x-csrf-token", "wrong"),
+        ],
+    ] {
+        assert_eq!(
+            call(s.clone(), "POST", base, json!({}), &headers).await.0,
+            StatusCode::FORBIDDEN
+        );
+    }
+    for path in [
+        "/apps/reports/v1/me/../me/render_jobs",
+        "/apps/reports/v1/me/%2e%2e/me/render_jobs",
+        "/apps/reports/v1/me/../render_jobs/cleanup",
+    ] {
+        assert_eq!(
+            call(
+                s.clone(),
+                "POST",
+                path,
+                json!({}),
+                &[
+                    ("cookie", "sid=reports-user; csrf=valid-csrf"),
+                    ("authorization", "test-admin"),
+                    ("x-reports-service-key", "forged-service"),
+                ]
+            )
+            .await
+            .0,
+            StatusCode::BAD_REQUEST
+        );
+    }
+    let headers = [
+        ("cookie", "sid=reports-user; csrf=valid-csrf"),
+        ("x-csrf-token", "valid-csrf"),
+        ("x-uuid", "forged"),
+        ("x-access-level", "1"),
+        ("x-project-admin", "true"),
+        ("x-reports-service-key", "forged-service"),
+        ("authorization", "test-admin"),
+    ];
+    let (status, body) = call(
+        s.clone(),
+        "POST",
+        base,
+        json!({"source":{"project":"p","report":"r","dataset":"d"}}),
+        &headers,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["uuid"], owner);
+    assert_eq!(body["level"], "3");
+    for field in ["project_admin", "service_key", "cookie", "authorization"] {
+        assert_eq!(body[field], false, "{field}");
+    }
+    let item = format!("{base}/job-1");
+    let (status, body) = call(
+        s.clone(),
+        "GET",
+        &item,
+        json!({}),
+        &[("cookie", "sid=reports-user")],
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["uuid"], owner);
+    assert_eq!(
+        call(
+            s.clone(),
+            "DELETE",
+            &item,
+            json!({}),
+            &[("cookie", "sid=reports-user")]
+        )
+        .await
+        .0,
+        StatusCode::FORBIDDEN
+    );
+    let confirmed = format!("{item}?confirmed=true");
+    let (status, body) = call(s.clone(), "DELETE", &confirmed, json!({}), &headers).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["path"], "/me/render_jobs/job-1?confirmed=true");
+    assert_eq!(
+        call(s.clone(), "PUT", &item, json!({}), &headers).await.0,
+        StatusCode::METHOD_NOT_ALLOWED
+    );
+    assert_eq!(
+        call(
+            s.clone(),
+            "POST",
+            &format!("{base}/cleanup"),
+            json!({}),
+            &headers
+        )
+        .await
+        .0,
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        call(
+            s.clone(),
+            "POST",
+            "/apps/reports/v1/render_jobs/cleanup",
+            json!({}),
+            &[
+                ("cookie", "sid=reports-user; csrf=valid-csrf"),
+                ("x-csrf-token", "valid-csrf")
+            ]
+        )
+        .await
+        .0,
+        StatusCode::FORBIDDEN
+    );
+    // Existing operator access remains on its separate administrator route.
+    let (status, body) = call(
+        s,
+        "POST",
+        "/apps/reports/v1/render_jobs/cleanup",
+        json!({}),
+        &[
+            ("authorization", "test-admin"),
+            ("x-reports-service-key", "operator-fixture"),
+        ],
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["service_key"], true);
     server.abort();
 }

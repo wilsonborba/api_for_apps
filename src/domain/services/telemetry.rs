@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 pub const MAX_BODY_BYTES: usize = 65_536;
 pub const MAX_BATCH_EVENTS: usize = 50;
 pub const REQUESTS_PER_MINUTE: u64 = 120;
+pub const RATE_WINDOW_SECONDS: u64 = 60;
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct ClientError {
@@ -145,6 +146,13 @@ impl EventBatch {
             }
             event.path = safe_path(&event.path);
             event.route = safe_path(&event.route);
+            if self.app_id == "annotations" {
+                static ROOMS: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+                    regex::Regex::new(r"(/instant/)[A-Za-z0-9_-]+").unwrap()
+                });
+                event.path = ROOMS.replace_all(&event.path, "${1}:code").into_owned();
+                event.route = ROOMS.replace_all(&event.route, "${1}:code").into_owned();
+            }
             event.value = event.value.as_ref().map(|v| redactor.clean(v));
         }
         true

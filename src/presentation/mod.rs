@@ -1,6 +1,7 @@
 mod annotations;
 pub mod auth_routes;
 pub mod docs;
+mod instant_visitors;
 pub mod logs;
 pub mod plans;
 pub mod support_routes;
@@ -148,6 +149,12 @@ fn add_cors(r: &mut Response, h: &HeaderMap, allowed: bool) {
             hs.insert("vary", "Origin".parse().unwrap());
         }
         hs.insert("access-control-allow-credentials", "true".parse().unwrap());
+        // Retry timing is nonsecret response metadata. Preserve any upstream
+        // exposed fields and keep the existing allowed-origin boundary.
+        hs.append(
+            "access-control-expose-headers",
+            "Retry-After".parse().unwrap(),
+        );
     }
     if h.contains_key("access-control-request-method") {
         let hs = r.headers_mut();
@@ -238,6 +245,40 @@ async fn handle(
         }
         let suffix = format!("/{}", rest.trim_start_matches('/'));
         let decoded = percent_encoding::percent_decode_str(&suffix).decode_utf8_lossy();
+        // URL clients normalize dot segments before forwarding. Refuse those aliases
+        // for job routes so policy checks and the upstream target cannot disagree.
+        if app == "reports"
+            && decoded.split('/').any(|segment| segment == "render_jobs")
+            && decoded
+                .split('/')
+                .any(|segment| matches!(segment, "." | ".."))
+        {
+            return detail(400, "Invalid render job path");
+        }
+        let reports_user_job = app == "reports"
+            && (decoded == "/me/render_jobs" || decoded.starts_with("/me/render_jobs/"));
+        if reports_user_job {
+            if decoded == "/me/render_jobs/cleanup" {
+                return detail(404, "Not Found");
+            }
+            let item = decoded
+                .strip_prefix("/me/render_jobs/")
+                .is_some_and(|id| !id.is_empty() && !id.contains('/'));
+            let allowed = (decoded == "/me/render_jobs" && *m == Method::POST)
+                || (item && matches!(*m, Method::GET | Method::DELETE));
+            if !allowed {
+                return detail(405, "Method Not Allowed");
+            }
+            let user = match auth::verify_user_session(s, h, m.as_str()).await {
+                Ok(user) => user,
+                Err(error) => return response(403, &error.to_string(), Value::Null),
+            };
+            let mut extra = HeaderMap::new();
+            if identity(s, &mut extra, &user).await.is_err() {
+                return detail(503, "Account information unavailable");
+            }
+            return proxy::forward(s, app, &suffix, q, m.clone(), h, b, extra, ip).await;
+        }
         let admin = crate::core::settings::glob("/logs*", &decoded)
             || crate::core::settings::glob("*/logs*", &decoded)
             || s.settings

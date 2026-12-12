@@ -89,6 +89,15 @@ pub async fn verify(s: &State, h: &HeaderMap, method: &str, admin: bool) -> Resu
     if !key.is_empty() && !secret.is_empty() && same_secret(key, &secret) {
         return Ok(None);
     }
+    let u = verify_user_session(s, h, method).await?;
+    if admin && u["access_level"].as_i64().unwrap_or(3) != 1 {
+        bail!("Forbidden: Admin access required.")
+    }
+    Ok(Some(u))
+}
+
+/// Session-only operations cannot replace a user or bypass mutation CSRF with an admin key.
+pub async fn verify_user_session(s: &State, h: &HeaderMap, method: &str) -> Result<Value> {
     let u = session(s, h)
         .await?
         .ok_or_else(|| anyhow!("Missing Authentications Parameters..."))?;
@@ -101,10 +110,7 @@ pub async fn verify(s: &State, h: &HeaderMap, method: &str, admin: bool) -> Resu
             bail!("Missing Authentications Parameters...")
         }
     }
-    if admin && u["access_level"].as_i64().unwrap_or(3) != 1 {
-        bail!("Forbidden: Admin access required.")
-    }
-    Ok(Some(u))
+    Ok(u)
 }
 pub async fn provider(
     s: &State,

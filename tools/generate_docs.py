@@ -23,7 +23,7 @@ def discover_workspace():
  for p in ROOT.parents:
   if (p/'certifications_api').is_dir():return p.resolve()
  return ROOT.parent.resolve()
-p=argparse.ArgumentParser();p.add_argument('--workspace',type=pathlib.Path,default=None);p.add_argument('--check',action='store_true');a=p.parse_args()
+p=argparse.ArgumentParser();p.add_argument('--workspace',type=pathlib.Path,default=None);p.add_argument('--check',action='store_true');p.add_argument('--path-prefix',action='append',default=[],help='Refresh only selected central path prefixes and their referenced schemas; preserve other accepted contracts.');a=p.parse_args()
 if a.workspace is None:a.workspace=discover_workspace()
 if not a.workspace.is_dir():raise SystemExit(f"Workspace directory not found: {a.workspace}")
 def source_hash(repo,extension):
@@ -816,6 +816,27 @@ def rust_certifications(repo):
   components['Certifications_QuestionVisual']['properties'].pop('fsm_ref',None)
   if 'required' in components['Certifications_QuestionVisual'] and 'fsm_ref' in components['Certifications_QuestionVisual']['required']:
    components['Certifications_QuestionVisual']['required'].remove('fsm_ref')
+ components['Certifications_AppReleaseMetadata']={
+  'type':'object','additionalProperties':False,
+  'properties':{
+   'version':{'type':'string'},'build_number':{'type':'integer'},
+   'sha256':{'type':'string','pattern':'^[0-9a-f]{64}$'},
+   'size_bytes':{'type':'integer'},'download_url':{'type':'string'},'filename':{'type':'string'}
+  },'required':['version','build_number','sha256','size_bytes','download_url','filename']
+ }
+ components['Certifications_RegisterReleaseInput']={
+  'type':'object','additionalProperties':False,
+  'properties':{
+   'version':{'type':'string'},'build_number':{'type':'integer'},
+   'sha256':{'type':'string'},'size_bytes':{'type':'integer'},'fsm_ref':{'type':'string'}
+  },'required':['version','build_number','sha256','size_bytes','fsm_ref']
+ }
+ components['Certifications_ReleaseReceipt']={
+  'type':'object','properties':{
+   'id':{'type':'string'},'active':{'type':'boolean'},
+   'metadata':{'$ref':'#/components/schemas/Certifications_AppReleaseMetadata'}
+  },'required':['id','active','metadata']
+ }
  components['Certifications_UploadSourceBody']={
   'type':'object',
   'properties':{
@@ -1026,10 +1047,39 @@ def rust_certifications(repo):
     elif text[i]==')':depth-=1
     i+=1
    expr=text[start:i-1]
-   for method in re.findall(r'\b(get|post|put|patch|delete)\(',expr):
+   for method in re.findall(r'\b(get|head|post|put|patch|delete)\(',expr):
     params=[];body=None;responses={}
     for p_match in re.finditer(r'\{(\w+)\}',path):
      params.append({'name':p_match.group(1),'in':'path','required':True,'schema':{'type':'string'}})
+    if path=='/downloads/{platform}' and method=='get':
+     release_responses={
+      '200':{'description':'Current approved release metadata. No FSM reference or credential is exposed.','content':{'application/json':{'schema':{'$ref':'#/components/schemas/Certifications_AppReleaseMetadata'}}}},
+      '404':{'description':'No active release exists for this platform.'}
+     }
+     for platform in ('android','linux-x64'):
+      concrete='/downloads/'+platform
+      operation('certifications',concrete,method,'Read '+platform+' release metadata',
+       'Only these two platform paths are public. The returned download_url uses the gateway API; package bytes remain in FSM behind the backend.',[],None,release_responses,str(f.relative_to(a.workspace))+':'+str(text[:match.start()].count('\n')+1))
+     continue
+    if path in ('/downloads/android/apk','/downloads/linux-x64/tar.gz') and method in ('get','head'):
+     mime='application/vnd.android.package-archive' if path.endswith('/apk') else 'application/gzip'
+     release_responses={
+      '200':{'description':'Approved package bytes.' if method=='get' else 'Package headers without a response body.',
+       'headers':{'Content-Length':{'schema':{'type':'integer'}},'Content-Disposition':{'schema':{'type':'string'}},'ETag':{'schema':{'type':'string'},'description':'Quoted SHA-256 digest.'}}},
+      '404':{'description':'No active release exists.'},'503':{'description':'FSM content is unavailable or fails integrity verification.'}
+     }
+     if method=='get':release_responses['200']['content']={mime:{'schema':{'type':'string','format':'binary'}}}
+     operation('certifications',path,method,'Download approved '+('Android APK' if path.endswith('/apk') else 'Linux x64 archive'),
+      'Public read-only API proxy. GET streams verified FSM bytes; HEAD has no body. Package metadata and activation are managed separately by an administrator.',[],None,release_responses,str(f.relative_to(a.workspace))+':'+str(text[:match.start()].count('\n')+1))
+     continue
+    if path.startswith('/admin/downloads/') and method=='post':
+     release_body=None
+     if path=='/admin/downloads/{platform}':
+      release_body={'required':True,'content':{'application/json':{'schema':{'$ref':'#/components/schemas/Certifications_RegisterReleaseInput'}}}}
+     operation('certifications',path,method,'Stage app release' if release_body else 'Activate verified app release',
+      'Administrator-only release management. Registration verifies the referenced package and leaves it inactive. Activation rechecks integrity before changing the active pointer.',params,release_body,
+      {('201' if release_body else '200'):{'description':'Verified release receipt.','content':{'application/json':{'schema':{'$ref':'#/components/schemas/Certifications_ReleaseReceipt'}}}}},str(f.relative_to(a.workspace))+':'+str(text[:match.start()].count('\n')+1))
+     continue
     if path=='/studies' and method=='get':
      params.extend([
       {'name':'limit','in':'query','schema':{'type':'integer'}},
@@ -1638,10 +1688,29 @@ for name in cortex_new|cortex_old:
  if name not in used:components.pop(name,None)
 gaps=[g for g in gaps if g.get('path') not in operations or operations[g['path']].get(g.get('method',''),{}).get('x-discovery-gaps')]
 result={'openapi':'3.1.0','info':{'title':'Asodya Application Gateway API','version':__import__('tomllib').loads((ROOT/'Cargo.toml').read_text())['package']['version'],'description':'Central English documentation for authentication, support, telemetry and every registered application. Documentation is public. Operation permissions remain enforced. All contracts and explanatory content are owned by api_for_apps. Source discovery never fetches downstream OpenAPI documents. Backends receive x-display-name only when account identity is attached and a first or last name exists. The value joins nonblank stored first and last names with one space and percent-encodes their UTF-8 bytes. Decode once with a UTF-8 percent decoder, not a form decoder. Client-sent copies are removed on all proxy routes. No route or setting is added.'},'servers':[{'url':'https://api.asodya.com'}],'paths':dict(sorted(operations.items())),'components':{'schemas':components,'securitySchemes':{'SessionCookie':{'type':'apiKey','in':'cookie','name':'sid'},'AdminKey':{'type':'apiKey','in':'header','name':'Authorization'}}},'x-discovery-gaps':gaps}
+if a.path_prefix:
+ import copy
+ selected=lambda path:any(path.startswith(prefix) for prefix in a.path_prefix)
+ scoped=copy.deepcopy(previous)
+ scoped.setdefault('paths',{})
+ scoped['paths']={path:ops for path,ops in scoped['paths'].items() if not selected(path)}
+ scoped['paths'].update({path:ops for path,ops in result['paths'].items() if selected(path)})
+ required=set(component_refs({path:ops for path,ops in result['paths'].items() if selected(path)}))
+ pending=list(required)
+ while pending:
+  name=pending.pop()
+  if name in result['components']['schemas']:
+   for ref in component_refs(result['components']['schemas'][name]):
+    if ref not in required:required.add(ref);pending.append(ref)
+ for name in required:
+  if name in result['components']['schemas']:
+   scoped.setdefault('components',{}).setdefault('schemas',{})[name]=result['components']['schemas'][name]
+ scoped['x-discovery-gaps']=[gap for gap in previous.get('x-discovery-gaps',[]) if not selected(gap.get('path',''))]+[gap for gap in result.get('x-discovery-gaps',[]) if selected(gap.get('path',''))]
+ result=scoped
 dangling=check_local_refs(result)
 if dangling:
  raise SystemExit('Dangling schema references found ('+str(len(dangling))+'): '+', '.join(dangling))
-rendered=json.dumps(result,indent=2,sort_keys=True)+'\n'
+rendered=json.dumps(result,indent=2,sort_keys=not bool(a.path_prefix))+'\n'
 if a.check:
  if not OUT.exists() or OUT.read_text()!=rendered:raise SystemExit('Central contracts differ from source; regenerate and review')
 else:OUT.write_text(rendered)

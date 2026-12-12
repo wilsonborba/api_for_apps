@@ -19195,6 +19195,86 @@
           "order_by"
         ],
         "type": "object"
+      },
+      "Certifications_ReleaseReceipt": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "metadata": {
+            "$ref": "#/components/schemas/Certifications_AppReleaseMetadata"
+          }
+        },
+        "required": [
+          "id",
+          "active",
+          "metadata"
+        ]
+      },
+      "Certifications_AppReleaseMetadata": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "version": {
+            "type": "string"
+          },
+          "build_number": {
+            "type": "integer"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "size_bytes": {
+            "type": "integer"
+          },
+          "download_url": {
+            "type": "string"
+          },
+          "filename": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "build_number",
+          "sha256",
+          "size_bytes",
+          "download_url",
+          "filename"
+        ]
+      },
+      "Certifications_RegisterReleaseInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "version": {
+            "type": "string"
+          },
+          "build_number": {
+            "type": "integer"
+          },
+          "sha256": {
+            "type": "string"
+          },
+          "size_bytes": {
+            "type": "integer"
+          },
+          "fsm_ref": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "build_number",
+          "sha256",
+          "size_bytes",
+          "fsm_ref"
+        ]
       }
     },
     "securitySchemes": {
@@ -37362,7 +37442,7 @@
     },
     "/apps/cortex/v1/remote/sessions": {
       "get": {
-        "description": "List the authenticated owner’s Remote Control sessions. Each session includes nullable `chat_session_id`, the currently bound CLI-origin chat when one is selected; a null value means no chat is bound.",
+        "description": "List the authenticated owner\u2019s Remote Control sessions. Each session includes nullable `chat_session_id`, the currently bound CLI-origin chat when one is selected; a null value means no chat is bound.",
         "operationId": "cortex_get__remote_sessions",
         "parameters": [],
         "responses": {
@@ -55834,6 +55914,432 @@
         },
         "x-source": "api_for_apps/src/presentation/annotations.rs",
         "x-access-level": "session"
+      }
+    },
+    "/apps/certifications/v1/admin/downloads/{platform}": {
+      "post": {
+        "operationId": "certifications_post__admin_downloads__platform_",
+        "tags": [
+          "certifications"
+        ],
+        "summary": "Stage app release",
+        "description": "Stage app release. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. Administrative access is required before execution. Use the administrative credential or an authorized administrator session. Mutable session requests require CSRF validation.\n\nAdministrator-only release management. Registration verifies the referenced package and leaves it inactive. Activation rechecks integrity before changing the active pointer.",
+        "parameters": [
+          {
+            "name": "platform",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Required for cookie-authenticated mutation requests. Must equal the csrf cookie and session token. Administrative API-key calls bypass CSRF."
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Verified release receipt.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Certifications_ReleaseReceipt"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "AdminKey": []
+          }
+        ],
+        "x-source": "certifications_api/lib/presentation/app_downloads.rs:25",
+        "x-access-level": "administrator",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Certifications_RegisterReleaseInput"
+              }
+            }
+          }
+        },
+        "x-codeSamples": [
+          {
+            "lang": "Shell",
+            "label": "cURL",
+            "source": "curl --request POST 'https://api.asodya.com/apps/certifications/v1/admin/downloads/{platform}' \\\n  --cookie \"sid=<session>; csrf=<csrf>\" \\\n  --header \"X-CSRF-Token: <csrf>\" \\\n  --header \"Content-Type: application/json\" \\\n  --data '{\"version\": \"example\", \"build_number\": 1, \"sha256\": \"example\", \"size_bytes\": 1, \"fsm_ref\": \"example\"}'"
+          }
+        ],
+        "x-source-tree-sha256": "79d60376207dbee924d7f5c540e5d2d47d354a58f1e1178047d1fccaaca9ba87"
+      }
+    },
+    "/apps/certifications/v1/admin/downloads/{platform}/{id}/activate": {
+      "post": {
+        "operationId": "certifications_post__admin_downloads__platform___id__activate",
+        "tags": [
+          "certifications"
+        ],
+        "summary": "Activate verified app release",
+        "description": "Activate verified app release. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. Administrative access is required before execution. Use the administrative credential or an authorized administrator session. Mutable session requests require CSRF validation.\n\nAdministrator-only release management. Registration verifies the referenced package and leaves it inactive. Activation rechecks integrity before changing the active pointer.",
+        "parameters": [
+          {
+            "name": "platform",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Required for cookie-authenticated mutation requests. Must equal the csrf cookie and session token. Administrative API-key calls bypass CSRF."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Verified release receipt.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Certifications_ReleaseReceipt"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "AdminKey": []
+          }
+        ],
+        "x-source": "certifications_api/lib/presentation/app_downloads.rs:26",
+        "x-access-level": "administrator",
+        "x-codeSamples": [
+          {
+            "lang": "Shell",
+            "label": "cURL",
+            "source": "curl --request POST 'https://api.asodya.com/apps/certifications/v1/admin/downloads/{platform}/{id}/activate' \\\n  --cookie \"sid=<session>; csrf=<csrf>\" \\\n  --header \"X-CSRF-Token: <csrf>\""
+          }
+        ],
+        "x-source-tree-sha256": "79d60376207dbee924d7f5c540e5d2d47d354a58f1e1178047d1fccaaca9ba87"
+      }
+    },
+    "/apps/certifications/v1/downloads/android": {
+      "get": {
+        "operationId": "certifications_get__downloads_android",
+        "tags": [
+          "certifications"
+        ],
+        "summary": "Read android release metadata",
+        "description": "Read android release metadata. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nOnly these two platform paths are public. The returned download_url uses the gateway API; package bytes remain in FSM behind the backend.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Current approved release metadata. No FSM reference or credential is exposed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Certifications_AppReleaseMetadata"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No active release exists for this platform."
+          }
+        },
+        "security": [],
+        "x-source": "certifications_api/lib/presentation/app_downloads.rs:22",
+        "x-access-level": "public",
+        "x-codeSamples": [
+          {
+            "lang": "Shell",
+            "label": "cURL",
+            "source": "curl --request GET 'https://api.asodya.com/apps/certifications/v1/downloads/android'"
+          }
+        ],
+        "x-source-tree-sha256": "79d60376207dbee924d7f5c540e5d2d47d354a58f1e1178047d1fccaaca9ba87"
+      }
+    },
+    "/apps/certifications/v1/downloads/android/apk": {
+      "get": {
+        "operationId": "certifications_get__downloads_android_apk",
+        "tags": [
+          "certifications"
+        ],
+        "summary": "Download approved Android APK",
+        "description": "Download approved Android APK. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nPublic read-only API proxy. GET streams verified FSM bytes; HEAD has no body. Package metadata and activation are managed separately by an administrator.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Approved package bytes.",
+            "headers": {
+              "Content-Length": {
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Quoted SHA-256 digest."
+              }
+            },
+            "content": {
+              "application/vnd.android.package-archive": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No active release exists."
+          },
+          "503": {
+            "description": "FSM content is unavailable or fails integrity verification."
+          }
+        },
+        "security": [],
+        "x-source": "certifications_api/lib/presentation/app_downloads.rs:23",
+        "x-access-level": "public",
+        "x-codeSamples": [
+          {
+            "lang": "Shell",
+            "label": "cURL",
+            "source": "curl --request GET 'https://api.asodya.com/apps/certifications/v1/downloads/android/apk'"
+          }
+        ],
+        "x-source-tree-sha256": "79d60376207dbee924d7f5c540e5d2d47d354a58f1e1178047d1fccaaca9ba87"
+      },
+      "head": {
+        "operationId": "certifications_head__downloads_android_apk",
+        "tags": [
+          "certifications"
+        ],
+        "summary": "Download approved Android APK",
+        "description": "Download approved Android APK. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nPublic read-only API proxy. GET streams verified FSM bytes; HEAD has no body. Package metadata and activation are managed separately by an administrator.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Package headers without a response body.",
+            "headers": {
+              "Content-Length": {
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Quoted SHA-256 digest."
+              }
+            }
+          },
+          "404": {
+            "description": "No active release exists."
+          },
+          "503": {
+            "description": "FSM content is unavailable or fails integrity verification."
+          }
+        },
+        "security": [],
+        "x-source": "certifications_api/lib/presentation/app_downloads.rs:23",
+        "x-access-level": "public",
+        "x-codeSamples": [
+          {
+            "lang": "Shell",
+            "label": "cURL",
+            "source": "curl --request HEAD 'https://api.asodya.com/apps/certifications/v1/downloads/android/apk'"
+          }
+        ],
+        "x-source-tree-sha256": "79d60376207dbee924d7f5c540e5d2d47d354a58f1e1178047d1fccaaca9ba87"
+      }
+    },
+    "/apps/certifications/v1/downloads/linux-x64": {
+      "get": {
+        "operationId": "certifications_get__downloads_linux_x64",
+        "tags": [
+          "certifications"
+        ],
+        "summary": "Read linux-x64 release metadata",
+        "description": "Read linux-x64 release metadata. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nOnly these two platform paths are public. The returned download_url uses the gateway API; package bytes remain in FSM behind the backend.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Current approved release metadata. No FSM reference or credential is exposed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Certifications_AppReleaseMetadata"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No active release exists for this platform."
+          }
+        },
+        "security": [],
+        "x-source": "certifications_api/lib/presentation/app_downloads.rs:22",
+        "x-access-level": "public",
+        "x-codeSamples": [
+          {
+            "lang": "Shell",
+            "label": "cURL",
+            "source": "curl --request GET 'https://api.asodya.com/apps/certifications/v1/downloads/linux-x64'"
+          }
+        ],
+        "x-source-tree-sha256": "79d60376207dbee924d7f5c540e5d2d47d354a58f1e1178047d1fccaaca9ba87"
+      }
+    },
+    "/apps/certifications/v1/downloads/linux-x64/tar.gz": {
+      "get": {
+        "operationId": "certifications_get__downloads_linux_x64_tar_gz",
+        "tags": [
+          "certifications"
+        ],
+        "summary": "Download approved Linux x64 archive",
+        "description": "Download approved Linux x64 archive. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nPublic read-only API proxy. GET streams verified FSM bytes; HEAD has no body. Package metadata and activation are managed separately by an administrator.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Approved package bytes.",
+            "headers": {
+              "Content-Length": {
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Quoted SHA-256 digest."
+              }
+            },
+            "content": {
+              "application/gzip": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No active release exists."
+          },
+          "503": {
+            "description": "FSM content is unavailable or fails integrity verification."
+          }
+        },
+        "security": [],
+        "x-source": "certifications_api/lib/presentation/app_downloads.rs:24",
+        "x-access-level": "public",
+        "x-codeSamples": [
+          {
+            "lang": "Shell",
+            "label": "cURL",
+            "source": "curl --request GET 'https://api.asodya.com/apps/certifications/v1/downloads/linux-x64/tar.gz'"
+          }
+        ],
+        "x-source-tree-sha256": "79d60376207dbee924d7f5c540e5d2d47d354a58f1e1178047d1fccaaca9ba87"
+      },
+      "head": {
+        "operationId": "certifications_head__downloads_linux_x64_tar_gz",
+        "tags": [
+          "certifications"
+        ],
+        "summary": "Download approved Linux x64 archive",
+        "description": "Download approved Linux x64 archive. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nPublic read-only API proxy. GET streams verified FSM bytes; HEAD has no body. Package metadata and activation are managed separately by an administrator.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Package headers without a response body.",
+            "headers": {
+              "Content-Length": {
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Quoted SHA-256 digest."
+              }
+            }
+          },
+          "404": {
+            "description": "No active release exists."
+          },
+          "503": {
+            "description": "FSM content is unavailable or fails integrity verification."
+          }
+        },
+        "security": [],
+        "x-source": "certifications_api/lib/presentation/app_downloads.rs:24",
+        "x-access-level": "public",
+        "x-codeSamples": [
+          {
+            "lang": "Shell",
+            "label": "cURL",
+            "source": "curl --request HEAD 'https://api.asodya.com/apps/certifications/v1/downloads/linux-x64/tar.gz'"
+          }
+        ],
+        "x-source-tree-sha256": "79d60376207dbee924d7f5c540e5d2d47d354a58f1e1178047d1fccaaca9ba87"
       }
     }
   },

@@ -3194,26 +3194,18 @@
         "type": "object"
       },
       "Certifications_CertificateRecord": {
+        "type": "object",
         "properties": {
-          "attempt_id": {
+          "id": {
             "type": "string"
           },
-          "holder_name": {
+          "verification_code": {
             "type": "string"
           },
           "holder_public_id": {
             "type": "string"
           },
-          "id": {
-            "type": "string"
-          },
-          "image_url": {
-            "type": "string"
-          },
-          "issued_at": {
-            "type": "integer"
-          },
-          "pdf_url": {
+          "holder_name": {
             "type": "string"
           },
           "quiz_id": {
@@ -3222,8 +3214,23 @@
           "quiz_title": {
             "type": "string"
           },
+          "attempt_id": {
+            "type": "string"
+          },
+          "score_correct": {
+            "type": "integer"
+          },
+          "score_total": {
+            "type": "integer"
+          },
+          "status": {
+            "type": "string"
+          },
           "revocation_reason": {
             "type": "string"
+          },
+          "issued_at": {
+            "type": "integer"
           },
           "revoked_at": {
             "anyOf": [
@@ -3235,16 +3242,10 @@
               }
             ]
           },
-          "score_correct": {
-            "type": "integer"
-          },
-          "score_total": {
-            "type": "integer"
-          },
-          "status": {
+          "pdf_url": {
             "type": "string"
           },
-          "verification_code": {
+          "image_url": {
             "type": "string"
           }
         },
@@ -3263,8 +3264,7 @@
           "issued_at",
           "pdf_url",
           "image_url"
-        ],
-        "type": "object"
+        ]
       },
       "Certifications_CreateQuestionInput": {
         "properties": {
@@ -19458,6 +19458,32 @@
             ]
           }
         ]
+      },
+      "Certifications_CertificatePage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Certifications_CertificateRecord"
+            }
+          },
+          "total": {
+            "type": "integer"
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "offset": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ]
       }
     },
     "securitySchemes": {
@@ -19476,7 +19502,7 @@
   "info": {
     "description": "Central English documentation for authentication, support, telemetry and every registered application. Documentation is public. Operation permissions remain enforced. All contracts and explanatory content are owned by api_for_apps. Source discovery never fetches downstream OpenAPI documents. Backends receive x-display-name only when account identity is attached and a first or last name exists. The value joins nonblank stored first and last names with one space and percent-encodes their UTF-8 bytes. Decode once with a UTF-8 percent decoder, not a form decoder. Client-sent copies are removed on all proxy routes. No route or setting is added.",
     "title": "Asodya Application Gateway API",
-    "version": "1.6.0"
+    "version": "1.6.1"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -56781,6 +56807,78 @@
           }
         ],
         "x-source-tree-sha256": "7af2dd29e96b175a18ba53fd7d3387e243cd1418fe26fd473af181e901406e71"
+      }
+    },
+    "/apps/certifications/v1/me/certificates": {
+      "get": {
+        "operationId": "certifications_get__me_certificates",
+        "tags": [
+          "certifications"
+        ],
+        "summary": "GET /me/certificates",
+        "description": "GET /me/certificates. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nRead only the authenticated account\u2019s already issued certificates, including active and revoked records. Stable issued_at descending then id descending. This read never issues a certificate or confirms a holder name. No answers, internal account identifiers or private activity details are returned.",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operation result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Certifications_CertificatePage"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found."
+          },
+          "422": {
+            "description": "Input validation failed."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Invalid or expired authenticated session."
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "x-source": "certifications_api/lib/presentation/certificates.rs:29",
+        "x-access-level": "session",
+        "x-codeSamples": [
+          {
+            "lang": "Shell",
+            "label": "cURL",
+            "source": "curl --request GET 'https://api.asodya.com/apps/certifications/v1/me/certificates' \\\n  --cookie \"sid=<session>; csrf=<csrf>\""
+          }
+        ],
+        "x-source-tree-sha256": "40f6ea19c101ec607a6b37e6619d68dfe27a3cb9b9e5e8eee1d20b3611cb6978"
       }
     }
   },

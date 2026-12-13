@@ -11,6 +11,7 @@ venv/
 
 # Local work notes, private snapshots, and measurements
 /docs/
+/.cache/
 *.log
 .git_diff
 

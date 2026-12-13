@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.6.4] - 2026-12-13
+
+### Changed
+
+- Remove tracked `docs/instant-private-visits.md` and keep `/docs/` ignored in `.gitignore`.
+- Move `tools/generate_docs.py` to `scripts/generate_docs.py`, move the six Python test modules from `tools/` to `tests/`, and remove 16 obsolete Python-to-Rust migration scripts.
+- Add `/.cache/` to `.gitignore`.
+- Update `scripts/install_service.sh` to preserve the committed OpenAPI contract during release installs unless `REFRESH_DOCS=1` is set and to bound Cargo build jobs.
+
 ## [1.6.3] - 2026-12-12
 
 ### 📚 Documentation

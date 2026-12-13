@@ -7,12 +7,12 @@ class DiscoveryTests(unittest.TestCase):
  def test_fixture_route_lifecycle(self):
   # Run a copy of the generator so tests never modify central production contracts.
   with tempfile.TemporaryDirectory(prefix='asodya-doc-test-') as tmp:
-   root=pathlib.Path(tmp);(root/'tools').mkdir();(root/'src/core').mkdir(parents=True);(root/'src/presentation/assets').mkdir(parents=True);shutil.copy(ROOT/'tools/generate_docs.py',root/'tools/generate_docs.py')
+   root=pathlib.Path(tmp);(root/'scripts').mkdir();(root/'src/core').mkdir(parents=True);(root/'src/presentation/assets').mkdir(parents=True);shutil.copy(ROOT/'scripts/generate_docs.py',root/'scripts/generate_docs.py')
    shutil.copy(ROOT/'Cargo.toml',root/'Cargo.toml')
    for f in ['defaults.json','apps.json']:shutil.copy(ROOT/'src/core'/f,root/'src/core'/f)
    shutil.copy(ROOT/'src/presentation/assets/gateway_contracts.json',root/'src/presentation/assets/gateway_contracts.json');repo=root/'domain_api';repo.mkdir();route=repo/'routes.py'
    def generate():
-    command=['python3',str(root/'tools/generate_docs.py'),'--workspace',str(root)]
+    command=['python3',str(root/'scripts/generate_docs.py'),'--workspace',str(root)]
     result=subprocess.run(command,capture_output=True,text=True)
     if result.returncode:
      raise AssertionError(
@@ -48,8 +48,8 @@ pub struct Create {
 class AnnotationsAppDownloadContractTests(unittest.TestCase):
  def test_release_metadata_and_artifact_get_head_contracts(self):
   with tempfile.TemporaryDirectory(prefix='annotations-download-doc-test-') as tmp:
-   root=pathlib.Path(tmp);(root/'tools').mkdir();(root/'src/core').mkdir(parents=True);(root/'src/presentation/assets').mkdir(parents=True)
-   shutil.copy(ROOT/'tools/generate_docs.py',root/'tools/generate_docs.py');shutil.copy(ROOT/'Cargo.toml',root/'Cargo.toml')
+   root=pathlib.Path(tmp);(root/'scripts').mkdir();(root/'src/core').mkdir(parents=True);(root/'src/presentation/assets').mkdir(parents=True)
+   shutil.copy(ROOT/'scripts/generate_docs.py',root/'scripts/generate_docs.py');shutil.copy(ROOT/'Cargo.toml',root/'Cargo.toml')
    for f in ['defaults.json','apps.json']:shutil.copy(ROOT/'src/core'/f,root/'src/core'/f)
    shutil.copy(ROOT/'src/presentation/assets/gateway_contracts.json',root/'src/presentation/assets/gateway_contracts.json')
    routes=root/'annotations_api/lib/presentation';routes.mkdir(parents=True)
@@ -62,7 +62,7 @@ class AnnotationsAppDownloadContractTests(unittest.TestCase):
 }
 '''
    (routes/'mod.rs').write_text(route_source)
-   result=subprocess.run(['python3',str(root/'tools/generate_docs.py'),'--workspace',str(root)],capture_output=True,text=True)
+   result=subprocess.run(['python3',str(root/'scripts/generate_docs.py'),'--workspace',str(root)],capture_output=True,text=True)
    self.assertEqual(result.returncode,0,result.stderr)
    spec=json.loads((root/'src/presentation/assets/openapi.json').read_text());paths=spec['paths'];prefix='/apps/annotations/v1'
    for suffix in ('/downloads/android','/downloads/linux-x64'):
@@ -139,11 +139,11 @@ pub enum AggregateSyncResult {
  pub status: crate::domain::aggregate_sync::AggregateSyncStatus,
 }
 ''')
-   tree=ast.parse((ROOT/'tools/generate_docs.py').read_text())
+   tree=ast.parse((ROOT/'scripts/generate_docs.py').read_text())
    selected=[node for node in tree.body if isinstance(node,(ast.FunctionDef,ast.AsyncFunctionDef)) and node.name in {'rust_schema','rust_block','rust_field_rows','rust_models','example'}]
    self.assertEqual({node.name for node in selected},{'rust_schema','rust_block','rust_field_rows','rust_models','example'})
    namespace={'re':re,'components':{}}
-   exec(compile(ast.Module(body=selected,type_ignores=[]),str(ROOT/'tools/generate_docs.py'),'exec'),namespace)
+   exec(compile(ast.Module(body=selected,type_ignores=[]),str(ROOT/'scripts/generate_docs.py'),'exec'),namespace)
    namespace['rust_models'](root)
    models=namespace['components']
    enum=models['AggregateSyncResult']
@@ -177,8 +177,8 @@ pub enum AggregateSyncResult {
 class CortexRustDiscoveryTests(unittest.TestCase):
  def test_group_page_default_and_final_override_400(self):
   with tempfile.TemporaryDirectory(prefix='cortex-group-page-doc-test-') as tmp:
-   root=pathlib.Path(tmp);(root/'tools').mkdir();(root/'src/core').mkdir(parents=True);(root/'src/presentation/assets').mkdir(parents=True)
-   shutil.copy(ROOT/'tools/generate_docs.py',root/'tools/generate_docs.py');shutil.copy(ROOT/'Cargo.toml',root/'Cargo.toml')
+   root=pathlib.Path(tmp);(root/'scripts').mkdir();(root/'src/core').mkdir(parents=True);(root/'src/presentation/assets').mkdir(parents=True)
+   shutil.copy(ROOT/'scripts/generate_docs.py',root/'scripts/generate_docs.py');shutil.copy(ROOT/'Cargo.toml',root/'Cargo.toml')
    for name in ['defaults.json','apps.json']:shutil.copy(ROOT/'src/core'/name,root/'src/core'/name)
    shutil.copy(ROOT/'src/presentation/assets/gateway_contracts.json',root/'src/presentation/assets/gateway_contracts.json')
    overrides=json.loads((ROOT/'src/presentation/assets/descriptions.json').read_text())
@@ -200,7 +200,7 @@ pub struct CustomDefaultQuery {
    (repo/'src/presentation/memory_graph.rs').write_text('''pub fn router() { Router::new().route("/memory-graph/items", get(items)); }
 async fn items(Query(query): Query<ItemsQuery>) -> Response { response() }
 ''')
-   subprocess.run(['python3',str(root/'tools/generate_docs.py'),'--workspace',str(root)],check=True,capture_output=True)
+   subprocess.run(['python3',str(root/'scripts/generate_docs.py'),'--workspace',str(root)],check=True,capture_output=True)
    doc=json.loads((root/'src/presentation/assets/openapi.json').read_text())
    op=doc['paths']['/apps/cortex/v1/memory-graph/items']['get']
    group_page=next(p for p in op['parameters'] if p['name']=='group_page')
@@ -222,8 +222,8 @@ async fn items(Query(query): Query<ItemsQuery>) -> Response { response() }
 
  def test_cortex_rust_route_and_model_lifecycle(self):
   with tempfile.TemporaryDirectory(prefix='cortex-doc-test-') as tmp:
-   root=pathlib.Path(tmp);(root/'tools').mkdir();(root/'src/core').mkdir(parents=True);(root/'src/presentation/assets').mkdir(parents=True)
-   shutil.copy(ROOT/'tools/generate_docs.py',root/'tools/generate_docs.py');shutil.copy(ROOT/'Cargo.toml',root/'Cargo.toml')
+   root=pathlib.Path(tmp);(root/'scripts').mkdir();(root/'src/core').mkdir(parents=True);(root/'src/presentation/assets').mkdir(parents=True)
+   shutil.copy(ROOT/'scripts/generate_docs.py',root/'scripts/generate_docs.py');shutil.copy(ROOT/'Cargo.toml',root/'Cargo.toml')
    for name in ['defaults.json','apps.json']:shutil.copy(ROOT/'src/core'/name,root/'src/core'/name)
    shutil.copy(ROOT/'src/presentation/assets/gateway_contracts.json',root/'src/presentation/assets/gateway_contracts.json')
    repo=root/'cortex_api';(repo/'src/presentation').mkdir(parents=True);(repo/'src/domain/models').mkdir(parents=True)
@@ -309,7 +309,7 @@ async fn tool_result(Json(body): Json<ToolResultBody>) -> Response { Envelope::n
 async fn tool_progress(Json(body): Json<ToolProgressBody>) -> Response { Envelope::new("Tool progress accepted", json!({"call_id":body.call_id})) }
 ''')
    def generate():
-    subprocess.run(['python3',str(root/'tools/generate_docs.py'),'--workspace',str(root)],check=True,capture_output=True)
+    subprocess.run(['python3',str(root/'scripts/generate_docs.py'),'--workspace',str(root)],check=True,capture_output=True)
     return json.loads((root/'src/presentation/assets/openapi.json').read_text())
    doc=generate();op=doc['paths']['/apps/cortex/v1/chats']['post'];ref=op['requestBody']['content']['application/json']['schema']['$ref'];model=doc['components']['schemas'][ref.rsplit('/',1)[-1]]
    self.assertEqual(model['required'],['app_id','type']);self.assertFalse(model['additionalProperties']);self.assertIn('stream',model['properties']);self.assertNotIn('kind',model['properties'])
@@ -363,8 +363,8 @@ async fn tool_progress(Json(body): Json<ToolProgressBody>) -> Response { Envelop
 
  def test_android_download_routes_include_source_backed_head_contracts(self):
   with tempfile.TemporaryDirectory(prefix='cortex-android-download-doc-test-') as tmp:
-   root=pathlib.Path(tmp);(root/'tools').mkdir();(root/'src/core').mkdir(parents=True);(root/'src/presentation/assets').mkdir(parents=True)
-   shutil.copy(ROOT/'tools/generate_docs.py',root/'tools/generate_docs.py');shutil.copy(ROOT/'Cargo.toml',root/'Cargo.toml')
+   root=pathlib.Path(tmp);(root/'scripts').mkdir();(root/'src/core').mkdir(parents=True);(root/'src/presentation/assets').mkdir(parents=True)
+   shutil.copy(ROOT/'scripts/generate_docs.py',root/'scripts/generate_docs.py');shutil.copy(ROOT/'Cargo.toml',root/'Cargo.toml')
    for name in ['apps.json','defaults.json']:shutil.copy(ROOT/'src/core'/name,root/'src/core'/name)
    shutil.copy(ROOT/'src/presentation/assets/gateway_contracts.json',root/'src/presentation/assets/gateway_contracts.json')
    shutil.copy(ROOT/'src/presentation/assets/descriptions.json',root/'src/presentation/assets/descriptions.json')
@@ -393,7 +393,7 @@ pub fn router() -> Router {
 async fn availability() -> Response { response() }
 async fn download_apk() -> Response { response() }
 ''')
-   subprocess.run(['python3',str(root/'tools/generate_docs.py'),'--workspace',str(root)],check=True,capture_output=True)
+   subprocess.run(['python3',str(root/'scripts/generate_docs.py'),'--workspace',str(root)],check=True,capture_output=True)
    doc=json.loads((root/'src/presentation/assets/openapi.json').read_text());paths=doc['paths']
    base='/apps/cortex/v1/downloads/android';apk=base+'/apk'
    for path in [base,apk]:
@@ -424,15 +424,15 @@ async fn download_apk() -> Response { response() }
 
  def test_cortex_app_router_composition_and_remote_sse(self):
   with tempfile.TemporaryDirectory(prefix='cortex-app-router-') as tmp:
-   root=pathlib.Path(tmp);(root/'tools').mkdir();(root/'src/core').mkdir(parents=True);(root/'src/presentation/assets').mkdir(parents=True)
-   shutil.copy(ROOT/'tools/generate_docs.py',root/'tools/generate_docs.py');shutil.copy(ROOT/'Cargo.toml',root/'Cargo.toml')
+   root=pathlib.Path(tmp);(root/'scripts').mkdir();(root/'src/core').mkdir(parents=True);(root/'src/presentation/assets').mkdir(parents=True)
+   shutil.copy(ROOT/'scripts/generate_docs.py',root/'scripts/generate_docs.py');shutil.copy(ROOT/'Cargo.toml',root/'Cargo.toml')
    for name in ['defaults.json','apps.json']:shutil.copy(ROOT/'src/core'/name,root/'src/core'/name)
    shutil.copy(ROOT/'src/presentation/assets/gateway_contracts.json',root/'src/presentation/assets/gateway_contracts.json')
    repo=root/'cortex_api';(repo/'src/presentation').mkdir(parents=True);(repo/'src/domain/models').mkdir(parents=True)
    (repo/'src/main.rs').write_text('fn main() { cortex_api::presentation::app_router(services); }')
    (repo/'src/presentation/mod.rs').write_text('pub fn app_router(s: S) -> Router { Router::new().merge(remote_cli::routes(s.remote)) }')
    (repo/'src/presentation/remote_cli.rs').write_text('pub fn routes(s: S) -> Router { Router::new().route("/remote/sessions/{id}/commands", get(cli_commands_sse)) }')
-   subprocess.run(['python3',str(root/'tools/generate_docs.py'),'--workspace',str(root)],check=True,capture_output=True)
+   subprocess.run(['python3',str(root/'scripts/generate_docs.py'),'--workspace',str(root)],check=True,capture_output=True)
    doc=json.loads((root/'src/presentation/assets/openapi.json').read_text())
    op=doc['paths']['/apps/cortex/v1/remote/sessions/{id}/commands']['get']
    self.assertIn('text/event-stream',op['responses']['200']['content'])
@@ -440,8 +440,8 @@ async fn download_apk() -> Response { response() }
 
  def test_certifications_contracts_and_portable_discovery(self):
   with tempfile.TemporaryDirectory(prefix='cert-doc-test-') as tmp:
-   root=pathlib.Path(tmp);(root/'tools').mkdir();(root/'src/core').mkdir(parents=True);(root/'src/presentation/assets').mkdir(parents=True)
-   shutil.copy(ROOT/'tools/generate_docs.py',root/'tools/generate_docs.py');shutil.copy(ROOT/'Cargo.toml',root/'Cargo.toml')
+   root=pathlib.Path(tmp);(root/'scripts').mkdir();(root/'src/core').mkdir(parents=True);(root/'src/presentation/assets').mkdir(parents=True)
+   shutil.copy(ROOT/'scripts/generate_docs.py',root/'scripts/generate_docs.py');shutil.copy(ROOT/'Cargo.toml',root/'Cargo.toml')
    for name in ['defaults.json','apps.json']:shutil.copy(ROOT/'src/core'/name,root/'src/core'/name)
    shutil.copy(ROOT/'src/presentation/assets/gateway_contracts.json',root/'src/presentation/assets/gateway_contracts.json')
    repo=root/'certifications_api';(repo/'lib/presentation').mkdir(parents=True);(repo/'lib/domain').mkdir(parents=True)
@@ -617,7 +617,7 @@ pub struct AuthorQuestion {
     pub explanation: String,
 }
 ''')
-   subprocess.run(['python3',str(root/'tools/generate_docs.py'),'--workspace',str(root)],check=True,capture_output=True)
+   subprocess.run(['python3',str(root/'scripts/generate_docs.py'),'--workspace',str(root)],check=True,capture_output=True)
    doc=json.loads((root/'src/presentation/assets/openapi.json').read_text())
    schemas=doc['components']['schemas']
    # Ordinary flattened capability structs are wire fields, never a nested lifecycle object.
@@ -741,7 +741,7 @@ pub struct AuthorQuestion {
    self.assertEqual(att_vis['responses']['200']['headers']['X-Content-Type-Options']['schema']['example'],'nosniff')
    self.assertEqual(check_local_refs(doc),[])
    # Invalid workspace directory fails clearly
-   res=subprocess.run(['python3',str(root/'tools/generate_docs.py'),'--workspace',str(root/'nonexistent-path')],capture_output=True,text=True)
+   res=subprocess.run(['python3',str(root/'scripts/generate_docs.py'),'--workspace',str(root/'nonexistent-path')],capture_output=True,text=True)
    self.assertNotEqual(res.returncode,0)
    self.assertIn('Workspace directory not found',res.stderr+res.stdout)
 
@@ -782,8 +782,8 @@ class IntegrityTests(unittest.TestCase):
 
  def test_fixture_annotations_instant_items_contract(self):
   with tempfile.TemporaryDirectory(prefix='annotations-doc-test-') as tmp:
-   root=pathlib.Path(tmp);(root/'tools').mkdir();(root/'src/core').mkdir(parents=True);(root/'src/presentation/assets').mkdir(parents=True)
-   shutil.copy(ROOT/'tools/generate_docs.py',root/'tools/generate_docs.py');shutil.copy(ROOT/'Cargo.toml',root/'Cargo.toml')
+   root=pathlib.Path(tmp);(root/'scripts').mkdir();(root/'src/core').mkdir(parents=True);(root/'src/presentation/assets').mkdir(parents=True)
+   shutil.copy(ROOT/'scripts/generate_docs.py',root/'scripts/generate_docs.py');shutil.copy(ROOT/'Cargo.toml',root/'Cargo.toml')
    for name in ['defaults.json','apps.json']:shutil.copy(ROOT/'src/core'/name,root/'src/core'/name)
    shutil.copy(ROOT/'src/presentation/assets/gateway_contracts.json',root/'src/presentation/assets/gateway_contracts.json')
    cert=root/'certifications_api/lib/presentation';cert.mkdir(parents=True)
@@ -811,7 +811,7 @@ pub struct RoomPatch {
  pub operation: Value,
 }
 ''')
-   res=subprocess.run(['python3',str(root/'tools/generate_docs.py'),'--workspace',str(root)],capture_output=True,text=True)
+   res=subprocess.run(['python3',str(root/'scripts/generate_docs.py'),'--workspace',str(root)],capture_output=True,text=True)
    self.assertEqual(res.returncode,0,res.stderr+res.stdout)
    doc=json.loads((root/'src/presentation/assets/openapi.json').read_text())
    schemas=doc['components']['schemas']
@@ -840,13 +840,13 @@ pub struct RoomPatch {
 
  def test_fixture_local_ref_integrity(self):
   with tempfile.TemporaryDirectory(prefix='integrity-doc-test-') as tmp:
-   root=pathlib.Path(tmp);(root/'tools').mkdir();(root/'src/core').mkdir(parents=True);(root/'src/presentation/assets').mkdir(parents=True)
-   shutil.copy(ROOT/'tools/generate_docs.py',root/'tools/generate_docs.py');shutil.copy(ROOT/'Cargo.toml',root/'Cargo.toml')
+   root=pathlib.Path(tmp);(root/'scripts').mkdir();(root/'src/core').mkdir(parents=True);(root/'src/presentation/assets').mkdir(parents=True)
+   shutil.copy(ROOT/'scripts/generate_docs.py',root/'scripts/generate_docs.py');shutil.copy(ROOT/'Cargo.toml',root/'Cargo.toml')
    for name in ['defaults.json','apps.json']:shutil.copy(ROOT/'src/core'/name,root/'src/core'/name)
    shutil.copy(ROOT/'src/presentation/assets/gateway_contracts.json',root/'src/presentation/assets/gateway_contracts.json')
    cert=root/'certifications_api/lib/presentation';cert.mkdir(parents=True)
    (cert/'mod.rs').write_text('pub fn router() { Router::new().route("/ready", get(ready)) }')
-   res=subprocess.run(['python3',str(root/'tools/generate_docs.py'),'--workspace',str(root)],capture_output=True,text=True)
+   res=subprocess.run(['python3',str(root/'scripts/generate_docs.py'),'--workspace',str(root)],capture_output=True,text=True)
    self.assertEqual(res.returncode,0,res.stderr+res.stdout)
    doc=json.loads((root/'src/presentation/assets/openapi.json').read_text())
    dangling=check_local_refs(doc)
@@ -854,8 +854,8 @@ pub struct RoomPatch {
 
  def test_fixture_annotations_prepared_certifications_contract(self):
   with tempfile.TemporaryDirectory(prefix='annotations-prep-test-') as tmp:
-   root=pathlib.Path(tmp);(root/'tools').mkdir();(root/'src/core').mkdir(parents=True);(root/'src/presentation/assets').mkdir(parents=True)
-   shutil.copy(ROOT/'tools/generate_docs.py',root/'tools/generate_docs.py');shutil.copy(ROOT/'Cargo.toml',root/'Cargo.toml')
+   root=pathlib.Path(tmp);(root/'scripts').mkdir();(root/'src/core').mkdir(parents=True);(root/'src/presentation/assets').mkdir(parents=True)
+   shutil.copy(ROOT/'scripts/generate_docs.py',root/'scripts/generate_docs.py');shutil.copy(ROOT/'Cargo.toml',root/'Cargo.toml')
    for name in ['defaults.json','apps.json']:shutil.copy(ROOT/'src/core'/name,root/'src/core'/name)
    shutil.copy(ROOT/'src/presentation/assets/gateway_contracts.json',root/'src/presentation/assets/gateway_contracts.json')
    cert=root/'certifications_api/lib/presentation';cert.mkdir(parents=True)
@@ -881,7 +881,7 @@ pub struct PreparedCertificationInput {
     pub config: Option<PreparedCertificationConfigInput>,
 }
 ''')
-   res=subprocess.run(['python3',str(root/'tools/generate_docs.py'),'--workspace',str(root)],capture_output=True,text=True)
+   res=subprocess.run(['python3',str(root/'scripts/generate_docs.py'),'--workspace',str(root)],capture_output=True,text=True)
    self.assertEqual(res.returncode,0,res.stderr+res.stdout)
    doc=json.loads((root/'src/presentation/assets/openapi.json').read_text())
    schemas=doc['components']['schemas']
@@ -999,10 +999,10 @@ pub struct ParserRegressionTarget {
 }
 ''')
    import importlib.util
-   spec=importlib.util.spec_from_file_location("generate_docs",ROOT/'tools/generate_docs.py')
+   spec=importlib.util.spec_from_file_location("generate_docs",ROOT/'scripts/generate_docs.py')
    gd=importlib.util.module_from_spec(spec)
    with tempfile.TemporaryDirectory(prefix='docs-parser-workspace-') as workspace:
-    with patch.object(sys,'argv',[str(ROOT/'tools/generate_docs.py'),'--workspace',workspace,'--check']):
+    with patch.object(sys,'argv',[str(ROOT/'scripts/generate_docs.py'),'--workspace',workspace,'--check']):
      try:
       spec.loader.exec_module(gd)
      except SystemExit as exc:
@@ -1347,8 +1347,8 @@ class CortexVoiceAndRemoteCliContractTests(unittest.TestCase):
 
  def test_transient_voice_and_typed_cli_progress_contracts(self):
   with tempfile.TemporaryDirectory(prefix='cortex-voice-doc-test-') as tmp:
-   root=pathlib.Path(tmp);(root/'tools').mkdir();(root/'src/core').mkdir(parents=True);(root/'src/presentation/assets').mkdir(parents=True)
-   shutil.copy(ROOT/'tools/generate_docs.py',root/'tools/generate_docs.py');shutil.copy(ROOT/'Cargo.toml',root/'Cargo.toml')
+   root=pathlib.Path(tmp);(root/'scripts').mkdir();(root/'src/core').mkdir(parents=True);(root/'src/presentation/assets').mkdir(parents=True)
+   shutil.copy(ROOT/'scripts/generate_docs.py',root/'scripts/generate_docs.py');shutil.copy(ROOT/'Cargo.toml',root/'Cargo.toml')
    for name in ('defaults.json','apps.json'):shutil.copy(ROOT/'src/core'/name,root/'src/core'/name)
    shutil.copy(ROOT/'src/presentation/assets/gateway_contracts.json',root/'src/presentation/assets/gateway_contracts.json')
    shutil.copy(ROOT/'src/presentation/assets/descriptions.json',root/'src/presentation/assets/descriptions.json')
@@ -1406,7 +1406,7 @@ pub struct CliCommandResult {
  pub text: String,
 }
 ''')
-   result=subprocess.run(['python3',str(root/'tools/generate_docs.py'),'--workspace',str(root)],capture_output=True,text=True)
+   result=subprocess.run(['python3',str(root/'scripts/generate_docs.py'),'--workspace',str(root)],capture_output=True,text=True)
    self.assertEqual(result.returncode,0,result.stderr)
    spec=json.loads((root/'src/presentation/assets/openapi.json').read_text());paths=spec['paths'];schemas=spec['components']['schemas']
    voice=paths['/apps/cortex/v1/voice/transcriptions']['post']

@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.6.5] - 2026-12-13
+
+### Fixed
+
+- Ensure browser `csrf` cookie `Max-Age` is never shorter than `SESSION_TTL_SECONDS` (`sid` cookie expiry).
+- Re-emit the existing non-native session `csrf` cookie on `200 OK` `GET /user/info/v1/` responses when the browser cookie is missing or mismatched, without rotating the cached token.
+
 ## [1.6.4] - 2026-12-13
 
 ### Changed

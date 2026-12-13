@@ -2,7 +2,7 @@
 import asyncio,json,time,argparse,urllib.parse
 from pathlib import Path
 from playwright.async_api import async_playwright
-parser=argparse.ArgumentParser();parser.add_argument('--url',default='http://127.0.0.1:18102');parser.add_argument('--chrome',default='/usr/bin/google-chrome');parser.add_argument('--output',type=Path,default=Path('docs/rust-migration'));args=parser.parse_args();args.output.mkdir(parents=True,exist_ok=True)
+parser=argparse.ArgumentParser();parser.add_argument('--url',default='http://127.0.0.1:18102');parser.add_argument('--chrome',default='/usr/bin/google-chrome');parser.add_argument('--output',type=Path,default=Path('/tmp/api-for-apps-docs-browser'));args=parser.parse_args();args.output.mkdir(parents=True,exist_ok=True)
 async def main():
  async with async_playwright() as p:
   browser=await p.chromium.launch(executable_path=args.chrome,headless=True,args=['--no-sandbox'])

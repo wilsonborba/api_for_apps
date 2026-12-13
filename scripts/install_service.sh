@@ -10,7 +10,7 @@ if [[ ! -x "$CARGO_BIN" ]]; then echo "Cargo is missing for $BUILD_USER: $CARGO_
 if [[ ! -f "$PROJECT_DIR/.env" ]]; then echo 'The canonical .env is required.' >&2; exit 1; fi
 cd "$PROJECT_DIR"
 # Discovery reads source code only. Its Python helper is build tooling, not the API runtime.
-runuser -u "$BUILD_USER" -- python3 tools/generate_docs.py
+runuser -u "$BUILD_USER" -- python3 scripts/generate_docs.py
 runuser -u "$BUILD_USER" -- "$CARGO_BIN" build --release --locked
 # Installation never runs migrations. Existing PostgreSQL/Alembic history stays intact.
 cat > /etc/systemd/system/asodya-api.service <<UNIT

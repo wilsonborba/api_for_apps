@@ -7646,3 +7646,276 @@ async fn certifications_earned_collection_requires_and_forwards_real_session_own
     assert_eq!(body["path"], "/me/certificates");
     task.abort();
 }
+
+async fn call_with_headers(
+    s: domain::State,
+    method: &str,
+    path: &str,
+    body: Value,
+    headers: &[(&str, &str)],
+) -> (StatusCode, axum::http::HeaderMap, Value) {
+    let mut req = Request::builder().method(method).uri(path);
+    for (k, v) in headers {
+        req = req.header(*k, *v);
+    }
+    let mut req = req
+        .body(Body::from(serde_json::to_vec(&body).unwrap()))
+        .unwrap();
+    req.extensions_mut().insert(ConnectInfo(
+        "127.0.0.1:5000".parse::<std::net::SocketAddr>().unwrap(),
+    ));
+    let res = presentation::router(s).oneshot(req).await.unwrap();
+    let status = res.status();
+    let res_headers = res.headers().clone();
+    let body_bytes = to_bytes(res.into_body(), 4 * 1024 * 1024).await.unwrap();
+    (
+        status,
+        res_headers,
+        serde_json::from_slice(&body_bytes).unwrap_or(Value::Null),
+    )
+}
+
+fn cookie_max_age(header: &str) -> u64 {
+    header
+        .split(';')
+        .map(str::trim)
+        .find_map(|part| part.strip_prefix("Max-Age="))
+        .unwrap()
+        .parse()
+        .unwrap()
+}
+
+#[tokio::test]
+async fn web_exchange_csrf_cookie_max_age_is_at_least_session_ttl() {
+    for (session_ttl, csrf_ttl, expected_sid, expected_csrf) in [
+        (None, None, 90000_u64, 90000_u64),
+        (Some("90000"), Some("86400"), 90000_u64, 90000_u64),
+        (Some("90000"), Some("100000"), 90000_u64, 100000_u64),
+    ] {
+        let mut s = state().await;
+        if let Some(v) = session_ttl {
+            Arc::make_mut(&mut s.settings.values).insert("SESSION_TTL_SECONDS".into(), v.into());
+        }
+        if let Some(v) = csrf_ttl {
+            Arc::make_mut(&mut s.settings.values).insert("CSRF_TTL_SECONDS".into(), v.into());
+        }
+        let fernet = fernet::Fernet::new(&s.settings.get("FERNET_KEY_SECRET")).unwrap();
+        let jti = format!("jti-{}", uuid::Uuid::new_v4());
+        let payload = json!({
+            "jti": jti,
+            "app": "annotations",
+            "uuid_id": "csrf-parity-user",
+            "email": "parity@example.test",
+            "access_level": 3,
+            "is_active": true,
+            "id": 77,
+            "provider_user_id": "sub-parity-1",
+            "provider": "supabase",
+            "exp": domain::auth::now() + 60,
+        });
+        let artifact = fernet.encrypt(&serde_json::to_vec(&payload).unwrap());
+        s.cache
+            .set(
+                &format!("exchange_artifact:{jti}"),
+                json!({"app": "annotations"}),
+                60,
+                true,
+            )
+            .await
+            .unwrap();
+
+        let (status, headers, body) = call_with_headers(
+            s,
+            "POST",
+            "/apps/api/v1/exchange",
+            json!({"auth_exchange_token": artifact, "app": "annotations"}),
+            &[
+                ("content-type", "application/json"),
+                ("origin", "https://annotations.asodya.com"),
+                ("x-forwarded-host", "api.asodya.com"),
+                ("x-forwarded-proto", "https"),
+            ],
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+
+        let cookies: Vec<&str> = headers
+            .get_all("set-cookie")
+            .iter()
+            .map(|v| v.to_str().unwrap())
+            .collect();
+        let sid_cookie = cookies.iter().find(|c| c.starts_with("sid=")).unwrap();
+        let csrf_cookie = cookies.iter().find(|c| c.starts_with("csrf=")).unwrap();
+        assert!(sid_cookie.contains("; HttpOnly"));
+        assert!(!csrf_cookie.contains("HttpOnly"));
+        let sid_age = cookie_max_age(sid_cookie);
+        let csrf_age = cookie_max_age(csrf_cookie);
+        assert_eq!(sid_age, expected_sid);
+        assert_eq!(csrf_age, expected_csrf);
+        assert!(csrf_age >= sid_age);
+    }
+}
+
+#[tokio::test]
+async fn user_info_recovers_missing_or_mismatched_csrf_cookie_for_browser_session() {
+    let mut s = state().await;
+    Arc::make_mut(&mut s.settings.values).insert("SESSION_TTL_SECONDS".into(), "90000".into());
+    Arc::make_mut(&mut s.settings.values).insert("CSRF_TTL_SECONDS".into(), "86400".into());
+    s.db.insert(
+        "defaultdb_user",
+        &json!({
+            "id": 101,
+            "uuid_id": "browser-csrf-user",
+            "email": "browser@example.test",
+            "first_name": "Browser",
+            "last_name": "User",
+            "access_level": 3,
+            "is_active": true
+        }),
+    )
+    .await
+    .unwrap();
+    let session_key = "exchange_auth_app:browser-sid-1";
+    s.cache
+        .set(
+            session_key,
+            json!({
+                "session_id": "browser-sid-1",
+                "user_id": 101,
+                "user_uuid_id": "browser-csrf-user",
+                "email": "browser@example.test",
+                "access_level": 3,
+                "csrf_token": "session-csrf-token-1"
+            }),
+            90000,
+            false,
+        )
+        .await
+        .unwrap();
+
+    for cookie_header in [
+        "sid=browser-sid-1",
+        "sid=browser-sid-1; csrf=stale-csrf-token",
+    ] {
+        let (status, headers, body) = call_with_headers(
+            s.clone(),
+            "GET",
+            "/user/info/v1/",
+            json!({}),
+            &[
+                ("cookie", cookie_header),
+                ("x-forwarded-host", "api.asodya.com"),
+                ("x-forwarded-proto", "https"),
+            ],
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        assert_eq!(body["data"]["email"], "browser@example.test");
+
+        let set_cookies: Vec<&str> = headers
+            .get_all("set-cookie")
+            .iter()
+            .map(|v| v.to_str().unwrap())
+            .collect();
+        assert_eq!(set_cookies.len(), 1, "{set_cookies:?}");
+        let csrf_cookie = set_cookies[0];
+        assert!(csrf_cookie.starts_with("csrf=session-csrf-token-1; Path=/; Max-Age=90000; SameSite=lax; Domain=.asodya.com; Secure"));
+        assert!(!csrf_cookie.contains("HttpOnly"));
+
+        // Verify the cached session CSRF token was not rotated.
+        let stored = s.cache.get(session_key, false).await.unwrap().unwrap();
+        assert_eq!(stored["csrf_token"], "session-csrf-token-1");
+    }
+}
+
+#[tokio::test]
+async fn user_info_does_not_emit_set_cookie_when_csrf_matches() {
+    let s = state().await;
+    s.db.insert(
+        "defaultdb_user",
+        &json!({
+            "id": 102,
+            "uuid_id": "matching-csrf-user",
+            "email": "match@example.test",
+            "access_level": 3,
+            "is_active": true
+        }),
+    )
+    .await
+    .unwrap();
+    s.cache
+        .set(
+            "exchange_auth_app:match-sid-1",
+            json!({
+                "session_id": "match-sid-1",
+                "user_id": 102,
+                "user_uuid_id": "matching-csrf-user",
+                "email": "match@example.test",
+                "access_level": 3,
+                "csrf_token": "matching-csrf-token"
+            }),
+            90000,
+            false,
+        )
+        .await
+        .unwrap();
+
+    let (status, headers, body) = call_with_headers(
+        s,
+        "GET",
+        "/user/info/v1/",
+        json!({}),
+        &[("cookie", "sid=match-sid-1; csrf=matching-csrf-token")],
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(headers.get_all("set-cookie").iter().count(), 0);
+}
+
+#[tokio::test]
+async fn user_info_does_not_emit_csrf_cookie_for_native_session() {
+    let s = state().await;
+    s.db.insert(
+        "defaultdb_user",
+        &json!({
+            "id": 103,
+            "uuid_id": "native-csrf-user",
+            "email": "native@example.test",
+            "access_level": 3,
+            "is_active": true
+        }),
+    )
+    .await
+    .unwrap();
+    let now = domain::auth::now();
+    s.cache
+        .set(
+            "exchange_auth_app:native-sid-1",
+            json!({
+                "session_id": "native-sid-1",
+                "user_id": 103,
+                "user_uuid_id": "native-csrf-user",
+                "email": "native@example.test",
+                "access_level": 3,
+                "csrf_token": "native-csrf-token",
+                "native": true,
+                "created_at": now,
+                "last_used_at": now
+            }),
+            90000,
+            false,
+        )
+        .await
+        .unwrap();
+
+    let (status, headers, body) = call_with_headers(
+        s,
+        "GET",
+        "/user/info/v1/",
+        json!({}),
+        &[("cookie", "sid=native-sid-1")],
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(headers.get_all("set-cookie").iter().count(), 0);
+}

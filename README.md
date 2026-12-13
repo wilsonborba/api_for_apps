@@ -8,14 +8,14 @@ The public API is `https://api.asodya.com`. Public English documentation uses Sc
 
 - Rust stable and Cargo.
 - PostgreSQL, Redis or Valkey, CouchDB, and configured Supabase/FSM services.
-- Python 3 for the build-time source documentation extractor and development measurement tools. The API process runs entirely in Rust.
+- Python 3 for the build-time source documentation extractor and isolated test scripts. The API process runs entirely in Rust.
 
 Keep private connection values and credentials in the canonical `.env`. Start from `.env.example`. Non-secret defaults and application registration live in `src/core/defaults.json` and `src/core/apps.json`.
 
 ## Build and run
 
 ```sh
-python3 tools/generate_docs.py
+python3 scripts/generate_docs.py
 cargo build --release --locked
 scripts/app_prod_run.sh
 ```
@@ -53,7 +53,7 @@ PostgreSQL stores identity, the ticket index, logs and frontend telemetry. Couch
 
 All gateway and downstream documentation content belongs to this repository. No downstream OpenAPI endpoint is required.
 
-`tools/generate_docs.py` reads configured sibling service sources without importing or starting them. It builds detailed central contracts. English descriptions and reviewed exceptions live in `src/presentation/assets/`. Use `--check` to detect an outdated generated inventory.
+`scripts/generate_docs.py` reads configured sibling service sources without importing or starting them. It builds detailed central contracts. English descriptions and reviewed exceptions live in `src/presentation/assets/`. Use `--check` to detect an outdated generated inventory.
 
 The running Rust API also checks available source registrations when `/openapi.json` is requested. It caches the result for ten seconds. Source checksums flag changes to routes or imported models. New routes appear with explicit contract gaps until central generation or a reviewed override supplies their details. The running API reloads centrally generated contracts without a restart. Missing source repositories retain their last verified contracts and report their status. Source scanning never changes service code.
 
@@ -72,22 +72,22 @@ These require an administrator session or administrative credential. The gateway
 ```sh
 cargo test
 cargo clippy --all-targets -- -D warnings
-python3 -m unittest discover -s tools -p 'test_docs_generation.py'
+python3 -m unittest discover -s tests -p 'test_docs_generation.py'
 target/release/api-for-apps check-storage
 scripts/migration_status.sh
 ```
 
 `check-storage` and `migration-status` perform reads only. The Rust application recognizes the existing Alembic revision `20260909_01`. Historical revision IDs, source hashes, and the Python reference tag are recorded in `src/dal/data/migration_history.json`. Startup and installation never replay historical migrations.
 
-The installed-app handoff Valkey tests run only when `TEST_VALKEY_URL` points at a disposable loopback instance (not port 6379), for example `TEST_VALKEY_URL=redis://127.0.0.1:16379/0 cargo test valkey_handoff`. Without it they are skipped. Use designated isolated fixtures for mutation tests. The tools reject production benchmark targets. Real snapshots and measurements stay in the ignored local `docs/` directory. SQLite verification does not establish PostgreSQL locking or concurrency parity.
+The installed-app handoff Valkey tests run only when `TEST_VALKEY_URL` points at a disposable loopback instance (not port 6379), for example `TEST_VALKEY_URL=redis://127.0.0.1:16379/0 cargo test valkey_handoff`. Without it they are skipped. Use designated isolated fixtures for mutation tests. SQLite verification does not establish PostgreSQL locking or concurrency parity.
 
 ## Historical Python baseline
 
-The previous Python runtime remains recoverable from Git tag `v1.1.0`. Temporary migration worktrees and the old Python virtual environment were removed after the Rust cutover. Future application changes happen in the canonical `api_for_apps` Rust checkout. Recreate a separate checkout and development environment explicitly if you need to repeat the historical Python benchmarks. Preserve local `.env` and measurement files.
+The previous Python runtime remains recoverable from Git tag `v1.1.0`. Temporary migration worktrees, obsolete migration benchmark scripts, and the old Python virtual environment were removed after the Rust cutover. Future application changes happen in the canonical `api_for_apps` Rust checkout. Preserve local `.env`.
 
 Scalar 1.76.0 and Ubuntu fonts are bundled under `src/presentation/assets/vendor/`, with source/license notices. `/docs` loads its browser assets from this API, without CDN or external font requests. The Scalar script is gzip-compressed and cached. The page displays a readable error if its API description cannot load.
 
-Browser verification uses `tools/test_docs_browser.py` with an optional Playwright installation and an existing Chrome executable; it blocks external requests, checks rendered routes, captures a screenshot and verifies schema-load failure feedback.
+Browser verification uses `tests/test_docs_browser.py` with an optional Playwright installation and an existing Chrome executable; it blocks external requests, checks rendered routes, captures a screenshot and verifies schema-load failure feedback.
 
 ## Annotations integration
 
@@ -128,7 +128,7 @@ The script accepts only the explicit `appdb` target. It reads credentials throug
 them. The dry run only inspects the schema. Application startup and installation
 never apply this migration. An existing table is inspected and left unchanged.
 Run the isolated schema and dry-run tests with
-`python -m unittest discover -s tools -p test_app_catalog.py`.
+`python -m unittest discover -s tests -p test_app_catalog.py`.
 
 ## Central plan catalog
 
@@ -183,7 +183,7 @@ status under `/apps/api/v1/admin/waitlist`. `GET /apps/support/v1/tickets` filte
 and paginates in the database (`limit` up to 100, `offset` up to 10000). The
 existing app-specific waitlist routes keep working until each app switches.
 Run the isolated tests with
-`python -m unittest discover -s tools -p test_waitlist_support_migration.py`.
+`python -m unittest discover -s tests -p test_waitlist_support_migration.py`.
 
 ## Live logs and recording
 

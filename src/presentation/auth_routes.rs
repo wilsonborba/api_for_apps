@@ -369,7 +369,15 @@ pub async fn handle(
         Err(_) => response(400, failure, Value::Null),
     }
 }
-fn cookies(s: &State, h: &HeaderMap, r: &mut Response, u: Option<&Value>) {
+fn session_cookie_ttls(s: &State) -> (u64, u64) {
+    let session_ttl = s.settings.number("SESSION_TTL_SECONDS", 90000);
+    let csrf_ttl = s
+        .settings
+        .number("CSRF_TTL_SECONDS", session_ttl)
+        .max(session_ttl);
+    (session_ttl, csrf_ttl)
+}
+fn cookie_scope(s: &State, h: &HeaderMap) -> (String, &'static str) {
     let host = auth::header(h, "x-forwarded-host");
     let host = if host.is_empty() {
         auth::header(h, "host").split(':').next().unwrap_or("")
@@ -389,28 +397,33 @@ fn cookies(s: &State, h: &HeaderMap, r: &mut Response, u: Option<&Value>) {
     } else {
         ""
     };
+    (domain, secure)
+}
+fn append_cookie(
+    s: &State,
+    h: &HeaderMap,
+    r: &mut Response,
+    name: &str,
+    value: &str,
+    ttl: u64,
+    http_only: bool,
+) {
+    let (domain, secure) = cookie_scope(s, h);
+    let http_only = if http_only { "; HttpOnly" } else { "" };
+    let cookie =
+        format!("{name}={value}; Path=/; Max-Age={ttl}; SameSite=lax{domain}{secure}{http_only}");
+    r.headers_mut()
+        .append("set-cookie", cookie.parse().unwrap());
+}
+fn cookies(s: &State, h: &HeaderMap, r: &mut Response, u: Option<&Value>) {
+    let (session_ttl, csrf_ttl) = session_cookie_ttls(s);
     for (key, field, ttl, http_only) in [
-        (
-            "HTTP_ONLY_COOKIE_KEY_NAME",
-            "session_id",
-            s.settings.number("SESSION_TTL_SECONDS", 90000),
-            "; HttpOnly",
-        ),
-        (
-            "CSRF_COOKIE_KEY_NAME",
-            "csrf_token",
-            s.settings.number("CSRF_TTL_SECONDS", 86400),
-            "",
-        ),
+        ("HTTP_ONLY_COOKIE_KEY_NAME", "session_id", session_ttl, true),
+        ("CSRF_COOKIE_KEY_NAME", "csrf_token", csrf_ttl, false),
     ] {
         let value = u.map(|v| text(v, field)).unwrap_or("");
         let ttl = if u.is_some() { ttl } else { 0 };
-        let cookie = format!(
-            "{}={value}; Path=/; Max-Age={ttl}; SameSite=lax{domain}{secure}{http_only}",
-            s.settings.get(key)
-        );
-        r.headers_mut()
-            .append("set-cookie", cookie.parse().unwrap());
+        append_cookie(s, h, r, &s.settings.get(key), value, ttl, http_only);
     }
 }
 async fn oauth_start(s: &State, v: &Value) -> Response {
@@ -558,10 +571,67 @@ async fn user_info(s: &State, m: &Method, path: &str, h: &HeaderMap, b: Bytes) -
         Ok(u) => u,
         Err(e) => return detail(403, &e.to_string()),
     };
-    let out:anyhow::Result<(Value,&str)>=async{if path.ends_with("/all")&&m==Method::GET{let mut users=s.db.all("defaultdb_user").await?;for u in &mut users{u.as_object_mut().unwrap().remove("password");}return Ok((json!(users),"All user information retrieved successfully.") )}
-if path.ends_with("/fields")&&m==Method::GET{return Ok((s.db.fields().await?,"User information fields retrieved successfully."))}let u=u.ok_or_else(||anyhow::anyhow!("Missing user session"))?;if m==Method::PATCH{let v:Value=serde_json::from_slice(&b)?;s.db.update("defaultdb_user",&u["user_id"],&json!({"first_name":v["first_name"],"last_name":v["last_name"],"phone_number":v["phone_number"]})).await?;Ok((Value::Null,"User information updated successfully."))}else{let mut row=s.db.find("defaultdb_user","id",&u["user_id"]).await?.unwrap_or(Value::Null);if let Some(row)=row.as_object_mut(){row.remove("password");}Ok((row,"User information retrieved successfully."))}}.await;
+    let out: anyhow::Result<(Value, &str)> = async {
+        if path.ends_with("/all") && m == Method::GET {
+            let mut users = s.db.all("defaultdb_user").await?;
+            for u in &mut users {
+                u.as_object_mut().unwrap().remove("password");
+            }
+            return Ok((json!(users), "All user information retrieved successfully."));
+        }
+        if path.ends_with("/fields") && m == Method::GET {
+            return Ok((
+                s.db.fields().await?,
+                "User information fields retrieved successfully.",
+            ));
+        }
+        let u = u
+            .as_ref()
+            .ok_or_else(|| anyhow::anyhow!("Missing user session"))?;
+        if m == Method::PATCH {
+            let v: Value = serde_json::from_slice(&b)?;
+            s.db.update(
+                "defaultdb_user",
+                &u["user_id"],
+                &json!({
+                    "first_name": v["first_name"],
+                    "last_name": v["last_name"],
+                    "phone_number": v["phone_number"]
+                }),
+            )
+            .await?;
+            Ok((Value::Null, "User information updated successfully."))
+        } else {
+            let mut row =
+                s.db.find("defaultdb_user", "id", &u["user_id"])
+                    .await?
+                    .unwrap_or(Value::Null);
+            if let Some(row) = row.as_object_mut() {
+                row.remove("password");
+            }
+            Ok((row, "User information retrieved successfully."))
+        }
+    }
+    .await;
     match out {
-        Ok((v, msg)) => response(200, msg, v),
+        Ok((v, msg)) => {
+            let mut r = response(200, msg, v);
+            if m == Method::GET
+                && path == "/user/info/v1/"
+                && let Some(user) = u.as_ref()
+                && user["native"] != true
+            {
+                let session_csrf = text(user, "csrf_token");
+                let csrf_key = s.settings.get("CSRF_COOKIE_KEY_NAME");
+                if !session_csrf.is_empty()
+                    && auth::cookie(h, &csrf_key).as_deref() != Some(session_csrf)
+                {
+                    let (_, csrf_ttl) = session_cookie_ttls(s);
+                    append_cookie(s, h, &mut r, &csrf_key, session_csrf, csrf_ttl, false);
+                }
+            }
+            r
+        }
         Err(_) => response(
             if m == Method::PATCH { 500 } else { 400 },
             if m == Method::PATCH {

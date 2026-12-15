@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.8.0] - Unreleased
+
+### Added
+
+- Serve fixed public manual iOS IPA and development Mac ZIP files for Certifications, Cortex and Annotations through app-scoped GET/HEAD routes. These files do not alter official signed, notarized or store channel availability.
+- Serve six immutable Cortex CLI v0.13.2 archives through exact platform routes.
+- Restrict upstream requests to pinned GitHub release assets and trusted HTTPS release hosts, without forwarding caller credentials or redirecting clients.
+- Verify complete GET size and SHA-256 into a bounded shared byte cache before delivery, support single Range/If-Range responses, and expose exact filenames, size and digest metadata through existing CORS policy.
+- Bound transfer concurrency, acquisition and network deadlines. Failed or interrupted transfers never enter the cache and can retry cleanly.
+
 ## [1.7.0] - 2026-12-15
 
 ### Added

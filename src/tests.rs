@@ -7921,33 +7921,35 @@ async fn user_info_does_not_emit_csrf_cookie_for_native_session() {
 }
 
 #[tokio::test]
-async fn cortex_apple_download_public_methods_are_exact() {
+async fn apple_download_public_methods_are_exact() {
     let state = state().await;
     let settings = &state.settings;
-    for platform in ["macos-arm64", "macos-x64", "ios"] {
-        let path = format!("/downloads/{platform}");
-        assert!(settings.matches("PUBLIC_PROXY_ROUTES", "cortex", "GET", &path));
-        assert!(settings.matches("PUBLIC_PROXY_ROUTES", "cortex", "OPTIONS", &path));
-        for method in ["HEAD", "POST", "PUT", "DELETE"] {
-            assert!(!settings.matches("PUBLIC_PROXY_ROUTES", "cortex", method, &path));
+    for app in ["cortex", "certifications"] {
+        for platform in ["macos-arm64", "macos-x64", "ios"] {
+            let path = format!("/downloads/{platform}");
+            assert!(settings.matches("PUBLIC_PROXY_ROUTES", app, "GET", &path));
+            assert!(settings.matches("PUBLIC_PROXY_ROUTES", app, "OPTIONS", &path));
+            for method in ["HEAD", "POST", "PUT", "DELETE"] {
+                assert!(!settings.matches("PUBLIC_PROXY_ROUTES", app, method, &path));
+            }
         }
-    }
-    for platform in ["macos-arm64", "macos-x64"] {
-        let path = format!("/downloads/{platform}/zip");
-        for method in ["GET", "HEAD", "OPTIONS"] {
-            assert!(settings.matches("PUBLIC_PROXY_ROUTES", "cortex", method, &path));
+        for platform in ["macos-arm64", "macos-x64"] {
+            let path = format!("/downloads/{platform}/zip");
+            for method in ["GET", "HEAD", "OPTIONS"] {
+                assert!(settings.matches("PUBLIC_PROXY_ROUTES", app, method, &path));
+            }
+            for method in ["POST", "PUT", "DELETE"] {
+                assert!(!settings.matches("PUBLIC_PROXY_ROUTES", app, method, &path));
+            }
         }
-        for method in ["POST", "PUT", "DELETE"] {
-            assert!(!settings.matches("PUBLIC_PROXY_ROUTES", "cortex", method, &path));
+        for path in [
+            "/downloads/ios/ipa",
+            "/downloads/ios/zip",
+            "/downloads/macos",
+            "/admin/downloads/macos-arm64",
+            "/downloads/macos-arm64/zip/extra",
+        ] {
+            assert!(!settings.matches("PUBLIC_PROXY_ROUTES", app, "GET", path));
         }
-    }
-    for path in [
-        "/downloads/ios/ipa",
-        "/downloads/ios/zip",
-        "/downloads/macos",
-        "/admin/downloads/macos-arm64",
-        "/downloads/macos-arm64/zip/extra",
-    ] {
-        assert!(!settings.matches("PUBLIC_PROXY_ROUTES", "cortex", "GET", path));
     }
 }

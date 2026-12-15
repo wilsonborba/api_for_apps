@@ -1670,6 +1670,32 @@ rust_reports(a.workspace/'reports')
 rust_annotations(a.workspace/'annotations_api')
 rust_certifications(a.workspace/'certifications_api')
 cortex_new,cortex_old=rust_cortex(a.workspace/'cortex_api')
+
+def apple_download_contract(app, repo):
+ source=repo/('src/presentation/apple_downloads.rs' if app=='cortex' else 'lib/presentation/app_downloads.rs')
+ if not source.exists() or 'AppleRelease' not in source.read_text():return
+ location=str(source.relative_to(a.workspace))
+ for platform in ('macos-arm64','macos-x64','ios'):
+  path='/downloads/'+platform
+  ready={'type':'object','properties':{'available':{'const':True},'platform':{'const':platform},'version':{'type':'string'},'build_number':{'type':'integer','minimum':1}},'required':['available','platform','version','build_number']}
+  if platform=='ios':
+   ready['properties'].update({'distribution':{'enum':['app_store','testflight']},'install_url':{'type':'string','format':'uri'}})
+   ready['required']+=['distribution','install_url']
+  else:
+   ready['properties'].update({'distribution':{'const':'developer_id_notarized'},'download_path':{'const':'/apps/'+app+'/v1'+path+'/zip'},'filename':{'type':'string'},'size_bytes':{'type':'integer','minimum':1},'sha256':{'type':'string','pattern':'^[A-Fa-f0-9]{64}$'},'architectures':{'type':'array','items':{'enum':['arm64','x86_64']}},'minimum_os_version':{'type':'string'}})
+   ready['required']+=['distribution','download_path','filename','size_bytes','sha256','architectures','minimum_os_version']
+  schema={'oneOf':[{'type':'object','properties':{'available':{'const':False},'platform':{'const':platform}},'required':['available','platform']},ready]}
+  if app=='cortex':schema={'type':'object','properties':{'message':{'type':'string'},'data':schema},'required':['message','data']}
+  operation(app,path,'get','Read '+platform+' installation channel','Read-only operator-approved Apple channel. Missing configuration is available=false; invalid configuration is503. macOS requires signing/notarization readiness evidence; iOS exposes only an approved App Store or TestFlight URL. No unsigned application or simulator installer. This source contract does not claim deployment availability.',[],None,{'200':{'description':'Verified channel metadata or explicit unavailable state.','content':{'application/json':{'schema':schema}}},'503':{'description':'Configured release cannot be verified.'}},location)
+  if platform!='ios':
+   for method in ('get','head'):
+    responses={'200':{'description':'Verified Mac ZIP bytes.' if method=='get' else 'Mac ZIP headers without a response body.','headers':{'Content-Length':{'schema':{'type':'integer'}},'ETag':{'schema':{'type':'string'},'description':'Quoted SHA-256 digest.'},'Content-Disposition':{'schema':{'type':'string'}}}},'404':{'description':'No configured release exists.'},'503':{'description':'Release source or scoped FSM bytes are unavailable or invalid.'}}
+    if method=='get':responses['200']['content']={'application/zip':{'schema':{'type':'string','format':'binary'}}}
+    # Replace only these newly reviewed concrete operations, not sibling contracts.
+    full='/apps/'+app+'/v1'+path+'/zip';seen.discard((full,method));operations.get(full,{}).pop(method,None)
+    operation(app,path+'/zip',method,'Download verified Mac ZIP','Fixed gateway byte route. Uses app-scoped FSM identity. No caller URL or raw storage reference is accepted. GET checks size, digest and terminal EOF before releasing the final chunk.',[],None,responses,location)
+apple_download_contract('certifications',a.workspace/'certifications_api')
+apple_download_contract('cortex',a.workspace/'cortex_api')
 # The remote event request/stream intentionally carries an open-ended payload
 # for several event kinds. Attach the two versioned progress payloads whose
 # exact wire shapes are now part of the public API contract.

@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.7.0] - 2026-12-15
+
+### Added
+
+- Permit Certifications installed-app sign-in for macOS and iOS, including iPad, while preserving unsupported-platform, device-secret and ownership checks.
+- Expose only reviewed public Apple availability and Mac ZIP byte routes for Certifications and Cortex. Keep unsigned iOS packages and release administration private.
+- Expose the read-only Cortex running-version endpoint without broadening other application routes.
+- Document verified Apple installation channels and fixed app-scoped download paths. Availability still depends on approved producer configuration and signed releases.
+
 ## [1.6.5] - 2026-12-13
 
 ### Fixed

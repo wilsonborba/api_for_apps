@@ -1,7 +1,11 @@
 //! Read-only projection of existing usage telemetry, scoped to one room lifetime.
+#[cfg(test)]
 use super::database::Database;
+#[cfg(test)]
 use chrono::{DateTime, Utc};
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
+#[cfg(test)]
+use serde::Serialize;
 #[derive(Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Query {
@@ -10,6 +14,7 @@ pub struct Query {
     pub account: Option<String>,
     pub sort: Option<String>,
 }
+#[cfg(test)]
 #[derive(sqlx::FromRow, Serialize)]
 pub struct Visit {
     pub ip: String,
@@ -22,6 +27,7 @@ pub struct Visit {
     pub user_agent: String,
     pub locale: String,
 }
+#[cfg(test)]
 impl Database {
     pub async fn instant_visitors(
         &self,

@@ -326,3 +326,17 @@ existing gateway telemetry matching the exact room and its current lifetime.
 Most Instant paths are intentionally privacy-redacted, so their visits cannot be
 attributed. No extra telemetry is collected. First/last recorded activity does
 not establish departure or total viewing time; both are returned as null.
+
+### Fixed manual and CLI release files (1.8.0)
+
+The gateway owns public GET/HEAD files at these exact routes:
+
+- `/apps/{certifications,cortex,annotations}/v1/downloads/ios/manual.ipa`
+- `/apps/{certifications,cortex,annotations}/v1/downloads/macos/development.zip`
+- `/apps/cortex/v1/downloads/cli/{linux-arm64,linux-x64,macos-arm64,macos-x64,android-arm64,android-x64}/tar.gz`
+
+These are a finite compiled manifest of reviewed GitHub release filenames, sizes and SHA-256 values. They do not accept query parameters, caller URLs, credentials or alternate versions. They do not change the official notarized/App Store/TestFlight availability endpoints. Manual IPA requires the user's own signing/install tooling; development Mac ZIP is not notarized.
+
+GET fully verifies size and SHA-256 before serving bytes from a finite shared immutable memory cache (all twelve files total less than192MiB; each less than64MiB). Cache clones and single byte ranges share storage. HEAD uses verified cached metadata when present, otherwise checks the fixed upstream HEAD and exact declared length. Two upstream transfers may run at once; acquisition is bounded to5seconds, cold HEAD to30seconds, full transfer to180seconds. Failed/cancelled transfers are discarded; retry starts cleanly. No new per-IP quota is introduced.
+
+Only HTTPS GitHub release origins and GitHub's public release CDN redirects are followed, at most five hops, with fresh nonsecret headers at every hop. Clients receive file bytes, never a redirect. `Content-Length`, attachment filename, quoted SHA-256 `ETag`, `X-Content-SHA256`, `Accept-Ranges` and `Content-Range` are exposed through the existing allowed-origin CORS boundary. Single `Range` (closed/open/suffix) returns206; invalid/multipart ranges416; a mismatching `If-Range` returns the full file. Unpublished files return404; source, integrity or capacity errors return503 with `Retry-After: 5` and no-store.

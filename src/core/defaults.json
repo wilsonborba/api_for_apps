@@ -45,7 +45,9 @@
     ],
     "certifications": [
       "android",
-      "linux"
+      "linux",
+      "macos",
+      "ios"
     ]
   },
   "EXCHANGE_ARTIFACT_TTL_SECONDS": 60,
@@ -111,15 +113,27 @@
     "cortex": {
       "GET": [
         "/downloads/android",
-        "/downloads/android/apk"
+        "/downloads/android/apk",
+        "/downloads/macos-arm64/zip",
+        "/downloads/macos-x64/zip",
+        "/downloads/macos-arm64",
+        "/downloads/macos-x64",
+        "/downloads/ios"
       ],
       "HEAD": [
         "/downloads/android",
-        "/downloads/android/apk"
+        "/downloads/android/apk",
+        "/downloads/macos-arm64/zip",
+        "/downloads/macos-x64/zip"
       ],
       "OPTIONS": [
         "/downloads/android",
-        "/downloads/android/apk"
+        "/downloads/android/apk",
+        "/downloads/macos-arm64/zip",
+        "/downloads/macos-x64/zip",
+        "/downloads/macos-arm64",
+        "/downloads/macos-x64",
+        "/downloads/ios"
       ]
     },
     "certifications": {

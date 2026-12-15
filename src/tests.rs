@@ -7318,12 +7318,12 @@ fn certifications_distribution_routes_are_public_read_only() {
 }
 
 #[tokio::test]
-async fn certifications_native_handoff_accepts_only_android_and_linux() {
+async fn certifications_native_handoff_accepts_supported_native_platforms() {
     use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
     let s = state().await;
     let id = URL_SAFE_NO_PAD.encode([1_u8; 32]);
     let challenge = URL_SAFE_NO_PAD.encode([2_u8; 32]);
-    for platform in ["android", "linux"] {
+    for platform in ["android", "linux", "macos", "ios"] {
         assert!(
             domain::services::auth::handoff_request(
                 &s,
@@ -7334,7 +7334,7 @@ async fn certifications_native_handoff_accepts_only_android_and_linux() {
             .is_some()
         );
     }
-    for platform in ["ios", "ipados", "macos", "windows", "cli", ""] {
+    for platform in ["ipados", "windows", "cli", ""] {
         assert!(
             domain::services::auth::handoff_request(
                 &s,
@@ -7918,4 +7918,36 @@ async fn user_info_does_not_emit_csrf_cookie_for_native_session() {
     .await;
     assert_eq!(status, StatusCode::OK, "{body}");
     assert_eq!(headers.get_all("set-cookie").iter().count(), 0);
+}
+
+#[tokio::test]
+async fn cortex_apple_download_public_methods_are_exact() {
+    let state = state().await;
+    let settings = &state.settings;
+    for platform in ["macos-arm64", "macos-x64", "ios"] {
+        let path = format!("/downloads/{platform}");
+        assert!(settings.matches("PUBLIC_PROXY_ROUTES", "cortex", "GET", &path));
+        assert!(settings.matches("PUBLIC_PROXY_ROUTES", "cortex", "OPTIONS", &path));
+        for method in ["HEAD", "POST", "PUT", "DELETE"] {
+            assert!(!settings.matches("PUBLIC_PROXY_ROUTES", "cortex", method, &path));
+        }
+    }
+    for platform in ["macos-arm64", "macos-x64"] {
+        let path = format!("/downloads/{platform}/zip");
+        for method in ["GET", "HEAD", "OPTIONS"] {
+            assert!(settings.matches("PUBLIC_PROXY_ROUTES", "cortex", method, &path));
+        }
+        for method in ["POST", "PUT", "DELETE"] {
+            assert!(!settings.matches("PUBLIC_PROXY_ROUTES", "cortex", method, &path));
+        }
+    }
+    for path in [
+        "/downloads/ios/ipa",
+        "/downloads/ios/zip",
+        "/downloads/macos",
+        "/admin/downloads/macos-arm64",
+        "/downloads/macos-arm64/zip/extra",
+    ] {
+        assert!(!settings.matches("PUBLIC_PROXY_ROUTES", "cortex", "GET", path));
+    }
 }

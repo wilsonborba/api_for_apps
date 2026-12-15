@@ -4,6 +4,7 @@ pub mod docs;
 mod instant_visitors;
 pub mod logs;
 pub mod plans;
+mod release_downloads;
 pub mod support_routes;
 pub mod telemetry;
 pub mod validation;
@@ -81,7 +82,9 @@ async fn dispatch(
         }
         return detail(404, "WebSocket route not found");
     }
-    let out = if path == "/docs" && method == Method::GET {
+    let out = if release_downloads::route(&path) {
+        release_downloads::handle(&s.client, &method, &path, query.as_deref(), &h).await
+    } else if path == "/docs" && method == Method::GET {
         docs::page()
     } else if path == "/openapi.json" && method == Method::GET {
         docs::spec()

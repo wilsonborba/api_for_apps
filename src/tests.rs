@@ -7975,3 +7975,44 @@ async fn cortex_version_is_an_exact_read_only_public_route() {
             .matches("PUBLIC_PROXY_ROUTES", "cortex", "GET", "/version/extra")
     );
 }
+
+#[tokio::test]
+async fn fixed_release_routes_are_public_exact_and_keep_existing_cors() {
+    let app = presentation::router(state().await);
+    for path in [
+        "/apps/certifications/v1/downloads/ios/manual.ipa",
+        "/apps/annotations/v1/downloads/macos/development.zip",
+        "/apps/cortex/v1/downloads/cli/linux-arm64/tar.gz",
+    ] {
+        let request = Request::builder()
+            .method("GET")
+            .uri(format!("{path}?url=https://not-an-origin.example/file"))
+            .header("origin", "https://certifications.asodya.com")
+            .extension(ConnectInfo(
+                "127.0.0.1:18999".parse::<std::net::SocketAddr>().unwrap(),
+            ))
+            .body(Body::empty())
+            .unwrap();
+        let response = app.clone().oneshot(request).await.unwrap();
+        assert_eq!(
+            response.status(),
+            400,
+            "query rejected without requesting login/origin"
+        );
+        assert_eq!(
+            response.headers()["access-control-allow-origin"],
+            "https://certifications.asodya.com"
+        );
+        let request = Request::builder()
+            .method("POST")
+            .uri(path)
+            .extension(ConnectInfo(
+                "127.0.0.1:18999".parse::<std::net::SocketAddr>().unwrap(),
+            ))
+            .body(Body::empty())
+            .unwrap();
+        let response = app.clone().oneshot(request).await.unwrap();
+        assert_eq!(response.status(), 405);
+        assert_eq!(response.headers()["allow"], "GET, HEAD");
+    }
+}

@@ -31505,6 +31505,95 @@
         "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
       }
     },
+    "/apps/certifications/v1/downloads/ios": {
+      "get": {
+        "description": "Read ios installation channel. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nRead-only operator-approved Apple channel. Missing configuration is available=false; invalid configuration is503. macOS requires signing/notarization readiness evidence; iOS exposes only an approved App Store or TestFlight URL. No unsigned application or simulator installer. This source contract does not claim deployment availability.",
+        "operationId": "certifications_get__downloads_ios",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "properties": {
+                        "available": {
+                          "const": false
+                        },
+                        "platform": {
+                          "const": "ios"
+                        }
+                      },
+                      "required": [
+                        "available",
+                        "platform"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "properties": {
+                        "available": {
+                          "const": true
+                        },
+                        "build_number": {
+                          "minimum": 1,
+                          "type": "integer"
+                        },
+                        "distribution": {
+                          "enum": [
+                            "app_store",
+                            "testflight"
+                          ]
+                        },
+                        "install_url": {
+                          "format": "uri",
+                          "type": "string"
+                        },
+                        "platform": {
+                          "const": "ios"
+                        },
+                        "version": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "available",
+                        "platform",
+                        "version",
+                        "build_number",
+                        "distribution",
+                        "install_url"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Verified channel metadata or explicit unavailable state."
+          },
+          "503": {
+            "description": "Configured release cannot be verified."
+          }
+        },
+        "security": [],
+        "summary": "Read ios installation channel",
+        "tags": [
+          "certifications"
+        ],
+        "x-access-level": "public",
+        "x-codeSamples": [
+          {
+            "label": "cURL",
+            "lang": "Shell",
+            "source": "curl --request GET 'https://api.asodya.com/apps/certifications/v1/downloads/ios'"
+          }
+        ],
+        "x-source": "certifications_api/lib/presentation/app_downloads.rs",
+        "x-source-tree-sha256": "c737673e241fef6352e20da2485a3fae6014c8360f801740a17d1ab48a4c830c"
+      }
+    },
     "/apps/certifications/v1/downloads/linux-x64": {
       "get": {
         "description": "Read linux-x64 release metadata. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nOnly these two platform paths are public. The returned download_url uses the gateway API; package bytes remain in FSM behind the backend.",
@@ -31648,6 +31737,448 @@
         ],
         "x-source": "certifications_api/lib/presentation/app_downloads.rs:24",
         "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
+      }
+    },
+    "/apps/certifications/v1/downloads/macos-arm64": {
+      "get": {
+        "description": "Read macos-arm64 installation channel. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nRead-only operator-approved Apple channel. Missing configuration is available=false; invalid configuration is503. macOS requires signing/notarization readiness evidence; iOS exposes only an approved App Store or TestFlight URL. No unsigned application or simulator installer. This source contract does not claim deployment availability.",
+        "operationId": "certifications_get__downloads_macos_arm64",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "properties": {
+                        "available": {
+                          "const": false
+                        },
+                        "platform": {
+                          "const": "macos-arm64"
+                        }
+                      },
+                      "required": [
+                        "available",
+                        "platform"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "properties": {
+                        "architectures": {
+                          "items": {
+                            "enum": [
+                              "arm64",
+                              "x86_64"
+                            ]
+                          },
+                          "type": "array"
+                        },
+                        "available": {
+                          "const": true
+                        },
+                        "build_number": {
+                          "minimum": 1,
+                          "type": "integer"
+                        },
+                        "distribution": {
+                          "const": "developer_id_notarized"
+                        },
+                        "download_path": {
+                          "const": "/apps/certifications/v1/downloads/macos-arm64/zip"
+                        },
+                        "filename": {
+                          "type": "string"
+                        },
+                        "minimum_os_version": {
+                          "type": "string"
+                        },
+                        "platform": {
+                          "const": "macos-arm64"
+                        },
+                        "sha256": {
+                          "pattern": "^[A-Fa-f0-9]{64}$",
+                          "type": "string"
+                        },
+                        "size_bytes": {
+                          "minimum": 1,
+                          "type": "integer"
+                        },
+                        "version": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "available",
+                        "platform",
+                        "version",
+                        "build_number",
+                        "distribution",
+                        "download_path",
+                        "filename",
+                        "size_bytes",
+                        "sha256",
+                        "architectures",
+                        "minimum_os_version"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Verified channel metadata or explicit unavailable state."
+          },
+          "503": {
+            "description": "Configured release cannot be verified."
+          }
+        },
+        "security": [],
+        "summary": "Read macos-arm64 installation channel",
+        "tags": [
+          "certifications"
+        ],
+        "x-access-level": "public",
+        "x-codeSamples": [
+          {
+            "label": "cURL",
+            "lang": "Shell",
+            "source": "curl --request GET 'https://api.asodya.com/apps/certifications/v1/downloads/macos-arm64'"
+          }
+        ],
+        "x-source": "certifications_api/lib/presentation/app_downloads.rs",
+        "x-source-tree-sha256": "c737673e241fef6352e20da2485a3fae6014c8360f801740a17d1ab48a4c830c"
+      }
+    },
+    "/apps/certifications/v1/downloads/macos-arm64/zip": {
+      "get": {
+        "description": "Download verified Mac ZIP. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nFixed gateway byte route. Uses app-scoped FSM identity. No caller URL or raw storage reference is accepted. GET checks size, digest and terminal EOF before releasing the final chunk.",
+        "operationId": "certifications_get__downloads_macos_arm64_zip",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/zip": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Verified Mac ZIP bytes.",
+            "headers": {
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Length": {
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "ETag": {
+                "description": "Quoted SHA-256 digest.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No configured release exists."
+          },
+          "503": {
+            "description": "Release source or scoped FSM bytes are unavailable or invalid."
+          }
+        },
+        "security": [],
+        "summary": "Download verified Mac ZIP",
+        "tags": [
+          "certifications"
+        ],
+        "x-access-level": "public",
+        "x-codeSamples": [
+          {
+            "label": "cURL",
+            "lang": "Shell",
+            "source": "curl --request GET 'https://api.asodya.com/apps/certifications/v1/downloads/macos-arm64/zip'"
+          }
+        ],
+        "x-source": "certifications_api/lib/presentation/app_downloads.rs",
+        "x-source-tree-sha256": "c737673e241fef6352e20da2485a3fae6014c8360f801740a17d1ab48a4c830c"
+      },
+      "head": {
+        "description": "Download verified Mac ZIP. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nFixed gateway byte route. Uses app-scoped FSM identity. No caller URL or raw storage reference is accepted. GET checks size, digest and terminal EOF before releasing the final chunk.",
+        "operationId": "certifications_head__downloads_macos_arm64_zip",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Mac ZIP headers without a response body.",
+            "headers": {
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Length": {
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "ETag": {
+                "description": "Quoted SHA-256 digest.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No configured release exists."
+          },
+          "503": {
+            "description": "Release source or scoped FSM bytes are unavailable or invalid."
+          }
+        },
+        "security": [],
+        "summary": "Download verified Mac ZIP",
+        "tags": [
+          "certifications"
+        ],
+        "x-access-level": "public",
+        "x-codeSamples": [
+          {
+            "label": "cURL",
+            "lang": "Shell",
+            "source": "curl --request HEAD 'https://api.asodya.com/apps/certifications/v1/downloads/macos-arm64/zip'"
+          }
+        ],
+        "x-source": "certifications_api/lib/presentation/app_downloads.rs",
+        "x-source-tree-sha256": "c737673e241fef6352e20da2485a3fae6014c8360f801740a17d1ab48a4c830c"
+      }
+    },
+    "/apps/certifications/v1/downloads/macos-x64": {
+      "get": {
+        "description": "Read macos-x64 installation channel. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nRead-only operator-approved Apple channel. Missing configuration is available=false; invalid configuration is503. macOS requires signing/notarization readiness evidence; iOS exposes only an approved App Store or TestFlight URL. No unsigned application or simulator installer. This source contract does not claim deployment availability.",
+        "operationId": "certifications_get__downloads_macos_x64",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "properties": {
+                        "available": {
+                          "const": false
+                        },
+                        "platform": {
+                          "const": "macos-x64"
+                        }
+                      },
+                      "required": [
+                        "available",
+                        "platform"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "properties": {
+                        "architectures": {
+                          "items": {
+                            "enum": [
+                              "arm64",
+                              "x86_64"
+                            ]
+                          },
+                          "type": "array"
+                        },
+                        "available": {
+                          "const": true
+                        },
+                        "build_number": {
+                          "minimum": 1,
+                          "type": "integer"
+                        },
+                        "distribution": {
+                          "const": "developer_id_notarized"
+                        },
+                        "download_path": {
+                          "const": "/apps/certifications/v1/downloads/macos-x64/zip"
+                        },
+                        "filename": {
+                          "type": "string"
+                        },
+                        "minimum_os_version": {
+                          "type": "string"
+                        },
+                        "platform": {
+                          "const": "macos-x64"
+                        },
+                        "sha256": {
+                          "pattern": "^[A-Fa-f0-9]{64}$",
+                          "type": "string"
+                        },
+                        "size_bytes": {
+                          "minimum": 1,
+                          "type": "integer"
+                        },
+                        "version": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "available",
+                        "platform",
+                        "version",
+                        "build_number",
+                        "distribution",
+                        "download_path",
+                        "filename",
+                        "size_bytes",
+                        "sha256",
+                        "architectures",
+                        "minimum_os_version"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Verified channel metadata or explicit unavailable state."
+          },
+          "503": {
+            "description": "Configured release cannot be verified."
+          }
+        },
+        "security": [],
+        "summary": "Read macos-x64 installation channel",
+        "tags": [
+          "certifications"
+        ],
+        "x-access-level": "public",
+        "x-codeSamples": [
+          {
+            "label": "cURL",
+            "lang": "Shell",
+            "source": "curl --request GET 'https://api.asodya.com/apps/certifications/v1/downloads/macos-x64'"
+          }
+        ],
+        "x-source": "certifications_api/lib/presentation/app_downloads.rs",
+        "x-source-tree-sha256": "c737673e241fef6352e20da2485a3fae6014c8360f801740a17d1ab48a4c830c"
+      }
+    },
+    "/apps/certifications/v1/downloads/macos-x64/zip": {
+      "get": {
+        "description": "Download verified Mac ZIP. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nFixed gateway byte route. Uses app-scoped FSM identity. No caller URL or raw storage reference is accepted. GET checks size, digest and terminal EOF before releasing the final chunk.",
+        "operationId": "certifications_get__downloads_macos_x64_zip",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/zip": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Verified Mac ZIP bytes.",
+            "headers": {
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Length": {
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "ETag": {
+                "description": "Quoted SHA-256 digest.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No configured release exists."
+          },
+          "503": {
+            "description": "Release source or scoped FSM bytes are unavailable or invalid."
+          }
+        },
+        "security": [],
+        "summary": "Download verified Mac ZIP",
+        "tags": [
+          "certifications"
+        ],
+        "x-access-level": "public",
+        "x-codeSamples": [
+          {
+            "label": "cURL",
+            "lang": "Shell",
+            "source": "curl --request GET 'https://api.asodya.com/apps/certifications/v1/downloads/macos-x64/zip'"
+          }
+        ],
+        "x-source": "certifications_api/lib/presentation/app_downloads.rs",
+        "x-source-tree-sha256": "c737673e241fef6352e20da2485a3fae6014c8360f801740a17d1ab48a4c830c"
+      },
+      "head": {
+        "description": "Download verified Mac ZIP. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nFixed gateway byte route. Uses app-scoped FSM identity. No caller URL or raw storage reference is accepted. GET checks size, digest and terminal EOF before releasing the final chunk.",
+        "operationId": "certifications_head__downloads_macos_x64_zip",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Mac ZIP headers without a response body.",
+            "headers": {
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Length": {
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "ETag": {
+                "description": "Quoted SHA-256 digest.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No configured release exists."
+          },
+          "503": {
+            "description": "Release source or scoped FSM bytes are unavailable or invalid."
+          }
+        },
+        "security": [],
+        "summary": "Download verified Mac ZIP",
+        "tags": [
+          "certifications"
+        ],
+        "x-access-level": "public",
+        "x-codeSamples": [
+          {
+            "label": "cURL",
+            "lang": "Shell",
+            "source": "curl --request HEAD 'https://api.asodya.com/apps/certifications/v1/downloads/macos-x64/zip'"
+          }
+        ],
+        "x-source": "certifications_api/lib/presentation/app_downloads.rs",
+        "x-source-tree-sha256": "c737673e241fef6352e20da2485a3fae6014c8360f801740a17d1ab48a4c830c"
       }
     },
     "/apps/certifications/v1/generations/{job_id}": {
@@ -37404,6 +37935,573 @@
         "x-discovery-gaps": [],
         "x-source": "cortex_api/src/presentation/android_downloads.rs:64",
         "x-source-tree-sha256": "63509895566b6a2378d723b71c3def0543cf8c9d1cc1172a2cd7b8d214df4eae"
+      }
+    },
+    "/apps/cortex/v1/downloads/ios": {
+      "get": {
+        "description": "Read ios installation channel. This operation belongs to cortex. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nRead-only operator-approved Apple channel. Missing configuration is available=false; invalid configuration is503. macOS requires signing/notarization readiness evidence; iOS exposes only an approved App Store or TestFlight URL. No unsigned application or simulator installer. This source contract does not claim deployment availability.",
+        "operationId": "cortex_get__downloads_ios",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "oneOf": [
+                        {
+                          "properties": {
+                            "available": {
+                              "const": false
+                            },
+                            "platform": {
+                              "const": "ios"
+                            }
+                          },
+                          "required": [
+                            "available",
+                            "platform"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "properties": {
+                            "available": {
+                              "const": true
+                            },
+                            "build_number": {
+                              "minimum": 1,
+                              "type": "integer"
+                            },
+                            "distribution": {
+                              "enum": [
+                                "app_store",
+                                "testflight"
+                              ]
+                            },
+                            "install_url": {
+                              "format": "uri",
+                              "type": "string"
+                            },
+                            "platform": {
+                              "const": "ios"
+                            },
+                            "version": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "available",
+                            "platform",
+                            "version",
+                            "build_number",
+                            "distribution",
+                            "install_url"
+                          ],
+                          "type": "object"
+                        }
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "message",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Verified channel metadata or explicit unavailable state."
+          },
+          "503": {
+            "description": "Configured release cannot be verified."
+          }
+        },
+        "security": [],
+        "summary": "Read ios installation channel",
+        "tags": [
+          "cortex"
+        ],
+        "x-access-level": "public",
+        "x-codeSamples": [
+          {
+            "label": "cURL",
+            "lang": "Shell",
+            "source": "curl --request GET 'https://api.asodya.com/apps/cortex/v1/downloads/ios'"
+          }
+        ],
+        "x-source": "cortex_api/src/presentation/apple_downloads.rs",
+        "x-source-tree-sha256": "fdec63c7463f93026d49f0899bc50183b2fb33845ab5fdaed33a99ddeac53744"
+      }
+    },
+    "/apps/cortex/v1/downloads/macos-arm64": {
+      "get": {
+        "description": "Read macos-arm64 installation channel. This operation belongs to cortex. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nRead-only operator-approved Apple channel. Missing configuration is available=false; invalid configuration is503. macOS requires signing/notarization readiness evidence; iOS exposes only an approved App Store or TestFlight URL. No unsigned application or simulator installer. This source contract does not claim deployment availability.",
+        "operationId": "cortex_get__downloads_macos_arm64",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "oneOf": [
+                        {
+                          "properties": {
+                            "available": {
+                              "const": false
+                            },
+                            "platform": {
+                              "const": "macos-arm64"
+                            }
+                          },
+                          "required": [
+                            "available",
+                            "platform"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "properties": {
+                            "architectures": {
+                              "items": {
+                                "enum": [
+                                  "arm64",
+                                  "x86_64"
+                                ]
+                              },
+                              "type": "array"
+                            },
+                            "available": {
+                              "const": true
+                            },
+                            "build_number": {
+                              "minimum": 1,
+                              "type": "integer"
+                            },
+                            "distribution": {
+                              "const": "developer_id_notarized"
+                            },
+                            "download_path": {
+                              "const": "/apps/cortex/v1/downloads/macos-arm64/zip"
+                            },
+                            "filename": {
+                              "type": "string"
+                            },
+                            "minimum_os_version": {
+                              "type": "string"
+                            },
+                            "platform": {
+                              "const": "macos-arm64"
+                            },
+                            "sha256": {
+                              "pattern": "^[A-Fa-f0-9]{64}$",
+                              "type": "string"
+                            },
+                            "size_bytes": {
+                              "minimum": 1,
+                              "type": "integer"
+                            },
+                            "version": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "available",
+                            "platform",
+                            "version",
+                            "build_number",
+                            "distribution",
+                            "download_path",
+                            "filename",
+                            "size_bytes",
+                            "sha256",
+                            "architectures",
+                            "minimum_os_version"
+                          ],
+                          "type": "object"
+                        }
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "message",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Verified channel metadata or explicit unavailable state."
+          },
+          "503": {
+            "description": "Configured release cannot be verified."
+          }
+        },
+        "security": [],
+        "summary": "Read macos-arm64 installation channel",
+        "tags": [
+          "cortex"
+        ],
+        "x-access-level": "public",
+        "x-codeSamples": [
+          {
+            "label": "cURL",
+            "lang": "Shell",
+            "source": "curl --request GET 'https://api.asodya.com/apps/cortex/v1/downloads/macos-arm64'"
+          }
+        ],
+        "x-source": "cortex_api/src/presentation/apple_downloads.rs",
+        "x-source-tree-sha256": "fdec63c7463f93026d49f0899bc50183b2fb33845ab5fdaed33a99ddeac53744"
+      }
+    },
+    "/apps/cortex/v1/downloads/macos-arm64/zip": {
+      "get": {
+        "description": "Download verified Mac ZIP. This operation belongs to cortex. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nFixed gateway byte route. Uses app-scoped FSM identity. No caller URL or raw storage reference is accepted. GET checks size, digest and terminal EOF before releasing the final chunk.",
+        "operationId": "cortex_get__downloads_macos_arm64_zip",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/zip": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Verified Mac ZIP bytes.",
+            "headers": {
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Length": {
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "ETag": {
+                "description": "Quoted SHA-256 digest.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No configured release exists."
+          },
+          "503": {
+            "description": "Release source or scoped FSM bytes are unavailable or invalid."
+          }
+        },
+        "security": [],
+        "summary": "Download verified Mac ZIP",
+        "tags": [
+          "cortex"
+        ],
+        "x-access-level": "public",
+        "x-codeSamples": [
+          {
+            "label": "cURL",
+            "lang": "Shell",
+            "source": "curl --request GET 'https://api.asodya.com/apps/cortex/v1/downloads/macos-arm64/zip'"
+          }
+        ],
+        "x-source": "cortex_api/src/presentation/apple_downloads.rs",
+        "x-source-tree-sha256": "fdec63c7463f93026d49f0899bc50183b2fb33845ab5fdaed33a99ddeac53744"
+      },
+      "head": {
+        "description": "Download verified Mac ZIP. This operation belongs to cortex. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nFixed gateway byte route. Uses app-scoped FSM identity. No caller URL or raw storage reference is accepted. GET checks size, digest and terminal EOF before releasing the final chunk.",
+        "operationId": "cortex_head__downloads_macos_arm64_zip",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Mac ZIP headers without a response body.",
+            "headers": {
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Length": {
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "ETag": {
+                "description": "Quoted SHA-256 digest.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No configured release exists."
+          },
+          "503": {
+            "description": "Release source or scoped FSM bytes are unavailable or invalid."
+          }
+        },
+        "security": [],
+        "summary": "Download verified Mac ZIP",
+        "tags": [
+          "cortex"
+        ],
+        "x-access-level": "public",
+        "x-codeSamples": [
+          {
+            "label": "cURL",
+            "lang": "Shell",
+            "source": "curl --request HEAD 'https://api.asodya.com/apps/cortex/v1/downloads/macos-arm64/zip'"
+          }
+        ],
+        "x-source": "cortex_api/src/presentation/apple_downloads.rs",
+        "x-source-tree-sha256": "fdec63c7463f93026d49f0899bc50183b2fb33845ab5fdaed33a99ddeac53744"
+      }
+    },
+    "/apps/cortex/v1/downloads/macos-x64": {
+      "get": {
+        "description": "Read macos-x64 installation channel. This operation belongs to cortex. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nRead-only operator-approved Apple channel. Missing configuration is available=false; invalid configuration is503. macOS requires signing/notarization readiness evidence; iOS exposes only an approved App Store or TestFlight URL. No unsigned application or simulator installer. This source contract does not claim deployment availability.",
+        "operationId": "cortex_get__downloads_macos_x64",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "oneOf": [
+                        {
+                          "properties": {
+                            "available": {
+                              "const": false
+                            },
+                            "platform": {
+                              "const": "macos-x64"
+                            }
+                          },
+                          "required": [
+                            "available",
+                            "platform"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "properties": {
+                            "architectures": {
+                              "items": {
+                                "enum": [
+                                  "arm64",
+                                  "x86_64"
+                                ]
+                              },
+                              "type": "array"
+                            },
+                            "available": {
+                              "const": true
+                            },
+                            "build_number": {
+                              "minimum": 1,
+                              "type": "integer"
+                            },
+                            "distribution": {
+                              "const": "developer_id_notarized"
+                            },
+                            "download_path": {
+                              "const": "/apps/cortex/v1/downloads/macos-x64/zip"
+                            },
+                            "filename": {
+                              "type": "string"
+                            },
+                            "minimum_os_version": {
+                              "type": "string"
+                            },
+                            "platform": {
+                              "const": "macos-x64"
+                            },
+                            "sha256": {
+                              "pattern": "^[A-Fa-f0-9]{64}$",
+                              "type": "string"
+                            },
+                            "size_bytes": {
+                              "minimum": 1,
+                              "type": "integer"
+                            },
+                            "version": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "available",
+                            "platform",
+                            "version",
+                            "build_number",
+                            "distribution",
+                            "download_path",
+                            "filename",
+                            "size_bytes",
+                            "sha256",
+                            "architectures",
+                            "minimum_os_version"
+                          ],
+                          "type": "object"
+                        }
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "message",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Verified channel metadata or explicit unavailable state."
+          },
+          "503": {
+            "description": "Configured release cannot be verified."
+          }
+        },
+        "security": [],
+        "summary": "Read macos-x64 installation channel",
+        "tags": [
+          "cortex"
+        ],
+        "x-access-level": "public",
+        "x-codeSamples": [
+          {
+            "label": "cURL",
+            "lang": "Shell",
+            "source": "curl --request GET 'https://api.asodya.com/apps/cortex/v1/downloads/macos-x64'"
+          }
+        ],
+        "x-source": "cortex_api/src/presentation/apple_downloads.rs",
+        "x-source-tree-sha256": "fdec63c7463f93026d49f0899bc50183b2fb33845ab5fdaed33a99ddeac53744"
+      }
+    },
+    "/apps/cortex/v1/downloads/macos-x64/zip": {
+      "get": {
+        "description": "Download verified Mac ZIP. This operation belongs to cortex. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nFixed gateway byte route. Uses app-scoped FSM identity. No caller URL or raw storage reference is accepted. GET checks size, digest and terminal EOF before releasing the final chunk.",
+        "operationId": "cortex_get__downloads_macos_x64_zip",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/zip": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Verified Mac ZIP bytes.",
+            "headers": {
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Length": {
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "ETag": {
+                "description": "Quoted SHA-256 digest.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No configured release exists."
+          },
+          "503": {
+            "description": "Release source or scoped FSM bytes are unavailable or invalid."
+          }
+        },
+        "security": [],
+        "summary": "Download verified Mac ZIP",
+        "tags": [
+          "cortex"
+        ],
+        "x-access-level": "public",
+        "x-codeSamples": [
+          {
+            "label": "cURL",
+            "lang": "Shell",
+            "source": "curl --request GET 'https://api.asodya.com/apps/cortex/v1/downloads/macos-x64/zip'"
+          }
+        ],
+        "x-source": "cortex_api/src/presentation/apple_downloads.rs",
+        "x-source-tree-sha256": "fdec63c7463f93026d49f0899bc50183b2fb33845ab5fdaed33a99ddeac53744"
+      },
+      "head": {
+        "description": "Download verified Mac ZIP. This operation belongs to cortex. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nFixed gateway byte route. Uses app-scoped FSM identity. No caller URL or raw storage reference is accepted. GET checks size, digest and terminal EOF before releasing the final chunk.",
+        "operationId": "cortex_head__downloads_macos_x64_zip",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Mac ZIP headers without a response body.",
+            "headers": {
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Length": {
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "ETag": {
+                "description": "Quoted SHA-256 digest.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No configured release exists."
+          },
+          "503": {
+            "description": "Release source or scoped FSM bytes are unavailable or invalid."
+          }
+        },
+        "security": [],
+        "summary": "Download verified Mac ZIP",
+        "tags": [
+          "cortex"
+        ],
+        "x-access-level": "public",
+        "x-codeSamples": [
+          {
+            "label": "cURL",
+            "lang": "Shell",
+            "source": "curl --request HEAD 'https://api.asodya.com/apps/cortex/v1/downloads/macos-x64/zip'"
+          }
+        ],
+        "x-source": "cortex_api/src/presentation/apple_downloads.rs",
+        "x-source-tree-sha256": "fdec63c7463f93026d49f0899bc50183b2fb33845ab5fdaed33a99ddeac53744"
       }
     },
     "/apps/cortex/v1/files": {

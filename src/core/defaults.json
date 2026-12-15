@@ -148,7 +148,12 @@
         "/downloads/android",
         "/downloads/android/apk",
         "/downloads/linux-x64",
-        "/downloads/linux-x64/tar.gz"
+        "/downloads/linux-x64/tar.gz",
+        "/downloads/macos-arm64",
+        "/downloads/macos-x64",
+        "/downloads/ios",
+        "/downloads/macos-arm64/zip",
+        "/downloads/macos-x64/zip"
       ],
       "HEAD": [
         "/quiz/certifications/*",
@@ -159,7 +164,9 @@
         "/quizzes/*",
         "/certificates/*",
         "/downloads/android/apk",
-        "/downloads/linux-x64/tar.gz"
+        "/downloads/linux-x64/tar.gz",
+        "/downloads/macos-arm64/zip",
+        "/downloads/macos-x64/zip"
       ],
       "OPTIONS": [
         "/quiz/certifications/*",

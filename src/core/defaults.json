@@ -118,7 +118,8 @@
         "/downloads/macos-x64/zip",
         "/downloads/macos-arm64",
         "/downloads/macos-x64",
-        "/downloads/ios"
+        "/downloads/ios",
+        "/version"
       ],
       "HEAD": [
         "/downloads/android",

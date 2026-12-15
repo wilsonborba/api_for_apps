@@ -43351,6 +43351,62 @@
         "x-source-tree-sha256": "63509895566b6a2378d723b71c3def0543cf8c9d1cc1172a2cd7b8d214df4eae"
       }
     },
+    "/apps/cortex/v1/version": {
+      "get": {
+        "description": "GET /version. This operation belongs to cortex. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nCortex Rust v2. The gateway owns authentication and supplies identity. Requests stay JSON except multipart file uploads. Model context format does not change the HTTP contract.",
+        "operationId": "cortex_get__version",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {},
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "message",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Cortex result in the message/data envelope. Consult the linked handler for the data shape."
+          },
+          "400": {
+            "description": "Cortex validation or business error. data.error_number identifies the process."
+          },
+          "403": {
+            "description": "Gateway session or administrator authorization failed."
+          },
+          "503": {
+            "description": "A required service is unavailable. data.error_number identifies the process."
+          }
+        },
+        "security": [],
+        "summary": "GET /version",
+        "tags": [
+          "cortex"
+        ],
+        "x-access-level": "public",
+        "x-codeSamples": [
+          {
+            "label": "cURL",
+            "lang": "Shell",
+            "source": "curl --request GET 'https://api.asodya.com/apps/cortex/v1/version'"
+          }
+        ],
+        "x-discovery-gaps": [
+          "Response data is built by Cortex code; detailed data shape requires central review."
+        ],
+        "x-source": "cortex_api/src/presentation/version.rs:4",
+        "x-source-tree-sha256": "bde779c9aed724172ad7abc4d7b850255f62c7b219a619a0e5b5a5a121f613bc"
+      }
+    },
     "/apps/cortex/v1/voice/transcriptions": {
       "post": {
         "description": "Send one audio file with `app_id` as multipart form data. The gateway supplies the authenticated caller identity. A successful response is HTTP 200 with `data.text`. This endpoint returns text only: it does not create a file or memory record. Empty/no-speech input returns 422 (process 1063). Other documented failures are 400 invalid input, 403 authorization failure, 413 size or duration limit, 415 unsupported media, and 503 worker/service unavailable.",
@@ -58795,6 +58851,13 @@
       ],
       "method": "get",
       "path": "/apps/cortex/v1/memory-graph/nodes/{node_id}"
+    },
+    {
+      "gaps": [
+        "Response data is built by Cortex code; detailed data shape requires central review."
+      ],
+      "method": "get",
+      "path": "/apps/cortex/v1/version"
     }
   ]
 }

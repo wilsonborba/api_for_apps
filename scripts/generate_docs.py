@@ -1696,6 +1696,9 @@ def apple_download_contract(app, repo):
     operation(app,path+'/zip',method,'Download verified Mac ZIP','Fixed gateway byte route. Uses app-scoped FSM identity. No caller URL or raw storage reference is accepted. GET checks size, digest and terminal EOF before releasing the final chunk.',[],None,responses,location)
 apple_download_contract('certifications',a.workspace/'certifications_api')
 apple_download_contract('cortex',a.workspace/'cortex_api')
+version_source=a.workspace/'cortex_api/src/presentation/version.rs'
+if version_source.exists():
+ operation('cortex','/version','get','Read running Cortex version','Read-only running package version and deployment timestamp, normalized to ICT. Missing deployment time remains null. No model, database or configuration secrets are returned.',[],None,{'200':{'description':'Running version metadata.','content':{'application/json':{'schema':{'type':'object','properties':{'message':{'type':'object','properties':{'code':{'const':'version_retrieved'},'text':{'type':'string'}}},'data':{'type':'object','properties':{'app_id':{'const':'cortex'},'version':{'type':'string'},'deployed_at':{'type':['string','null'],'format':'date-time'}},'required':['app_id','version','deployed_at']}},'required':['message','data']}}}}},str(version_source.relative_to(a.workspace)))
 # The remote event request/stream intentionally carries an open-ended payload
 # for several event kinds. Attach the two versioned progress payloads whose
 # exact wire shapes are now part of the public API contract.

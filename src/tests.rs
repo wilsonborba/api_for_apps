@@ -7953,3 +7953,25 @@ async fn apple_download_public_methods_are_exact() {
         }
     }
 }
+
+#[tokio::test]
+async fn cortex_version_is_an_exact_read_only_public_route() {
+    let state = state().await;
+    assert!(
+        state
+            .settings
+            .matches("PUBLIC_PROXY_ROUTES", "cortex", "GET", "/version")
+    );
+    for method in ["HEAD", "POST", "PUT", "DELETE"] {
+        assert!(
+            !state
+                .settings
+                .matches("PUBLIC_PROXY_ROUTES", "cortex", method, "/version")
+        );
+    }
+    assert!(
+        !state
+            .settings
+            .matches("PUBLIC_PROXY_ROUTES", "cortex", "GET", "/version/extra")
+    );
+}

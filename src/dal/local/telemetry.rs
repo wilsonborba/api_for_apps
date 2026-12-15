@@ -139,6 +139,7 @@ impl Database {
         };
         Ok(())
     }
+    #[cfg(test)]
     pub async fn insert_event_batch(
         &self,
         v: &EventBatch,

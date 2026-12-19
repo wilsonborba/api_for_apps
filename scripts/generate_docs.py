@@ -1661,11 +1661,15 @@ def rust_cortex(repo):
 
 def rust_autodroid(repo):
  if not (repo/'lib/presentation/mod.rs').exists():return
+ def sref(name):
+  return {'$ref':'#/components/schemas/'+name}
+ def nullable(schema):
+  return {'anyOf':[schema,{'type':'null'}]}
  def envelope(data_schema, code_const=None):
   msg_props={
    'code':{'type':'string',**({'const':code_const} if code_const else {})},
    'text':{'type':'string'},
-   'details':{'anyOf':[{'type':'object','additionalProperties':True},{'type':'null'}]},
+   'details':nullable({'type':'object'}),
   }
   return {
    'type':'object',
@@ -1675,132 +1679,1136 @@ def rust_autodroid(repo):
     'data':data_schema,
    },
   }
+ def obj_schema(props, required=None):
+  out={'type':'object','properties':props}
+  if required:out['required']=required
+  return out
+ s_str={'type':'string'}
+ s_nstr=nullable(s_str)
+ s_int={'type':'integer'}
+ s_nint=nullable(s_int)
+ s_num={'type':'number'}
+ s_bool={'type':'boolean'}
+ s_obj={'type':'object'}
+ s_nobj=nullable(s_obj)
+ s_str_arr={'type':'array','items':s_str}
+ s_obj_arr={'type':'array','items':s_obj}
+ s_dt={'type':'string','format':'date-time'}
+ s_ndt=nullable(s_dt)
+
+ # Core envelope and health/version schemas
  components['AutodroidErrorEnvelope']=envelope({'type':'null'})
- components['AutodroidHealthData']={
-  'type':'object',
-  'required':['app_id','service','status','environment'],
-  'properties':{
-   'app_id':{'type':'string','const':'autodroid'},
-   'service':{'type':'string','const':'cloud'},
-   'status':{'type':'string','example':'ok'},
-   'environment':{'type':'string','example':'production'},
-  },
- }
- components['AutodroidStorageComponentStatus']={
-  'type':'object',
-  'required':['backend','target','status'],
-  'properties':{
-   'backend':{'type':'string'},
-   'target':{'type':'string'},
-   'status':{'type':'string'},
-  },
- }
- components['AutodroidStorageReadiness']={
-  'type':'object',
-  'required':['primary'],
-  'properties':{
-   'primary':{'$ref':'#/components/schemas/AutodroidStorageComponentStatus'},
-   'couchdb':{'anyOf':[{'$ref':'#/components/schemas/AutodroidStorageComponentStatus'},{'type':'null'}]},
-  },
- }
- components['AutodroidReadyData']={
-  'type':'object',
-  'required':['app_id','service','status','storage'],
-  'properties':{
-   'app_id':{'type':'string','const':'autodroid'},
-   'service':{'type':'string','const':'cloud'},
-   'status':{'type':'string','example':'ready'},
-   'storage':{'$ref':'#/components/schemas/AutodroidStorageReadiness'},
-  },
- }
- components['AutodroidVersionData']={
-  'type':'object',
-  'required':['app_id','service','version','deployed_at'],
-  'properties':{
-   'app_id':{'type':'string','const':'autodroid'},
-   'service':{'type':'string','const':'cloud'},
-   'version':{'type':'string'},
-   'deployed_at':{'type':'string','format':'date-time','description':'Deployment timestamp formatted in ICT (UTC+07:00).'},
-  },
- }
- components['AutodroidGenericData']={'type':'object','additionalProperties':True}
- components['AutodroidGenericList']={'type':'array','items':{'type':'object','additionalProperties':True}}
- err_ref={'$ref':'#/components/schemas/AutodroidErrorEnvelope'}
+ components['AutodroidHealthData']=obj_schema({
+  'app_id':{'type':'string','const':'autodroid'},
+  'service':{'type':'string','const':'autodroid-cloud'},
+  'status':{'type':'string','example':'ok'},
+  'environment':{'type':'string','example':'production'},
+ },['app_id','service','status','environment'])
+ components['AutodroidStorageComponentStatus']=obj_schema({
+  'backend':s_str,
+  'target':s_str,
+  'status':s_str,
+ },['backend','target','status'])
+ components['AutodroidStorageReadiness']=obj_schema({
+  'primary':sref('AutodroidStorageComponentStatus'),
+  'couchdb':nullable(sref('AutodroidStorageComponentStatus')),
+ },['primary'])
+ components['AutodroidReadyData']=obj_schema({
+  'app_id':{'type':'string','const':'autodroid'},
+  'service':{'type':'string','const':'autodroid-cloud'},
+  'status':{'type':'string','example':'ready'},
+  'storage':sref('AutodroidStorageReadiness'),
+ },['app_id','service','status','storage'])
+ components['AutodroidVersionData']=obj_schema({
+  'app_id':{'type':'string','const':'autodroid'},
+  'service':{'type':'string','const':'autodroid-cloud'},
+  'version':s_str,
+  'deployed_at':{'type':'string','format':'date-time','description':'Deployment timestamp formatted in ICT (UTC+07:00).'},
+ },['app_id','service','version','deployed_at'])
+
+ # Allocation policy, engines, commands, stats
+ components['AutodroidAllocationPolicy']=obj_schema({
+  'id':s_str,
+  'user_uuid_id':s_nstr,
+  'name':s_str,
+  'mode':{'type':'string','enum':['manual','automatic']},
+  'strategy':s_str,
+  'default_group_id':s_nstr,
+  'max_concurrent_runs_per_device':s_int,
+  'require_healthy_transport':s_bool,
+  'max_parallel_emulators':s_int,
+  'max_cpu_percent':s_num,
+  'min_free_memory_mb':s_int,
+  'idle_emulator_release_seconds':s_int,
+  'selected_device_ids':s_str_arr,
+  'is_default':s_bool,
+  'created_at':s_str,
+  'updated_at':s_str,
+ },['id','name','mode','strategy','max_concurrent_runs_per_device','require_healthy_transport','max_parallel_emulators','max_cpu_percent','min_free_memory_mb','idle_emulator_release_seconds','selected_device_ids','is_default','created_at','updated_at'])
+ components['AutodroidUpdateAllocationPolicyRequest']=obj_schema({
+  'mode':nullable({'type':'string','enum':['manual','automatic']}),
+  'strategy':s_nstr,
+  'default_group_id':s_nstr,
+  'max_concurrent_runs_per_device':s_nint,
+  'require_healthy_transport':nullable(s_bool),
+  'max_parallel_emulators':s_nint,
+  'max_cpu_percent':nullable(s_num),
+  'min_free_memory_mb':s_nint,
+  'idle_emulator_release_seconds':s_nint,
+  'selected_device_ids':nullable(s_str_arr),
+ })
+ components['AutodroidCloudEngineView']=obj_schema({
+  'id':s_str,
+  'user_uuid_id':s_str,
+  'name':s_str,
+  'hostname':s_nstr,
+  'engine_version':s_nstr,
+  'status':s_str,
+  'capabilities':s_obj,
+  'allocation_policy':s_obj,
+  'queue_paused':s_bool,
+  'last_heartbeat_at':s_nstr,
+  'enrolled_at':s_str,
+  'disconnected_by':s_nstr,
+  'disconnected_at':s_nstr,
+  'last_error_code':s_nstr,
+  'last_error_text':s_nstr,
+  'created_at':s_str,
+  'updated_at':s_str,
+ },['id','user_uuid_id','name','status','capabilities','allocation_policy','queue_paused','enrolled_at','created_at','updated_at'])
+ components['AutodroidEnrollEngineRequest']=obj_schema({
+  'engine_id':s_nstr,
+  'name':s_str,
+  'hostname':s_nstr,
+  'engine_version':s_nstr,
+  'capabilities':s_nobj,
+ },['name'])
+ components['AutodroidLocalCloudEnrollRequest']=obj_schema({
+  'cloud_base_url':s_nstr,
+  'user_uuid_id':s_nstr,
+  'engine_id':s_nstr,
+  'engine_name':s_nstr,
+  'hostname':s_nstr,
+  'engine_version':s_nstr,
+  'capabilities':s_nobj,
+  'engine_token':s_nstr,
+  'session_cookie':s_nstr,
+  'csrf_token':s_nstr,
+ })
+ components['AutodroidEnrollEngineResponse']=obj_schema({
+  'engine':sref('AutodroidCloudEngineView'),
+  'engine_token':s_str,
+  'token_type':s_str,
+ },['engine','engine_token','token_type'])
+ components['AutodroidDeleteEngineResponse']=obj_schema({
+  'engine_id':s_str,
+  'deleted':s_bool,
+ },['engine_id','deleted'])
+ components['AutodroidCloudCommandView']=obj_schema({
+  'id':s_str,
+  'engine_id':s_str,
+  'user_uuid_id':s_str,
+  'command_type':s_str,
+  'payload':s_obj,
+  'status':s_str,
+  'result':s_nobj,
+  'error_code':s_nstr,
+  'error_message':s_nstr,
+  'dispatched_at':s_nstr,
+  'completed_at':s_nstr,
+  'created_at':s_str,
+  'updated_at':s_str,
+ },['id','engine_id','user_uuid_id','command_type','payload','status','created_at','updated_at'])
+ components['AutodroidCloudEngineStatsView']=obj_schema({
+  'engine_id':s_str,
+  'user_uuid_id':s_str,
+  'engine_status':s_str,
+  'queue_paused':s_bool,
+  'cpu_percent':s_num,
+  'memory_used_mb':s_int,
+  'memory_total_mb':s_int,
+  'active_devices':s_int,
+  'online_devices':s_int,
+  'total_devices':s_int,
+  'queued_runs':s_int,
+  'running_runs':s_int,
+  'pending_decisions':s_int,
+  'metrics':s_obj,
+  'captured_at':s_nstr,
+ },['engine_id','user_uuid_id','engine_status','queue_paused','cpu_percent','memory_used_mb','memory_total_mb','active_devices','online_devices','total_devices','queued_runs','running_runs','pending_decisions','metrics'])
+ components['AutodroidAllocationPolicyUpdateResponse']=obj_schema({
+  'engine_id':s_str,
+  'allocation_policy':s_obj,
+  'command':sref('AutodroidCloudCommandView'),
+ },['engine_id','allocation_policy','command'])
+ components['AutodroidEngineDisconnectRequest']=obj_schema({
+  'reason':s_nstr,
+ })
+
+ # Devices, groups, emulators, host capacity
+ components['AutodroidCloudEngineDeviceView']=obj_schema({
+  'id':s_str,
+  'engine_id':s_str,
+  'user_uuid_id':s_str,
+  'device_id':s_str,
+  'serial':s_str,
+  'display_name':s_str,
+  'state':s_str,
+  'is_active':s_bool,
+  'transport_summary':s_obj,
+  'last_seen_at':s_nstr,
+  'updated_at':s_str,
+ },['id','engine_id','user_uuid_id','device_id','serial','display_name','state','is_active','transport_summary','updated_at'])
+ components['AutodroidCloudDeviceGroupView']=obj_schema({
+  'id':s_str,
+  'engine_id':s_str,
+  'user_uuid_id':s_str,
+  'group_id':s_str,
+  'name':s_str,
+  'description':s_nstr,
+  'member_device_ids':s_str_arr,
+  'is_active':s_bool,
+  'updated_at':s_str,
+ },['id','engine_id','user_uuid_id','group_id','name','member_device_ids','is_active','updated_at'])
+ components['AutodroidCreateDeviceGroupRequest']=obj_schema({
+  'group_id':s_nstr,
+  'name':s_str,
+  'description':s_nstr,
+  'member_device_ids':nullable(s_str_arr),
+  'is_active':nullable(s_bool),
+ },['name'])
+ components['AutodroidUpdateDeviceGroupRequest']=obj_schema({
+  'name':s_nstr,
+  'description':s_nstr,
+  'is_active':nullable(s_bool),
+ })
+ components['AutodroidDeviceGroupMutationResponse']=obj_schema({
+  'group':sref('AutodroidCloudDeviceGroupView'),
+  'command':sref('AutodroidCloudCommandView'),
+ },['group','command'])
+ components['AutodroidDeviceGroupDeleteResponse']=obj_schema({
+  'engine_id':s_str,
+  'group_id':s_str,
+  'deleted':s_bool,
+  'command':sref('AutodroidCloudCommandView'),
+ },['engine_id','group_id','deleted','command'])
+ components['AutodroidDeviceTransport']=obj_schema({
+  'id':s_str,
+  'device_id':s_str,
+  'transport_type':s_str,
+  'endpoint':s_str,
+  'priority':s_int,
+  'state':s_str,
+  'is_preferred':s_bool,
+  'last_connected_at':s_nstr,
+  'created_at':s_str,
+  'updated_at':s_str,
+ },['id','device_id','transport_type','endpoint','priority','state','is_preferred','created_at','updated_at'])
+ components['AutodroidDevice']=obj_schema({
+  'id':s_str,
+  'user_uuid_id':s_nstr,
+  'serial':s_str,
+  'display_name':s_str,
+  'manufacturer':s_nstr,
+  'model':s_nstr,
+  'android_version':s_nstr,
+  'sdk_int':s_nint,
+  'hardware_serial':s_nstr,
+  'android_id':s_nstr,
+  'platform':s_str,
+  'is_emulator':s_bool,
+  'avd_name':s_nstr,
+  'state':s_str,
+  'is_active':s_bool,
+  'manual_selected':s_bool,
+  'automatic_allocation':s_bool,
+  'identity_status':{'type':'string','enum':['verified','waiting_identity_confirmation','confirmed_separate']},
+  'pending_identity_of':s_nstr,
+  'capacity':s_int,
+  'active_transport_id':s_nstr,
+  'capabilities':s_obj,
+  'transports':{'type':'array','items':sref('AutodroidDeviceTransport')},
+  'group_ids':s_str_arr,
+  'last_seen_at':s_nstr,
+  'created_at':s_str,
+  'updated_at':s_str,
+ },['id','serial','display_name','platform','is_emulator','state','is_active','manual_selected','automatic_allocation','identity_status','capacity','capabilities','transports','group_ids','created_at','updated_at'])
+ components['AutodroidDiscoverDevicesResult']=obj_schema({
+  'discovered_count':s_int,
+  'merged_count':s_int,
+  'pending_confirmation_count':s_int,
+  'devices':{'type':'array','items':sref('AutodroidDevice')},
+ },['discovered_count','merged_count','pending_confirmation_count','devices'])
+ components['AutodroidWifiPairRequest']=obj_schema({
+  'host':s_str,
+  'pairing_port':s_int,
+  'pairing_code':s_str,
+  'connect_port':s_nint,
+ },['host','pairing_port','pairing_code'])
+ components['AutodroidWifiConnectRequest']=obj_schema({
+  'host':s_str,
+  'port':s_int,
+ },['host','port'])
+ components['AutodroidAdbPairResult']=obj_schema({
+  'success':s_bool,
+  'endpoint':s_str,
+  'connected_endpoint':s_nstr,
+  'message':s_str,
+ },['success','endpoint','message'])
+ components['AutodroidAdbConnectResult']=obj_schema({
+  'success':s_bool,
+  'endpoint':s_str,
+  'message':s_str,
+ },['success','endpoint','message'])
+ components['AutodroidPairWifiResponse']=obj_schema({
+  'pair':sref('AutodroidAdbPairResult'),
+  'connect':nullable(sref('AutodroidAdbConnectResult')),
+ },['pair'])
+ components['AutodroidConfirmIdentityRequest']=obj_schema({
+  'action':{'type':'string','enum':['link','separate']},
+  'target_device_id':s_nstr,
+ },['action'])
+ components['AutodroidScreenElement']=obj_schema({
+  'resource_id':s_nstr,
+  'class_name':s_nstr,
+  'text':s_nstr,
+  'content_desc':s_nstr,
+  'clickable':s_bool,
+  'editable':s_bool,
+  'scrollable':s_bool,
+  'is_dynamic_content':s_bool,
+  'container_role':s_nstr,
+ })
+ components['AutodroidScreenSnapshot']=obj_schema({
+  'package_name':s_str,
+  'activity_name':s_nstr,
+  'title':s_nstr,
+  'hierarchy_xml':s_nstr,
+  'elements':{'type':'array','items':sref('AutodroidScreenElement')},
+  'app_version':s_nstr,
+  'android_version':s_nstr,
+  'device_id':s_nstr,
+  'metadata':s_obj,
+ },['package_name'])
+ components['AutodroidDeviceActionRequest']=obj_schema({
+  'action':s_obj,
+  'package_name':s_nstr,
+  'from_screen':nullable(sref('AutodroidScreenSnapshot')),
+  'to_screen':nullable(sref('AutodroidScreenSnapshot')),
+  'from_screen_id':s_nstr,
+  'to_screen_id':s_nstr,
+  'selector':s_nobj,
+ },['action'])
+ components['AutodroidDeviceActionResult']=obj_schema({
+  'device_id':s_str,
+  'endpoint':s_str,
+  'transport_type':s_str,
+  'output':s_obj,
+  'observation_id':s_nstr,
+ },['device_id','endpoint','transport_type','output'])
+ components['AutodroidAvdInfo']=obj_schema({
+  'name':s_str,
+  'is_running':s_bool,
+  'running_serial':s_nstr,
+ },['name','is_running'])
+ components['AutodroidHostCapacity']=obj_schema({
+  'cpu_percent':s_num,
+  'cpu_cores':s_int,
+  'total_memory_mb':s_int,
+  'available_memory_mb':s_int,
+  'used_memory_mb':s_int,
+  'running_emulators':s_int,
+  'source':s_str,
+ },['cpu_percent','cpu_cores','total_memory_mb','available_memory_mb','used_memory_mb','running_emulators','source'])
+ components['AutodroidEmulatorListResult']=obj_schema({
+  'avds':{'type':'array','items':sref('AutodroidAvdInfo')},
+  'capacity':sref('AutodroidHostCapacity'),
+  'policy_max_parallel_emulators':s_int,
+  'policy_mode':{'type':'string','enum':['manual','automatic']},
+ },['avds','capacity','policy_max_parallel_emulators','policy_mode'])
+ components['AutodroidEmulatorStartResult']=obj_schema({
+  'avd_name':s_str,
+  'serial':s_nstr,
+  'status':s_str,
+  'message':s_str,
+ },['avd_name','status','message'])
+ components['AutodroidEmulatorStopResult']=obj_schema({
+  'avd_name':s_str,
+  'serial':s_nstr,
+  'stopped':s_bool,
+  'message':s_str,
+ },['avd_name','stopped','message'])
+
+ # Runs, queue, decisions, input sets, feedback
+ components['AutodroidCloudEngineRunView']=obj_schema({
+  'id':s_str,
+  'engine_id':s_str,
+  'user_uuid_id':s_str,
+  'run_id':s_str,
+  'flow_id':s_nstr,
+  'device_id':s_nstr,
+  'status':s_str,
+  'progress_percent':s_int,
+  'summary':s_obj,
+  'started_at':s_nstr,
+  'finished_at':s_nstr,
+  'updated_at':s_str,
+ },['id','engine_id','user_uuid_id','run_id','status','progress_percent','summary','updated_at'])
+ components['AutodroidCreateRunRequest']=obj_schema({
+  'run_id':s_nstr,
+  'flow_id':s_nstr,
+  'device_id':s_nstr,
+  'device_group_id':s_nstr,
+  'priority':s_nint,
+  'input_payload':s_nobj,
+ })
+ components['AutodroidRunCreatedResponse']=obj_schema({
+  'run':sref('AutodroidCloudEngineRunView'),
+  'command':sref('AutodroidCloudCommandView'),
+ },['run','command'])
+ components['AutodroidRunControlResponse']=obj_schema({
+  'engine_id':s_str,
+  'run_id':s_str,
+  'command':sref('AutodroidCloudCommandView'),
+ },['engine_id','run_id','command'])
+ components['AutodroidPauseRunRequest']=obj_schema({
+  'reason':s_nstr,
+  'observed_screen':s_nobj,
+ })
+ components['AutodroidResumeRunRequest']=obj_schema({
+  'observed_screen':s_nobj,
+  'observed_account_id':s_nstr,
+  'observed_handle':s_nstr,
+  'observed_email_hash':s_nstr,
+  'sign_in_detected':nullable(s_bool),
+  'acknowledge_unknown_outcome':nullable(s_bool),
+  'target_gone':nullable(s_bool),
+  'target_context':s_nobj,
+  'notes':s_nstr,
+ })
+ components['AutodroidCancelRunRequest']=obj_schema({
+  'reason':s_nstr,
+ })
+ components['AutodroidReprioritizeRequest']=obj_schema({
+  'priority':s_int,
+ },['priority'])
+ components['AutodroidQueueControlResponse']=obj_schema({
+  'engine_id':s_str,
+  'queue_paused':s_bool,
+  'command':sref('AutodroidCloudCommandView'),
+ },['engine_id','queue_paused','command'])
+ components['AutodroidQueueStopRequest']=obj_schema({
+  'reason':s_nstr,
+ })
+ components['AutodroidUpdateQueueSettingsRequest']=obj_schema({
+  'default_decision_wait_seconds':s_int,
+ },['default_decision_wait_seconds'])
+ components['AutodroidQueueControlState']=obj_schema({
+  'is_stopped':s_bool,
+  'stopped_reason':s_nstr,
+  'stopped_at':s_nstr,
+  'stopped_by_user_uuid_id':s_nstr,
+  'default_decision_wait_seconds':s_int,
+  'updated_at':s_str,
+ },['is_stopped','default_decision_wait_seconds','updated_at'])
+ components['AutodroidRunStep']=obj_schema({
+  'id':s_str,
+  'run_id':s_str,
+  'flow_step_id':s_nstr,
+  'step_order':s_int,
+  'step_name':s_str,
+  'status':s_str,
+  'attempt':s_int,
+  'screen_id':s_nstr,
+  'intent':s_nobj,
+  'output':s_nobj,
+  'outcome_kind':s_nstr,
+  'repeatable':s_bool,
+  'duration_ms':s_nint,
+  'device_id':s_nstr,
+  'observed_screen':s_nobj,
+  'error_code':s_nstr,
+  'error_message':s_nstr,
+  'started_at':s_nstr,
+  'finished_at':s_nstr,
+  'created_at':s_str,
+  'updated_at':s_str,
+ },['id','run_id','step_order','step_name','status','attempt','repeatable','created_at','updated_at'])
+ components['AutodroidRunEvent']=obj_schema({
+  'id':s_str,
+  'run_id':s_str,
+  'run_step_id':s_nstr,
+  'event_type':s_str,
+  'severity':s_str,
+  'message':s_str,
+  'payload':s_obj,
+  'created_at':s_str,
+ },['id','run_id','event_type','severity','message','payload','created_at'])
+ components['AutodroidDecisionOption']=obj_schema({
+  'id':s_str,
+  'label':s_str,
+  'description':s_nstr,
+  'action_hint':s_nobj,
+  'is_dangerous':s_bool,
+ },['id','label'])
+ components['AutodroidPauseNotice']=obj_schema({
+  'run_id':s_str,
+  'status':s_str,
+  'reason':s_str,
+  'decision_id':s_nstr,
+  'decision_type':s_nstr,
+  'question':s_nstr,
+  'options':{'type':'array','items':sref('AutodroidDecisionOption')},
+  'reserved_device_id':s_nstr,
+  'reservation_expires_at':s_nstr,
+  'observed_screen':s_nobj,
+ },['run_id','status','reason'])
+ components['AutodroidRunProgress']=obj_schema({
+  'run_id':s_str,
+  'status':s_str,
+  'device_id':s_nstr,
+  'reserved_device_id':s_nstr,
+  'reservation_expires_at':s_nstr,
+  'pause_reason':s_nstr,
+  'pause_requested':s_bool,
+  'current_app':s_nstr,
+  'current_child_flow_id':s_nstr,
+  'current_step_order':s_nint,
+  'total_steps':s_int,
+  'completed_steps':s_int,
+  'failed_steps':s_int,
+  'unknown_outcome_steps':s_int,
+  'progress_percent':s_int,
+  'pending_decision_count':s_int,
+  'last_observed_screen':s_nobj,
+  'last_event':nullable(sref('AutodroidRunEvent')),
+  'active_pause_notice':nullable(sref('AutodroidPauseNotice')),
+  'updated_at':s_str,
+ },['run_id','status','pause_requested','total_steps','completed_steps','failed_steps','unknown_outcome_steps','progress_percent','pending_decision_count','updated_at'])
+ components['AutodroidCloudEngineDecisionView']=obj_schema({
+  'id':s_str,
+  'engine_id':s_str,
+  'user_uuid_id':s_str,
+  'decision_id':s_str,
+  'run_id':s_str,
+  'decision_type':s_str,
+  'prompt':s_str,
+  'options':s_obj_arr,
+  'status':s_str,
+  'selected_option':s_nstr,
+  'resolved_at':s_nstr,
+  'updated_at':s_str,
+ },['id','engine_id','user_uuid_id','decision_id','run_id','decision_type','prompt','options','status','updated_at'])
+ components['AutodroidAnswerDecisionRequest']=obj_schema({
+  'selected_option':s_str,
+  'resolution_payload':s_nobj,
+ },['selected_option'])
+ components['AutodroidDecisionAnsweredResponse']=obj_schema({
+  'decision':sref('AutodroidCloudEngineDecisionView'),
+  'command':sref('AutodroidCloudCommandView'),
+ },['decision','command'])
+ components['AutodroidInputSet']=obj_schema({
+  'id':s_str,
+  'user_uuid_id':s_nstr,
+  'flow_id':s_str,
+  'name':s_str,
+  'values':s_obj,
+  'created_at':s_str,
+  'updated_at':s_str,
+ },['id','flow_id','name','values','created_at','updated_at'])
+ components['AutodroidCreateInputSetRequest']=obj_schema({
+  'flow_id':s_str,
+  'name':s_str,
+  'values':s_obj,
+ },['flow_id','name','values'])
+ components['AutodroidUpdateInputSetRequest']=obj_schema({
+  'name':s_nstr,
+  'values':s_nobj,
+ })
+ components['AutodroidSubmitFeedbackRequest']=obj_schema({
+  'run_id':s_nstr,
+  'flow_id':s_nstr,
+  'category':s_str,
+  'rating':s_nint,
+  'comment':s_str,
+  'labels':s_str_arr,
+  'context':s_nobj,
+ },['category','comment'])
+ components['AutodroidFeedbackSubmission']=obj_schema({
+  'id':s_str,
+  'user_uuid_id':s_nstr,
+  'run_id':s_nstr,
+  'flow_id':s_nstr,
+  'category':s_str,
+  'rating':s_nint,
+  'comment':s_str,
+  'labels':s_str_arr,
+  'untrusted_client_labels':s_bool,
+  'context':s_obj,
+  'redacted_fields':s_str_arr,
+  'created_at':s_str,
+ },['id','category','comment','labels','untrusted_client_labels','context','redacted_fields','created_at'])
+
+ # Flows, steps, planner, recording
+ components['AutodroidFlowInputSpec']=obj_schema({
+  'id':s_nstr,
+  'flow_id':s_nstr,
+  'input_key':s_str,
+  'input_type':s_str,
+  'is_required':s_bool,
+  'is_secret':s_bool,
+  'default_value':s_nobj,
+  'branch_name':s_nstr,
+  'description':s_nstr,
+  'created_at':s_ndt,
+  'updated_at':s_ndt,
+ },['input_key'])
+ components['AutodroidSharedStep']=obj_schema({
+  'id':s_str,
+  'user_uuid_id':s_nstr,
+  'slug':s_str,
+  'name':s_str,
+  'description':s_nstr,
+  'package_name':s_nstr,
+  'action_type':s_str,
+  'selector':s_obj,
+  'params':s_obj,
+  'is_dangerous':s_bool,
+  'created_at':s_dt,
+  'updated_at':s_dt,
+ },['id','slug','name','action_type','selector','params','is_dangerous','created_at','updated_at'])
+ components['AutodroidCreateSharedStepRequest']=obj_schema({
+  'user_uuid_id':s_nstr,
+  'slug':s_nstr,
+  'name':s_str,
+  'description':s_nstr,
+  'package_name':s_nstr,
+  'action_type':s_str,
+  'selector':s_obj,
+  'params':s_obj,
+  'is_dangerous':s_bool,
+ },['name','action_type'])
+ components['AutodroidFlowStep']=obj_schema({
+  'id':s_str,
+  'flow_id':s_str,
+  'step_order':s_int,
+  'name':s_str,
+  'shared_step_id':s_nstr,
+  'child_flow_id':s_nstr,
+  'action_type':s_str,
+  'selector':s_obj,
+  'params':s_obj,
+  'expected_screen_id':s_nstr,
+  'timeout_ms':s_int,
+  'max_retries':s_int,
+  'is_dangerous':s_bool,
+  'repeatable':s_bool,
+  'created_at':s_dt,
+  'updated_at':s_dt,
+ },['id','flow_id','step_order','name','action_type','selector','params','timeout_ms','max_retries','is_dangerous','repeatable','created_at','updated_at'])
+ components['AutodroidCreateFlowStepRequest']=obj_schema({
+  'step_order':s_nint,
+  'name':s_str,
+  'shared_step_id':s_nstr,
+  'child_flow_id':s_nstr,
+  'action_type':s_str,
+  'selector':s_obj,
+  'params':s_obj,
+  'expected_screen_id':s_nstr,
+  'timeout_ms':s_int,
+  'max_retries':s_int,
+  'is_dangerous':s_bool,
+  'repeatable':s_bool,
+ },['name','action_type'])
+ components['AutodroidSavedFlow']=obj_schema({
+  'id':s_str,
+  'user_uuid_id':s_nstr,
+  'slug':s_str,
+  'name':s_str,
+  'description':s_nstr,
+  'package_name':s_str,
+  'version':s_int,
+  'is_active':s_bool,
+  'allow_dangerous_actions':s_bool,
+  'config':s_obj,
+  'steps':{'type':'array','items':sref('AutodroidFlowStep')},
+  'inputs':{'type':'array','items':sref('AutodroidFlowInputSpec')},
+  'created_at':s_dt,
+  'updated_at':s_dt,
+ },['id','slug','name','package_name','version','is_active','allow_dangerous_actions','config','steps','inputs','created_at','updated_at'])
+ components['AutodroidCreateFlowRequest']=obj_schema({
+  'user_uuid_id':s_nstr,
+  'slug':s_nstr,
+  'name':s_str,
+  'description':s_nstr,
+  'package_name':s_str,
+  'allow_dangerous_actions':s_bool,
+  'config':s_obj,
+  'steps':{'type':'array','items':sref('AutodroidCreateFlowStepRequest')},
+  'inputs':{'type':'array','items':sref('AutodroidFlowInputSpec')},
+ },['name','package_name'])
+ components['AutodroidUpdateFlowRequest']=obj_schema({
+  'name':s_nstr,
+  'description':s_nstr,
+  'package_name':s_nstr,
+  'is_active':nullable(s_bool),
+  'allow_dangerous_actions':nullable(s_bool),
+  'config':s_nobj,
+  'steps':nullable({'type':'array','items':sref('AutodroidCreateFlowStepRequest')}),
+  'inputs':nullable({'type':'array','items':sref('AutodroidFlowInputSpec')}),
+ })
+ components['AutodroidSimulatedStepOutcome']=obj_schema({
+  'action_type':s_nstr,
+  'package_name':s_nstr,
+  'delay_ms':s_int,
+  'command_failed':s_bool,
+  'error_message':s_nstr,
+  'observed_screen':nullable(sref('AutodroidScreenSnapshot')),
+  'observed_screen_id':s_nstr,
+  'recovery_ms':s_int,
+ })
+ components['AutodroidComposeFlowItem']=obj_schema({
+  'flow_id':s_str,
+  'inputs':s_obj,
+  'active_branches':nullable(s_str_arr),
+ },['flow_id'])
+ components['AutodroidComposeRunRequest']=obj_schema({
+  'device_id':s_str,
+  'run_id':s_nstr,
+  'user_uuid_id':s_nstr,
+  'flows':{'type':'array','items':sref('AutodroidComposeFlowItem')},
+  'shared_inputs':s_obj,
+  'stop_on_failure':s_bool,
+  'app_version':s_nstr,
+  'android_version':s_nstr,
+  'step_simulations':{'type':'array','items':sref('AutodroidSimulatedStepOutcome')},
+ },['device_id','flows'])
+ components['AutodroidComposeChildPlan']=obj_schema({
+  'order':s_int,
+  'flow_id':s_str,
+  'flow_name':s_str,
+  'package_name':s_str,
+  'requires_app_switch':s_bool,
+  'step_count':s_int,
+  'validated_inputs':s_obj,
+ },['order','flow_id','flow_name','package_name','requires_app_switch','step_count','validated_inputs'])
+ components['AutodroidComposeRunPlan']=obj_schema({
+  'run_id':s_str,
+  'device_id':s_str,
+  'child_flows':{'type':'array','items':sref('AutodroidComposeChildPlan')},
+  'total_steps':s_int,
+  'app_switches':s_int,
+ },['run_id','device_id','child_flows','total_steps','app_switches'])
+ components['AutodroidExecuteFlowRequest']=obj_schema({
+  'device_id':s_str,
+  'run_id':s_nstr,
+  'user_uuid_id':s_nstr,
+  'inputs':s_obj,
+  'active_branches':nullable(s_str_arr),
+  'app_version':s_nstr,
+  'android_version':s_nstr,
+  'step_simulations':{'type':'array','items':sref('AutodroidSimulatedStepOutcome')},
+ },['device_id'])
+ components['AutodroidExecutedStepOutcome']=obj_schema({
+  'step_order':s_int,
+  'child_flow_id':s_nstr,
+  'package_name':s_str,
+  'step_name':s_str,
+  'action_type':s_str,
+  'status':s_str,
+  'outcome_kind':{'type':'string','enum':['command_sent','confirmed_arrival','wrong_screen','unknown']},
+  'screen_id':s_nstr,
+  'duration_ms':s_int,
+  'wait_elapsed_ms':s_int,
+  'observation_id':s_nstr,
+  'error_code':s_nstr,
+  'error_message':s_nstr,
+ },['step_order','package_name','step_name','action_type','status','outcome_kind','duration_ms','wait_elapsed_ms'])
+ components['AutodroidSingleRequestExecutionResult']=obj_schema({
+  'run_id':s_str,
+  'device_id':s_str,
+  'status':s_str,
+  'planner_version':s_nstr,
+  'scorer_version':s_nstr,
+  'current_app_package':s_nstr,
+  'current_child_flow_id':s_nstr,
+  'current_step_order':s_nint,
+  'completed_steps':{'type':'array','items':sref('AutodroidExecutedStepOutcome')},
+  'failed_step':nullable(sref('AutodroidExecutedStepOutcome')),
+  'total_duration_ms':s_int,
+  'error_code':s_nstr,
+  'error_message':s_nstr,
+ },['run_id','device_id','status','completed_steps','total_duration_ms'])
+ components['AutodroidRecordedScreen']=obj_schema({
+  'id':s_str,
+  'user_uuid_id':s_nstr,
+  'package_name':s_str,
+  'activity_name':s_nstr,
+  'fingerprint':s_str,
+  'structural_signature':s_str,
+  'title':s_nstr,
+  'hierarchy_xml':s_nstr,
+  'elements':{'type':'array','items':sref('AutodroidScreenElement')},
+  'metadata':s_obj,
+  'app_version':s_nstr,
+  'android_version':s_nstr,
+  'device_id':s_nstr,
+  'first_seen_at':s_dt,
+  'last_seen_at':s_dt,
+ },['id','package_name','fingerprint','structural_signature','elements','metadata','first_seen_at','last_seen_at'])
+ components['AutodroidRecordedTransition']=obj_schema({
+  'id':s_str,
+  'user_uuid_id':s_nstr,
+  'package_name':s_str,
+  'from_screen_id':s_str,
+  'to_screen_id':s_str,
+  'action_type':s_str,
+  'selector':s_obj,
+  'is_dangerous':s_bool,
+  'repeatable':s_bool,
+  'is_relaunch':s_bool,
+  'success_count':s_int,
+  'failure_count':s_int,
+  'unknown_count':s_int,
+  'wrong_screen_count':s_int,
+  'avg_duration_ms':s_int,
+  'ewma_duration_ms':s_num,
+  'recovery_ms_avg':s_num,
+  'last_app_version':s_nstr,
+  'last_android_version':s_nstr,
+  'last_device_id':s_nstr,
+  'last_outcome_kind':nullable({'type':'string','enum':['command_sent','confirmed_arrival','wrong_screen','unknown']}),
+  'last_used_at':s_ndt,
+  'created_at':s_dt,
+  'updated_at':s_dt,
+ },['id','package_name','from_screen_id','to_screen_id','action_type','selector','is_dangerous','repeatable','is_relaunch','success_count','failure_count','unknown_count','wrong_screen_count','avg_duration_ms','ewma_duration_ms','recovery_ms_avg','created_at','updated_at'])
+ components['AutodroidActionObservation']=obj_schema({
+  'id':s_str,
+  'user_uuid_id':s_nstr,
+  'run_id':s_nstr,
+  'device_id':s_nstr,
+  'package_name':s_str,
+  'app_version':s_nstr,
+  'android_version':s_nstr,
+  'from_screen_id':s_nstr,
+  'to_screen_id':s_nstr,
+  'expected_screen_id':s_nstr,
+  'transition_id':s_nstr,
+  'from_fingerprint':s_nstr,
+  'to_fingerprint':s_nstr,
+  'action_type':s_str,
+  'selector':s_obj,
+  'action_payload':s_obj,
+  'outcome_kind':{'type':'string','enum':['command_sent','confirmed_arrival','wrong_screen','unknown']},
+  'duration_ms':s_int,
+  'recovery_ms':s_int,
+  'repeatable':s_bool,
+  'is_dangerous':s_bool,
+  'context':s_obj,
+  'observed_at':s_dt,
+  'created_at':s_dt,
+ },['id','package_name','action_type','selector','action_payload','outcome_kind','duration_ms','recovery_ms','repeatable','is_dangerous','context','observed_at','created_at'])
+ components['AutodroidRoutePlanRequest']=obj_schema({
+  'package_name':s_str,
+  'current_screen_id':s_str,
+  'destination_screen_id':s_str,
+  'app_version':s_nstr,
+  'android_version':s_nstr,
+  'device_id':s_nstr,
+  'allow_dangerous_actions':s_bool,
+  'allow_relaunch':s_bool,
+  'app_entry_screen_id':s_nstr,
+  'relaunch_startup_ms':nullable(s_num),
+  'max_alternatives':s_nint,
+  'candidate_limit':s_nint,
+  'now':s_ndt,
+ },['package_name','current_screen_id','destination_screen_id'])
+ components['AutodroidPlannedStep']=obj_schema({
+  'transition_id':s_str,
+  'from_screen_id':s_str,
+  'to_screen_id':s_str,
+  'action_type':s_str,
+  'selector':s_obj,
+  'is_relaunch':s_bool,
+  'repeatable':s_bool,
+  'is_dangerous':s_bool,
+  'auto_retry_allowed':s_bool,
+  'estimated_cost_ms':s_num,
+  'expected_attempt_ms':s_num,
+  'recovery_ms':s_num,
+  'success_probability':s_num,
+  'failure_probability':s_num,
+  'effective_samples':s_num,
+  'version_matched':s_bool,
+  'reason':s_str,
+ },['transition_id','from_screen_id','to_screen_id','action_type','selector','is_relaunch','repeatable','is_dangerous','auto_retry_allowed','estimated_cost_ms','expected_attempt_ms','recovery_ms','success_probability','failure_probability','effective_samples','version_matched','reason'])
+ components['AutodroidRouteAlternative']=obj_schema({
+  'steps':{'type':'array','items':sref('AutodroidPlannedStep')},
+  'estimated_cost_ms':s_num,
+  'total_steps':s_int,
+  'reason':s_str,
+ },['steps','estimated_cost_ms','total_steps','reason'])
+ components['AutodroidRoutePlanResult']=obj_schema({
+  'planner_version':s_str,
+  'scorer_version':s_str,
+  'package_name':s_str,
+  'current_screen_id':s_str,
+  'destination_screen_id':s_str,
+  'selected_steps':{'type':'array','items':sref('AutodroidPlannedStep')},
+  'estimated_cost_ms':s_num,
+  'reason':s_str,
+  'alternatives':{'type':'array','items':sref('AutodroidRouteAlternative')},
+  'evaluated_candidates':s_int,
+  'truncated_candidates':s_int,
+ },['planner_version','scorer_version','package_name','current_screen_id','destination_screen_id','selected_steps','estimated_cost_ms','reason','alternatives','evaluated_candidates','truncated_candidates'])
+ components['AutodroidNavigateRouteRequest']=obj_schema({
+  'device_id':s_str,
+  'run_id':s_nstr,
+  'user_uuid_id':s_nstr,
+  'package_name':s_str,
+  'current_screen_id':s_str,
+  'destination_screen_id':s_str,
+  'app_version':s_nstr,
+  'android_version':s_nstr,
+  'allow_dangerous_actions':s_bool,
+  'allow_relaunch':s_bool,
+  'timeout_ms_per_step':s_nint,
+  'step_simulations':{'type':'array','items':sref('AutodroidSimulatedStepOutcome')},
+ },['device_id','package_name','current_screen_id','destination_screen_id'])
+ components['AutodroidBenchmarkTaskSpec']=obj_schema({
+  'name':s_str,
+  'request':sref('AutodroidRoutePlanRequest'),
+  'transitions':{'type':'array','items':sref('AutodroidRecordedTransition')},
+  'observations':{'type':'array','items':sref('AutodroidActionObservation')},
+  'trials':s_int,
+ },['name','request','transitions','trials'])
+ components['AutodroidBenchmarkRequest']=obj_schema({
+  'seed':s_nint,
+  'tasks':{'type':'array','items':sref('AutodroidBenchmarkTaskSpec')},
+ })
+ components['AutodroidBenchmarkPlannerMetrics']=obj_schema({
+  'planner_version':s_str,
+  'scorer_version':s_str,
+  'total_trials':s_int,
+  'confirmed_arrivals':s_int,
+  'confirmed_arrival_rate':s_num,
+  'median_time_ms':s_num,
+  'p95_time_ms':s_num,
+  'mean_action_count':s_num,
+ },['planner_version','scorer_version','total_trials','confirmed_arrivals','confirmed_arrival_rate','median_time_ms','p95_time_ms','mean_action_count'])
+ components['AutodroidBenchmarkComparisonResult']=obj_schema({
+  'seed':s_int,
+  'fewest_steps':sref('AutodroidBenchmarkPlannerMetrics'),
+  'weighted_dijkstra':sref('AutodroidBenchmarkPlannerMetrics'),
+  'weighted_wins_on_median_ms':s_bool,
+  'weighted_wins_on_p95_ms':s_bool,
+ },['seed','fewest_steps','weighted_dijkstra','weighted_wins_on_median_ms','weighted_wins_on_p95_ms'])
+ components['AutodroidDeleteItemResponse']=obj_schema({
+  'id':s_str,
+  'deleted':s_bool,
+ },['id','deleted'])
+
+ # Engine bearer heartbeat/result schemas
+ components['AutodroidCloudDeviceReport']=obj_schema({
+  'device_id':s_str,
+  'serial':s_str,
+  'display_name':s_str,
+  'state':s_str,
+  'is_active':s_bool,
+  'transport_summary':s_obj,
+  'last_seen_at':s_nstr,
+ },['device_id','serial','display_name','state','is_active'])
+ components['AutodroidCloudDeviceGroupReport']=obj_schema({
+  'group_id':s_str,
+  'name':s_str,
+  'description':s_nstr,
+  'member_device_ids':s_str_arr,
+  'is_active':s_bool,
+ },['group_id','name'])
+ components['AutodroidCloudRunReport']=obj_schema({
+  'run_id':s_str,
+  'flow_id':s_nstr,
+  'device_id':s_nstr,
+  'status':s_str,
+  'progress_percent':s_int,
+  'summary':s_obj,
+  'started_at':s_nstr,
+  'finished_at':s_nstr,
+ },['run_id','status'])
+ components['AutodroidCloudDecisionReport']=obj_schema({
+  'decision_id':s_str,
+  'run_id':s_str,
+  'decision_type':s_str,
+  'prompt':s_str,
+  'options':s_obj_arr,
+  'status':s_str,
+  'selected_option':s_nstr,
+  'resolved_at':s_nstr,
+ },['decision_id','run_id','decision_type','prompt','status'])
+ components['AutodroidCloudStatsReport']=obj_schema({
+  'cpu_percent':s_num,
+  'memory_used_mb':s_int,
+  'memory_total_mb':s_int,
+  'active_devices':s_int,
+  'online_devices':s_int,
+  'queued_runs':s_int,
+  'running_runs':s_int,
+  'metrics':s_obj,
+ },['cpu_percent','memory_used_mb','memory_total_mb','active_devices','online_devices','queued_runs','running_runs'])
+ components['AutodroidCloudHeartbeatRequest']=obj_schema({
+  'hostname':s_nstr,
+  'engine_version':s_nstr,
+  'capabilities':s_nobj,
+  'queue_paused':nullable(s_bool),
+  'allocation_policy':s_nobj,
+  'devices':nullable({'type':'array','items':sref('AutodroidCloudDeviceReport')}),
+  'device_groups':nullable({'type':'array','items':sref('AutodroidCloudDeviceGroupReport')}),
+  'runs':nullable({'type':'array','items':sref('AutodroidCloudRunReport')}),
+  'decisions':nullable({'type':'array','items':sref('AutodroidCloudDecisionReport')}),
+  'stats':nullable(sref('AutodroidCloudStatsReport')),
+ })
+ components['AutodroidHeartbeatResponseData']=obj_schema({
+  'engine_id':s_str,
+  'status':s_str,
+  'server_time':s_str,
+  'commands':{'type':'array','items':sref('AutodroidCloudCommandView')},
+ },['engine_id','status','server_time','commands'])
+ components['AutodroidCommandResultRequest']=obj_schema({
+  'status':s_str,
+  'result':s_nobj,
+  'error_code':s_nstr,
+  'error_message':s_nstr,
+ },['status'])
+
+ err_ref=sref('AutodroidErrorEnvelope')
  def json_resp(desc,schema):
   return {'description':desc,'content':{'application/json':{'schema':schema}}}
- def owner_responses(status='200',ok_desc='Successful AutoDroid response.',list_data=False):
-  data_ref={'$ref':'#/components/schemas/AutodroidGenericList' if list_data else 'AutodroidGenericData'}
-  return {
-   status:json_resp(ok_desc,envelope(data_ref)),
+ def body_ref(schema_name, required=True):
+  return {'required':required,'content':{'application/json':{'schema':sref(schema_name)}}}
+ def owner_responses(data_schema, status='200', ok_desc='Successful AutoDroid response.', conflict=False, conflict_desc='Conflict: engine_disconnected or resource state conflict.'):
+  res={
+   status:json_resp(ok_desc,envelope(data_schema)),
    '401':json_resp('Authentication required. Provide a valid Asodya session cookie.',err_ref),
    '403':json_resp('Caller does not own this engine or CSRF validation failed.',err_ref),
    '404':json_resp('Requested resource was not found.',err_ref),
    '422':json_resp('Request validation failed.',err_ref),
   }
- def engine_responses(ok_desc='Engine transport request accepted.'):
-  return {
-   '200':json_resp(ok_desc,envelope({'$ref':'#/components/schemas/AutodroidGenericData'})),
+  if conflict:
+   res['409']=json_resp(conflict_desc,err_ref)
+  return res
+ def engine_responses(data_schema, ok_desc='Engine transport request accepted.', conflict=False):
+  res={
+   '200':json_resp(ok_desc,envelope(data_schema)),
    '401':json_resp('Missing, invalid, or revoked engine bearer token.',err_ref),
    '404':json_resp('Engine or command was not found.',err_ref),
    '422':json_resp('Request validation failed.',err_ref),
   }
- obj_body={'required':True,'content':{'application/json':{'schema':{'type':'object','additionalProperties':True}}}}
+  if conflict:
+   res['409']=json_resp('Conflict: engine_disconnected or command already resolved.',err_ref)
+  return res
+ def arr(schema_name):
+  return {'type':'array','items':sref(schema_name)}
+
  base_src='autodroid/lib/presentation/api/mod.rs'
  gw_src='api_for_apps/src/presentation/autodroid.rs'
 
  operation('autodroid','/health','get','Check AutoDroid cloud health','Read-only liveness check for the AutoDroid v2 cloud service. Returns a Rule 28 Option 2 envelope.',[],None,{
-  '200':json_resp('AutoDroid cloud is healthy.',envelope({'$ref':'#/components/schemas/AutodroidHealthData'},'health_ok')),
+  '200':json_resp('AutoDroid cloud is healthy.',envelope(sref('AutodroidHealthData'),'health_ok')),
  },base_src)
  operation('autodroid','/ready','get','Check AutoDroid cloud readiness','Read-only readiness check verifying AutoDroid cloud storage backends. Returns HTTP 503 when storage is unavailable.',[],None,{
-  '200':json_resp('AutoDroid cloud storage is ready.',envelope({'$ref':'#/components/schemas/AutodroidReadyData'},'service_ready')),
+  '200':json_resp('AutoDroid cloud storage is ready.',envelope(sref('AutodroidReadyData'),'service_ready')),
   '503':json_resp('AutoDroid cloud storage is not ready.',err_ref),
  },base_src)
  operation('autodroid','/version','get','Read running AutoDroid cloud version','Read-only running version and ICT (UTC+07:00) deployment timestamp without querying the database.',[],None,{
-  '200':json_resp('AutoDroid cloud version retrieved.',envelope({'$ref':'#/components/schemas/AutodroidVersionData'},'version_retrieved')),
+  '200':json_resp('AutoDroid cloud version retrieved.',envelope(sref('AutodroidVersionData'),'version_retrieved')),
  },base_src)
  operation('autodroid','/logs/stream','get','Stream AutoDroid cloud logs','Administrator-only Server-Sent Events stream proxied from the AutoDroid v2 cloud service. Requires administrator access and rechecks authorization periodically.',[{'name':'limit','in':'query','required':False,'schema':{'type':'integer','minimum':0,'maximum':256},'description':'Optional replay line count (default 50, max 256).'}],None,{
   '200':{'description':'Live SSE log stream.','content':{'text/event-stream':{'schema':{'type':'string'},'example':'event: log\ndata: {"timestamp":"2026-12-19T14:00:00Z","level":"INFO","app":"autodroid","module":"cloud","message":"ready"}\n\n'}}},
   '403':json_resp('Administrator access required.',err_ref),
+  '422':json_resp('Invalid limit parameter; expected integer between 0 and 256.',err_ref),
   '503':json_resp('Log source unavailable.',err_ref),
  },base_src)
 
  owner_routes=[
-  ('post','/me/engines/enroll','Enroll an AutoDroid engine','Enroll a local AutoDroid engine under the authenticated Asodya account and issue engine transport credentials.',obj_body,'201','Engine enrolled.',False),
-  ('get','/me/engines','List owned engines','List AutoDroid engines enrolled under the authenticated Asodya account.',None,'200','Owned engines retrieved.',True),
-  ('get','/me/engines/{engine_id}','Get owned engine details','Read status and metadata for an AutoDroid engine owned by the authenticated account.',None,'200','Engine details retrieved.',False),
-  ('delete','/me/engines/{engine_id}','Revoke and delete owned engine','Revoke an enrolled AutoDroid engine and remove its binding from the authenticated account.',None,'200','Engine deleted.',False),
-  ('post','/me/engines/{engine_id}/disconnect','Request engine disconnect','Disconnect an enrolled AutoDroid engine owned by the authenticated account.',None,'200','Engine disconnect requested.',False),
-  ('get','/me/engines/{engine_id}/stats','Get engine statistics','Read execution and device summary statistics for an owned AutoDroid engine.',None,'200','Engine statistics retrieved.',False),
-  ('get','/me/engines/{engine_id}/devices','List engine devices','List Android devices reported by an owned AutoDroid engine.',None,'200','Engine devices retrieved.',True),
-  ('put','/me/engines/{engine_id}/allocation-policy','Update device allocation policy','Replace the device allocation policy used when dispatching runs on an owned AutoDroid engine.',obj_body,'200','Allocation policy updated.',False),
-  ('get','/me/engines/{engine_id}/device-groups','List device groups','List device groups defined for an owned AutoDroid engine.',None,'200','Device groups retrieved.',True),
-  ('post','/me/engines/{engine_id}/device-groups','Create device group','Create a device group on an owned AutoDroid engine.',obj_body,'201','Device group created.',False),
-  ('patch','/me/engines/{engine_id}/device-groups/{group_id}','Update device group','Update name or metadata for a device group on an owned AutoDroid engine.',obj_body,'200','Device group updated.',False),
-  ('delete','/me/engines/{engine_id}/device-groups/{group_id}','Delete device group','Delete a device group on an owned AutoDroid engine.',None,'200','Device group deleted.',False),
-  ('post','/me/engines/{engine_id}/device-groups/{group_id}/members/{device_id}','Add device group member','Assign a device to a device group on an owned AutoDroid engine.',None,'200','Device added to group.',False),
-  ('delete','/me/engines/{engine_id}/device-groups/{group_id}/members/{device_id}','Remove device group member','Remove a device from a device group on an owned AutoDroid engine.',None,'200','Device removed from group.',False),
-  ('get','/me/engines/{engine_id}/runs','List engine runs','List automation runs queued or executed by an owned AutoDroid engine.',None,'200','Engine runs retrieved.',True),
-  ('post','/me/engines/{engine_id}/runs','Create engine run','Queue a new automation run on an owned AutoDroid engine.',obj_body,'201','Engine run created.',False),
-  ('get','/me/engines/{engine_id}/runs/{run_id}','Get engine run details','Read status, progress, and events for an automation run on an owned AutoDroid engine.',None,'200','Engine run retrieved.',False),
-  ('post','/me/engines/{engine_id}/runs/{run_id}/pause','Pause engine run','Pause an active automation run on an owned AutoDroid engine.',None,'200','Run pause requested.',False),
-  ('post','/me/engines/{engine_id}/runs/{run_id}/resume','Resume engine run','Resume a paused automation run on an owned AutoDroid engine.',None,'200','Run resume requested.',False),
-  ('post','/me/engines/{engine_id}/runs/{run_id}/cancel','Cancel engine run','Cancel a queued or running automation run on an owned AutoDroid engine.',None,'200','Run cancellation requested.',False),
-  ('post','/me/engines/{engine_id}/runs/{run_id}/force-stop','Force-stop engine run','Immediately force-stop an automation run on an owned AutoDroid engine.',None,'200','Run force-stop requested.',False),
-  ('post','/me/engines/{engine_id}/queue/stop','Stop engine queue','Stop dispatching queued runs on an owned AutoDroid engine.',None,'200','Engine queue stop requested.',False),
-  ('post','/me/engines/{engine_id}/queue/resume','Resume engine queue','Resume dispatching queued runs on an owned AutoDroid engine.',None,'200','Engine queue resume requested.',False),
-  ('get','/me/engines/{engine_id}/decisions','List pending decisions','List pending human-in-the-loop decisions for an owned AutoDroid engine.',None,'200','Pending decisions retrieved.',True),
-  ('post','/me/engines/{engine_id}/runs/{run_id}/decisions/{decision_id}/answer','Answer pending decision','Submit an owner answer for a pending decision on an owned AutoDroid engine run.',obj_body,'200','Decision answer recorded.',False),
+  ('post','/me/engines/enroll','Enroll an AutoDroid engine','Enroll a local AutoDroid engine under the authenticated Asodya account and issue engine transport credentials.',[],body_ref('AutodroidEnrollEngineRequest'),'201','Engine enrolled.',sref('AutodroidEnrollEngineResponse'),False,None),
+  ('get','/me/engines','List owned engines','List AutoDroid engines enrolled under the authenticated Asodya account.',[],None,'200','Owned engines retrieved.',arr('AutodroidCloudEngineView'),False,None),
+  ('get','/me/engines/{engine_id}','Get owned engine details','Read status and metadata for an AutoDroid engine owned by the authenticated account.',[],None,'200','Engine details retrieved.',sref('AutodroidCloudEngineView'),False,None),
+  ('delete','/me/engines/{engine_id}','Revoke and delete owned engine','Revoke an enrolled AutoDroid engine and remove its binding from the authenticated account.',[],None,'200','Engine deleted.',sref('AutodroidDeleteEngineResponse'),False,None),
+  ('post','/me/engines/{engine_id}/disconnect','Request engine disconnect','Disconnect an enrolled AutoDroid engine owned by the authenticated account.',[],None,'200','Engine disconnect requested.',sref('AutodroidCloudEngineView'),False,None),
+  ('get','/me/engines/{engine_id}/stats','Get engine statistics','Read execution and device summary statistics for an owned AutoDroid engine.',[],None,'200','Engine statistics retrieved.',sref('AutodroidCloudEngineStatsView'),False,None),
+  ('get','/me/engines/{engine_id}/devices','List engine devices','List Android devices reported by an owned AutoDroid engine.',[],None,'200','Engine devices retrieved.',arr('AutodroidCloudEngineDeviceView'),False,None),
+  ('put','/me/engines/{engine_id}/allocation-policy','Update device allocation policy','Replace the device allocation policy used when dispatching runs on an owned AutoDroid engine.',[],body_ref('AutodroidUpdateAllocationPolicyRequest'),'200','Allocation policy updated.',sref('AutodroidAllocationPolicyUpdateResponse'),True,'Conflict: engine_disconnected.'),
+  ('get','/me/engines/{engine_id}/device-groups','List device groups','List device groups defined for an owned AutoDroid engine.',[],None,'200','Device groups retrieved.',arr('AutodroidCloudDeviceGroupView'),False,None),
+  ('post','/me/engines/{engine_id}/device-groups','Create device group','Create a device group on an owned AutoDroid engine.',[],body_ref('AutodroidCreateDeviceGroupRequest'),'201','Device group created.',sref('AutodroidDeviceGroupMutationResponse'),True,'Conflict: engine_disconnected or duplicate group.'),
+  ('patch','/me/engines/{engine_id}/device-groups/{group_id}','Update device group','Update name, nullable description, or active flag for a device group on an owned AutoDroid engine.',[],body_ref('AutodroidUpdateDeviceGroupRequest'),'200','Device group updated.',sref('AutodroidDeviceGroupMutationResponse'),True,'Conflict: engine_disconnected.'),
+  ('delete','/me/engines/{engine_id}/device-groups/{group_id}','Delete device group','Delete a device group on an owned AutoDroid engine.',[],None,'200','Device group deleted.',sref('AutodroidDeviceGroupDeleteResponse'),True,'Conflict: engine_disconnected.'),
+  ('post','/me/engines/{engine_id}/device-groups/{group_id}/members/{device_id}','Add device group member','Assign a device to a device group on an owned AutoDroid engine.',[],None,'200','Device added to group.',sref('AutodroidDeviceGroupMutationResponse'),True,'Conflict: engine_disconnected.'),
+  ('delete','/me/engines/{engine_id}/device-groups/{group_id}/members/{device_id}','Remove device group member','Remove a device from a device group on an owned AutoDroid engine.',[],None,'200','Device removed from group.',sref('AutodroidDeviceGroupMutationResponse'),True,'Conflict: engine_disconnected.'),
+  ('get','/me/engines/{engine_id}/runs','List engine runs','List automation runs queued or executed by an owned AutoDroid engine.',[],None,'200','Engine runs retrieved.',arr('AutodroidCloudEngineRunView'),False,None),
+  ('post','/me/engines/{engine_id}/runs','Create engine run','Queue a new automation run on an owned AutoDroid engine.',[],body_ref('AutodroidCreateRunRequest'),'201','Engine run created.',sref('AutodroidRunCreatedResponse'),True,'Conflict: engine_disconnected.'),
+  ('get','/me/engines/{engine_id}/runs/{run_id}','Get engine run details','Read status, progress, and events for an automation run on an owned AutoDroid engine.',[],None,'200','Engine run retrieved.',sref('AutodroidCloudEngineRunView'),False,None),
+  ('post','/me/engines/{engine_id}/runs/{run_id}/pause','Pause engine run','Pause an active automation run on an owned AutoDroid engine.',[],body_ref('AutodroidPauseRunRequest',False),'200','Run pause requested.',sref('AutodroidRunControlResponse'),True,'Conflict: engine_disconnected or invalid run state.'),
+  ('post','/me/engines/{engine_id}/runs/{run_id}/resume','Resume engine run','Resume a paused automation run on an owned AutoDroid engine.',[],body_ref('AutodroidResumeRunRequest',False),'200','Run resume requested.',sref('AutodroidRunControlResponse'),True,'Conflict: engine_disconnected or invalid run state.'),
+  ('post','/me/engines/{engine_id}/runs/{run_id}/cancel','Cancel engine run','Cancel a queued or running automation run on an owned AutoDroid engine.',[],body_ref('AutodroidCancelRunRequest',False),'200','Run cancellation requested.',sref('AutodroidRunControlResponse'),True,'Conflict: engine_disconnected or invalid run state.'),
+  ('post','/me/engines/{engine_id}/runs/{run_id}/force-stop','Force-stop engine run','Immediately force-stop an automation run on an owned AutoDroid engine.',[],None,'200','Run force-stop requested.',sref('AutodroidRunControlResponse'),True,'Conflict: engine_disconnected or invalid run state.'),
+  ('post','/me/engines/{engine_id}/queue/stop','Stop engine queue','Stop dispatching queued runs on an owned AutoDroid engine.',[],body_ref('AutodroidQueueStopRequest',False),'200','Engine queue stop requested.',sref('AutodroidQueueControlResponse'),True,'Conflict: engine_disconnected.'),
+  ('post','/me/engines/{engine_id}/queue/resume','Resume engine queue','Resume dispatching queued runs on an owned AutoDroid engine.',[],None,'200','Engine queue resume requested.',sref('AutodroidQueueControlResponse'),True,'Conflict: engine_disconnected.'),
+  ('get','/me/engines/{engine_id}/decisions','List engine decisions','List human-in-the-loop decisions for an owned AutoDroid engine, optionally filtered by status.',[{'name':'status','in':'query','required':False,'schema':{'type':'string','enum':['pending','resolved','expired','cancelled']},'description':'Optional decision status filter.'}],None,'200','Engine decisions retrieved.',arr('AutodroidCloudEngineDecisionView'),False,None),
+  ('post','/me/engines/{engine_id}/runs/{run_id}/decisions/{decision_id}/answer','Answer pending decision','Submit an owner answer for a pending decision on an owned AutoDroid engine run.',[],body_ref('AutodroidAnswerDecisionRequest'),'200','Decision answer recorded.',sref('AutodroidDecisionAnsweredResponse'),True,'Conflict: decision_already_resolved or engine_disconnected.'),
+  # Track C cross-network routes: Devices and Emulators
+  ('post','/me/engines/{engine_id}/devices/discover','Discover devices on engine','Trigger USB/Wi-Fi/emulator device discovery on an owned AutoDroid engine.',[],None,'200','Device discovery completed or queued.',sref('AutodroidDiscoverDevicesResult'),True,'Conflict: engine_disconnected.'),
+  ('post','/me/engines/{engine_id}/devices/pair-wifi','Pair Wi-Fi ADB device','Pair a device over wireless debugging via an owned AutoDroid engine.',[],body_ref('AutodroidWifiPairRequest'),'200','Wi-Fi pairing completed or queued.',sref('AutodroidPairWifiResponse'),True,'Conflict: engine_disconnected.'),
+  ('post','/me/engines/{engine_id}/devices/connect-wifi','Connect Wi-Fi ADB device','Connect to a paired device over wireless debugging via an owned AutoDroid engine.',[],body_ref('AutodroidWifiConnectRequest'),'200','Wi-Fi connection completed or queued.',sref('AutodroidAdbConnectResult'),True,'Conflict: engine_disconnected.'),
+  ('post','/me/engines/{engine_id}/devices/{device_id}/confirm-identity','Confirm device identity','Link a duplicate transport or mark a device as separate on an owned AutoDroid engine.',[],body_ref('AutodroidConfirmIdentityRequest'),'200','Device identity confirmation processed.',sref('AutodroidDevice'),True,'Conflict: engine_disconnected or identity conflict.'),
+  ('post','/me/engines/{engine_id}/devices/{device_id}/actions','Execute device action','Execute an ADB action on a device connected to an owned AutoDroid engine.',[],body_ref('AutodroidDeviceActionRequest'),'200','Device action executed or queued.',sref('AutodroidDeviceActionResult'),True,'Conflict: engine_disconnected.'),
+  ('get','/me/engines/{engine_id}/emulators','List emulators on engine','List available Android Virtual Devices and host capacity reported by an owned AutoDroid engine.',[],None,'200','Emulators retrieved.',sref('AutodroidEmulatorListResult'),True,'Conflict: engine_disconnected.'),
+  ('post','/me/engines/{engine_id}/emulators/{avd}/start','Start emulator AVD','Start a named Android Virtual Device on an owned AutoDroid engine.',[],None,'200','Emulator start completed or queued.',sref('AutodroidEmulatorStartResult'),True,'Conflict: engine_disconnected or capacity limit reached.'),
+  ('post','/me/engines/{engine_id}/emulators/{avd}/stop','Stop emulator AVD','Stop a running Android Virtual Device on an owned AutoDroid engine.',[],None,'200','Emulator stop completed or queued.',sref('AutodroidEmulatorStopResult'),True,'Conflict: engine_disconnected.'),
+  ('get','/me/engines/{engine_id}/host/capacity','Get engine host capacity','Read CPU, memory, and running emulator capacity for an owned AutoDroid engine host.',[],None,'200','Host capacity retrieved.',sref('AutodroidHostCapacity'),True,'Conflict: engine_disconnected.'),
+  # Track C cross-network routes: Flows and Steps
+  ('get','/me/engines/{engine_id}/flows','List saved flows','List saved automation flows on an owned AutoDroid engine.',[{'name':'app_package','in':'query','required':False,'schema':s_str},{'name':'q','in':'query','required':False,'schema':s_str}],None,'200','Saved flows retrieved.',arr('AutodroidSavedFlow'),False,None),
+  ('post','/me/engines/{engine_id}/flows','Create saved flow','Create a saved automation flow on an owned AutoDroid engine.',[],body_ref('AutodroidCreateFlowRequest'),'201','Saved flow created.',sref('AutodroidSavedFlow'),True,'Conflict: engine_disconnected.'),
+  ('get','/me/engines/{engine_id}/flows/{flow_id}','Get saved flow','Read a saved automation flow definition from an owned AutoDroid engine.',[],None,'200','Saved flow retrieved.',sref('AutodroidSavedFlow'),False,None),
+  ('patch','/me/engines/{engine_id}/flows/{flow_id}','Update saved flow','Update a saved automation flow on an owned AutoDroid engine.',[],body_ref('AutodroidUpdateFlowRequest'),'200','Saved flow updated.',sref('AutodroidSavedFlow'),True,'Conflict: engine_disconnected.'),
+  ('delete','/me/engines/{engine_id}/flows/{flow_id}','Delete saved flow','Delete a saved automation flow from an owned AutoDroid engine.',[],None,'200','Saved flow deleted.',sref('AutodroidDeleteItemResponse'),True,'Conflict: engine_disconnected.'),
+  ('post','/me/engines/{engine_id}/flows/{flow_id}/execute','Execute saved flow','Execute a saved flow directly on a device managed by an owned AutoDroid engine.',[],body_ref('AutodroidExecuteFlowRequest'),'200','Flow execution completed or queued.',sref('AutodroidSingleRequestExecutionResult'),True,'Conflict: engine_disconnected.'),
+  ('post','/me/engines/{engine_id}/flows/compose/plan','Plan composed flow run','Validate and plan a multi-flow composition run on an owned AutoDroid engine.',[],body_ref('AutodroidComposeRunRequest'),'200','Composed flow plan created.',sref('AutodroidComposeRunPlan'),True,'Conflict: engine_disconnected.'),
+  ('post','/me/engines/{engine_id}/flows/execute','Execute composed flows','Execute a composed multi-flow sequence on an owned AutoDroid engine.',[],body_ref('AutodroidComposeRunRequest'),'200','Composed flow execution completed or queued.',sref('AutodroidSingleRequestExecutionResult'),True,'Conflict: engine_disconnected.'),
+  ('get','/me/engines/{engine_id}/steps','List shared steps','List reusable shared steps on an owned AutoDroid engine.',[{'name':'app_package','in':'query','required':False,'schema':s_str},{'name':'q','in':'query','required':False,'schema':s_str}],None,'200','Shared steps retrieved.',arr('AutodroidSharedStep'),False,None),
+  ('post','/me/engines/{engine_id}/steps','Create shared step','Create a reusable shared step on an owned AutoDroid engine.',[],body_ref('AutodroidCreateSharedStepRequest'),'201','Shared step created.',sref('AutodroidSharedStep'),True,'Conflict: engine_disconnected.'),
+  ('delete','/me/engines/{engine_id}/steps/{step_id}','Delete shared step','Delete a reusable shared step on an owned AutoDroid engine.',[],None,'200','Shared step deleted.',sref('AutodroidDeleteItemResponse'),True,'Conflict: engine_disconnected.'),
+  # Track C cross-network routes: Planner and Recording
+  ('post','/me/engines/{engine_id}/routes/plan','Plan navigation route','Compute the lowest-cost screen transition route on an owned AutoDroid engine.',[],body_ref('AutodroidRoutePlanRequest'),'200','Route plan computed.',sref('AutodroidRoutePlanResult'),True,'Conflict: engine_disconnected.'),
+  ('post','/me/engines/{engine_id}/routes/navigate','Navigate planned route','Plan and execute navigation between two screens on an owned AutoDroid engine.',[],body_ref('AutodroidNavigateRouteRequest'),'200','Route navigation completed or queued.',sref('AutodroidSingleRequestExecutionResult'),True,'Conflict: engine_disconnected.'),
+  ('post','/me/engines/{engine_id}/routes/benchmark','Benchmark route planner','Compare fewest-steps and weighted Dijkstra route planners on an owned AutoDroid engine.',[],body_ref('AutodroidBenchmarkRequest'),'200','Route planner benchmark completed.',sref('AutodroidBenchmarkComparisonResult'),True,'Conflict: engine_disconnected.'),
+  ('get','/me/engines/{engine_id}/screens','List recorded screens','List recorded app screens stored by an owned AutoDroid engine.',[{'name':'package_name','in':'query','required':False,'schema':s_str}],None,'200','Recorded screens retrieved.',arr('AutodroidRecordedScreen'),False,None),
+  ('get','/me/engines/{engine_id}/transitions','List recorded transitions','List recorded screen transitions stored by an owned AutoDroid engine.',[{'name':'package_name','in':'query','required':False,'schema':s_str},{'name':'from_screen_id','in':'query','required':False,'schema':s_str}],None,'200','Recorded transitions retrieved.',arr('AutodroidRecordedTransition'),False,None),
+  ('get','/me/engines/{engine_id}/observations','List action observations','List recorded action observations from an owned AutoDroid engine.',[{'name':'package_name','in':'query','required':False,'schema':s_str},{'name':'transition_id','in':'query','required':False,'schema':s_str},{'name':'limit','in':'query','required':False,'schema':{'type':'integer','minimum':1,'maximum':500}}],None,'200','Action observations retrieved.',arr('AutodroidActionObservation'),False,None),
+  # Track C cross-network routes: Runs, Queue, Input Sets, Feedback, Commands
+  ('get','/me/engines/{engine_id}/runs/{run_id}/progress','Get run progress','Read aggregated step progress and active pause notice for an automation run.',[],None,'200','Run progress retrieved.',sref('AutodroidRunProgress'),False,None),
+  ('get','/me/engines/{engine_id}/runs/{run_id}/steps','List run steps','List step execution records for an automation run.',[],None,'200','Run steps retrieved.',arr('AutodroidRunStep'),False,None),
+  ('get','/me/engines/{engine_id}/runs/{run_id}/events','List run events','List timeline events emitted for an automation run.',[],None,'200','Run events retrieved.',arr('AutodroidRunEvent'),False,None),
+  ('patch','/me/engines/{engine_id}/runs/{run_id}/priority','Update run priority','Update scheduling priority for a queued run on an owned AutoDroid engine.',[],body_ref('AutodroidReprioritizeRequest'),'200','Run priority updated.',sref('AutodroidRunControlResponse'),True,'Conflict: engine_disconnected or invalid run state.'),
+  ('post','/me/engines/{engine_id}/runs/{run_id}/sign-in','Confirm run sign-in completed','Confirm owner sign-in and resume a run waiting for authentication.',[],body_ref('AutodroidResumeRunRequest',False),'200','Run sign-in confirmation queued.',sref('AutodroidRunControlResponse'),True,'Conflict: engine_disconnected or invalid run state.'),
+  ('patch','/me/engines/{engine_id}/queue/settings','Update queue settings','Update default decision wait settings on an owned AutoDroid engine queue.',[],body_ref('AutodroidUpdateQueueSettingsRequest'),'200','Queue settings updated.',sref('AutodroidQueueControlState'),True,'Conflict: engine_disconnected.'),
+  ('get','/me/engines/{engine_id}/input-sets','List input sets','List reusable flow input sets on an owned AutoDroid engine.',[{'name':'flow_id','in':'query','required':False,'schema':s_str}],None,'200','Input sets retrieved.',arr('AutodroidInputSet'),False,None),
+  ('post','/me/engines/{engine_id}/input-sets','Create input set','Create a reusable flow input set on an owned AutoDroid engine.',[],body_ref('AutodroidCreateInputSetRequest'),'201','Input set created.',sref('AutodroidInputSet'),True,'Conflict: engine_disconnected.'),
+  ('patch','/me/engines/{engine_id}/input-sets/{input_set_id}','Update input set','Update a reusable flow input set on an owned AutoDroid engine.',[],body_ref('AutodroidUpdateInputSetRequest'),'200','Input set updated.',sref('AutodroidInputSet'),True,'Conflict: engine_disconnected.'),
+  ('delete','/me/engines/{engine_id}/input-sets/{input_set_id}','Delete input set','Delete a reusable flow input set on an owned AutoDroid engine.',[],None,'200','Input set deleted.',sref('AutodroidDeleteItemResponse'),True,'Conflict: engine_disconnected.'),
+  ('post','/me/engines/{engine_id}/feedback','Submit engine feedback','Submit feedback associated with a run or flow on an owned AutoDroid engine.',[],body_ref('AutodroidSubmitFeedbackRequest'),'201','Feedback submitted.',sref('AutodroidFeedbackSubmission'),True,'Conflict: engine_disconnected.'),
+  ('get','/me/engines/{engine_id}/commands/{command_id}','Get dispatched command status','Read the status and result of a command dispatched to an owned AutoDroid engine.',[],None,'200','Command status retrieved.',sref('AutodroidCloudCommandView'),False,None),
  ]
- for method,path,summary,desc,body,ok_code,ok_desc,is_list in owner_routes:
-  operation('autodroid',path,method,summary,desc,[],body,owner_responses(ok_code,ok_desc,is_list),gw_src)
+ for method,path,summary,desc,params,body,ok_code,ok_desc,resp_schema,conflict,conflict_desc in owner_routes:
+  operation('autodroid',path,method,summary,desc,params,body,owner_responses(resp_schema,ok_code,ok_desc,conflict,conflict_desc or 'Conflict: engine_disconnected.'),gw_src)
+ operations['/apps/autodroid/v1/me/engines/enroll']['post']['x-local-engine-request-schema']=sref('AutodroidLocalCloudEnrollRequest')
 
  engine_routes=[
-  ('post','/engines/{engine_id}/heartbeat','Send engine heartbeat','Report enrolled engine liveness, device inventory, and receive pending commands. Requires Authorization: Bearer <engine_token>; gateway strips client identity headers and forwards Authorization directly to autodroid-cloud.',obj_body,'Engine heartbeat accepted.'),
-  ('post','/engines/{engine_id}/commands/{command_id}/result','Submit command result','Submit execution result for a command dispatched to an enrolled engine. Requires Authorization: Bearer <engine_token>; gateway strips client identity headers and forwards Authorization directly to autodroid-cloud.',obj_body,'Command result accepted.'),
-  ('post','/engines/{engine_id}/disconnect','Notify engine disconnect','Notify AutoDroid cloud that an enrolled engine is disconnecting cleanly. Requires Authorization: Bearer <engine_token>; gateway strips client identity headers and forwards Authorization directly to autodroid-cloud.',obj_body,'Engine disconnect recorded.'),
+  ('post','/engines/{engine_id}/heartbeat','Send engine heartbeat','Report enrolled engine liveness, device inventory, and receive pending commands. Requires Authorization: Bearer <engine_token>; gateway strips client identity headers and forwards Authorization directly to autodroid-cloud.',body_ref('AutodroidCloudHeartbeatRequest',False),'Engine heartbeat accepted.',sref('AutodroidHeartbeatResponseData'),True),
+  ('post','/engines/{engine_id}/commands/{command_id}/result','Submit command result','Submit execution result for a command dispatched to an enrolled engine. Requires Authorization: Bearer <engine_token>; gateway strips client identity headers and forwards Authorization directly to autodroid-cloud.',body_ref('AutodroidCommandResultRequest'),'Command result accepted.',sref('AutodroidCloudCommandView'),True),
+  ('post','/engines/{engine_id}/disconnect','Notify engine disconnect','Notify AutoDroid cloud that an enrolled engine is disconnecting cleanly. Requires Authorization: Bearer <engine_token>; gateway strips client identity headers and forwards Authorization directly to autodroid-cloud.',body_ref('AutodroidEngineDisconnectRequest',False),'Engine disconnect recorded.',sref('AutodroidCloudEngineView'),False),
  ]
- for method,path,summary,desc,body,ok_desc in engine_routes:
-  operation('autodroid',path,method,summary,desc,[],body,engine_responses(ok_desc),gw_src)
+ for method,path,summary,desc,body,ok_desc,resp_schema,conflict in engine_routes:
+  operation('autodroid',path,method,summary,desc,[],body,engine_responses(resp_schema,ok_desc,conflict),gw_src)
   full='/apps/autodroid/v1'+path
   op=operations[full][method]
   op['security']=[{'EngineBearer':[]}]
@@ -1995,6 +3003,11 @@ if a.path_prefix:
  for name in sorted(required):
   if name in result['components']['schemas']:
    scoped.setdefault('components',{}).setdefault('schemas',{})[name]=result['components']['schemas'][name]
+ if any(p.startswith('/apps/autodroid/v1') for p in a.path_prefix):
+  schemas_map=scoped.setdefault('components',{}).setdefault('schemas',{})
+  for name in list(schemas_map):
+   if name.startswith('Autodroid') and name not in required:
+    schemas_map.pop(name,None)
  scoped.setdefault('components',{})['securitySchemes']=result['components']['securitySchemes']
  scoped['x-discovery-gaps']=[gap for gap in previous.get('x-discovery-gaps',[]) if not selected(gap.get('path',''))]+[gap for gap in result.get('x-discovery-gaps',[]) if selected(gap.get('path',''))]
  result=scoped

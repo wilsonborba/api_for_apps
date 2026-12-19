@@ -48,12 +48,18 @@
       "linux",
       "macos",
       "ios"
+    ],
+    "autodroid": [
+      "linux",
+      "macos",
+      "freebsd"
     ]
   },
   "EXCHANGE_ARTIFACT_TTL_SECONDS": 60,
   "DEFAULT_EXCHANGE_APP": "certifications",
   "EXCHANGE_ALLOWED_APPS": [
     "annotations",
+    "autodroid",
     "certifications",
     "cortex",
     "asodya-domain",
@@ -284,6 +290,13 @@
       "DELETE": [
         "/instant/*/items/*"
       ]
+    },
+    "autodroid": {
+      "GET": [
+        "/health",
+        "/ready",
+        "/version"
+      ]
     }
   },
   "FORCE_AUTH_PROXY_ROUTES": {
@@ -366,6 +379,23 @@
       "DELETE": [
         "/me/*"
       ]
+    },
+    "autodroid": {
+      "GET": [
+        "/me/*"
+      ],
+      "POST": [
+        "/me/*"
+      ],
+      "PUT": [
+        "/me/*"
+      ],
+      "PATCH": [
+        "/me/*"
+      ],
+      "DELETE": [
+        "/me/*"
+      ]
     }
   },
   "PUBLIC_PROXY_ALLOWED_METHODS": [
@@ -385,6 +415,7 @@
   "DOMAIN_API_PORT": 8104,
   "WILSON_BORBA_API_PORT": 8107,
   "REPORTS_API_PORT": 8109,
+  "AUTODROID_API_PORT": 8113,
   "ADMIN_PROTECTED_PROXY_ROUTES": {
     "cortex": {
       "GET": [
@@ -498,6 +529,11 @@
       ],
       "DELETE": [
         "/admin/*"
+      ]
+    },
+    "autodroid": {
+      "GET": [
+        "/logs/stream"
       ]
     }
   }

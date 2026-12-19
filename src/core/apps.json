@@ -36,5 +36,12 @@
     "port_setting": "ANNOTATIONS_API_PORT",
     "source": "annotations_api",
     "language": "rust"
+  },
+  "autodroid": {
+    "port": 8113,
+    "port_setting": "AUTODROID_API_PORT",
+    "source": "autodroid",
+    "language": "rust",
+    "live_logs": "sse"
   }
 }

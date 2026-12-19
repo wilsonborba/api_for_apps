@@ -1,7 +1,8 @@
 //! Explicit AutoDroid v2 cloud gateway boundary.
-//! Enforces public read-only health/version routes, owner session auth on /me/*,
-//! and bearer token passthrough on /engines/*. Admin /logs/stream is handled by
-//! presentation::logs::app_stream before requests reach this module.
+//! Enforces public read-only health/version routes, owner session auth on /engines
+//! resource routes, and bearer token passthrough on engine transport routes.
+//! Admin /logs/stream is handled by presentation::logs::app_stream before requests
+//! reach this module.
 use crate::domain::{State, auth, proxy};
 use axum::{
     body::{Body, to_bytes},
@@ -20,23 +21,52 @@ pub(super) fn public(method: &Method, path: &str) -> bool {
     )
 }
 
-pub(super) fn owner_session(method: &Method, path: &str) -> bool {
-    if !matches!(method.as_str(), "GET" | "POST" | "PUT" | "PATCH" | "DELETE") {
-        return false;
-    }
-    let parts: Vec<_> = path.trim_start_matches('/').split('/').collect();
-    matches!(parts.as_slice(), ["me", _, ..])
-}
-
-pub(super) fn engine_bearer(method: &Method, path: &str) -> bool {
+pub(super) fn engine_only_bearer(method: &Method, path: &str) -> bool {
     let parts: Vec<_> = path.trim_start_matches('/').split('/').collect();
     match (method.as_str(), parts.as_slice()) {
-        ("POST", ["engines", engine_id, "heartbeat" | "disconnect"]) => !engine_id.is_empty(),
+        ("POST", ["engines", engine_id, "heartbeat"]) => !engine_id.is_empty(),
         ("POST", ["engines", engine_id, "commands", command_id, "result"]) => {
             !engine_id.is_empty() && !command_id.is_empty()
         }
         _ => false,
     }
+}
+
+pub(super) fn engine_disconnect(method: &Method, path: &str) -> bool {
+    let parts: Vec<_> = path.trim_start_matches('/').split('/').collect();
+    matches!(
+        (method.as_str(), parts.as_slice()),
+        ("POST", ["engines", engine_id, "disconnect"]) if !engine_id.is_empty()
+    )
+}
+
+fn has_bearer_header(headers: &HeaderMap) -> bool {
+    headers
+        .get("authorization")
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|raw| {
+            let trimmed = raw.trim_start();
+            trimmed.eq_ignore_ascii_case("bearer")
+                || trimmed
+                    .split_once(' ')
+                    .is_some_and(|(scheme, _)| scheme.eq_ignore_ascii_case("bearer"))
+        })
+}
+
+pub(super) fn engine_bearer(method: &Method, path: &str, headers: &HeaderMap) -> bool {
+    engine_only_bearer(method, path)
+        || (engine_disconnect(method, path) && has_bearer_header(headers))
+}
+
+pub(super) fn owner_session(method: &Method, path: &str) -> bool {
+    if !matches!(method.as_str(), "GET" | "POST" | "PUT" | "PATCH" | "DELETE") {
+        return false;
+    }
+    if engine_only_bearer(method, path) {
+        return false;
+    }
+    let parts: Vec<_> = path.trim_start_matches('/').split('/').collect();
+    matches!(parts.as_slice(), ["engines"] | ["engines", ..])
 }
 
 fn valid_bearer_header(headers: &HeaderMap) -> Option<&axum::http::HeaderValue> {
@@ -72,11 +102,11 @@ pub async fn forward(
         return super::detail(404, "Not Found");
     }
 
-    let is_owner = owner_session(method, path);
-    let is_engine = !is_owner && engine_bearer(method, path);
-    let is_public = !is_owner && !is_engine && public(method, path);
+    let is_engine = engine_bearer(method, path, incoming);
+    let is_owner = !is_engine && owner_session(method, path);
+    let is_public = !is_engine && !is_owner && public(method, path);
 
-    if !is_owner && !is_engine && !is_public {
+    if !is_engine && !is_owner && !is_public {
         return super::detail(404, "Not Found");
     }
 
@@ -180,13 +210,19 @@ mod tests {
 
     #[test]
     fn route_boundaries_are_explicit() {
+        let empty = HeaderMap::new();
+        let mut bearer = HeaderMap::new();
+        bearer.insert("authorization", "Bearer tok-123".parse().unwrap());
+        let mut empty_bearer = HeaderMap::new();
+        empty_bearer.insert("authorization", "Bearer   ".parse().unwrap());
+
         for path in ["/health", "/ready", "/version"] {
             assert!(public(&Method::GET, path));
             assert!(!public(&Method::POST, path));
             assert!(!public(&Method::DELETE, path));
         }
+        assert!(!public(&Method::GET, "/engines"));
         assert!(!public(&Method::GET, "/me/engines"));
-        assert!(!public(&Method::GET, "/engines/e1/heartbeat"));
         assert!(!public(&Method::GET, "/logs/stream"));
 
         for method in [
@@ -196,28 +232,61 @@ mod tests {
             Method::PATCH,
             Method::DELETE,
         ] {
-            assert!(owner_session(&method, "/me/engines"));
-            assert!(owner_session(&method, "/me/engines/e1/runs/r1/pause"));
+            assert!(owner_session(&method, "/engines"));
+            assert!(owner_session(&method, "/engines/e1/runs/r1/pause"));
+            assert!(!owner_session(&method, "/me/engines"));
         }
-        assert!(!owner_session(&Method::HEAD, "/me/engines"));
-        assert!(!owner_session(&Method::GET, "/me"));
-        assert!(!owner_session(&Method::GET, "/engines/e1/heartbeat"));
-        assert!(!owner_session(&Method::GET, "/logs/stream"));
-
-        assert!(engine_bearer(&Method::POST, "/engines/e1/heartbeat"));
-        assert!(engine_bearer(&Method::POST, "/engines/e1/disconnect"));
-        assert!(engine_bearer(
+        assert!(!owner_session(&Method::HEAD, "/engines"));
+        assert!(!owner_session(&Method::POST, "/engines/e1/heartbeat"));
+        assert!(!owner_session(
             &Method::POST,
             "/engines/e1/commands/c1/result"
         ));
-        assert!(!engine_bearer(&Method::GET, "/engines/e1/heartbeat"));
-        assert!(!engine_bearer(&Method::POST, "/engines/e1/other"));
-        assert!(!engine_bearer(&Method::POST, "/engines//heartbeat"));
+        assert!(!owner_session(&Method::GET, "/logs/stream"));
+
+        assert!(engine_bearer(
+            &Method::POST,
+            "/engines/e1/heartbeat",
+            &empty
+        ));
+        assert!(engine_bearer(
+            &Method::POST,
+            "/engines/e1/commands/c1/result",
+            &empty
+        ));
+        assert!(engine_bearer(
+            &Method::POST,
+            "/engines/e1/disconnect",
+            &bearer
+        ));
+        assert!(engine_bearer(
+            &Method::POST,
+            "/engines/e1/disconnect",
+            &empty_bearer
+        ));
         assert!(!engine_bearer(
             &Method::POST,
-            "/engines/e1/commands//result"
+            "/engines/e1/disconnect",
+            &empty
         ));
-        assert!(!engine_bearer(&Method::GET, "/logs/stream"));
+        assert!(owner_session(&Method::POST, "/engines/e1/disconnect"));
+        assert!(!engine_bearer(
+            &Method::GET,
+            "/engines/e1/heartbeat",
+            &bearer
+        ));
+        assert!(!engine_bearer(&Method::POST, "/engines/e1/other", &bearer));
+        assert!(!engine_bearer(
+            &Method::POST,
+            "/engines//heartbeat",
+            &bearer
+        ));
+        assert!(!engine_bearer(
+            &Method::POST,
+            "/engines/e1/commands//result",
+            &bearer
+        ));
+        assert!(!engine_bearer(&Method::GET, "/logs/stream", &bearer));
     }
 
     #[test]

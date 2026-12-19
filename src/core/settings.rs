@@ -196,6 +196,28 @@ mod tests {
         );
     }
     #[test]
+    fn autodroid_upstream_uses_registered_and_overridable_listener() {
+        let settings = Settings {
+            values: Arc::new(HashMap::new()),
+            defaults: Arc::new(serde_json::json!({})),
+        };
+        assert_eq!(
+            settings.target("autodroid").as_deref(),
+            Some("http://localhost:8113")
+        );
+        let settings = Settings {
+            values: Arc::new(HashMap::from([(
+                "AUTODROID_UPSTREAM".into(),
+                "http://127.0.0.1:19113".into(),
+            )])),
+            ..settings
+        };
+        assert_eq!(
+            settings.target("autodroid").as_deref(),
+            Some("http://127.0.0.1:19113")
+        );
+    }
+    #[test]
     fn glob_matches_python_slashes() {
         assert!(glob("/projects/*", "/projects/a/files/b"));
         assert!(glob("*/logs*", "/nested/logs/stream"));

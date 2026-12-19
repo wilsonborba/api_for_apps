@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.11.1] - 2026-12-20
+
+### Fixed
+
+- Resolve nested `<workspace>/<source>/<source>` repository inside grouping directories without `.git` in `documentation::refresh()` so stale sibling worktrees (such as `reports/reports-ui-chart-options`) cannot leak removed `/me/` operational routes into live `/openapi.json`.
+- Add unit test `central_runtime_ignores_sibling_worktrees_under_grouping_directory`.
+
 ## [1.11.0] - 2026-12-20
 
 ### Changed

@@ -1,7 +1,7 @@
 use super::*;
 use axum::response::sse::{Event, KeepAlive, Sse};
 pub async fn stream(s: &State, h: &HeaderMap) -> Response {
-    app_stream(s, h, "api_for_apps").await
+    app_stream(s, h, "api_for_apps", None).await
 }
 
 pub async fn websocket(
@@ -39,8 +39,25 @@ pub async fn websocket(
  }).into_response()
 }
 
+fn parse_limit(query: Option<&str>) -> Result<Option<usize>, ()> {
+    let Some(raw) = query.filter(|q| !q.is_empty()) else {
+        return Ok(None);
+    };
+    let pairs: Vec<(String, String)> = serde_urlencoded::from_str(raw).map_err(|_| ())?;
+    for (k, v) in pairs {
+        if k == "limit" {
+            let n = v.parse::<usize>().map_err(|_| ())?;
+            if n > 256 {
+                return Err(());
+            }
+            return Ok(Some(n));
+        }
+    }
+    Ok(None)
+}
+
 /// All sources use this admin boundary, independent of environment policy overrides.
-pub async fn app_stream(s: &State, h: &HeaderMap, app: &str) -> Response {
+pub async fn app_stream(s: &State, h: &HeaderMap, app: &str, query: Option<&str>) -> Response {
     if auth::verify(s, h, "GET", true).await.is_err() {
         return detail(403, "Administrator access required");
     }
@@ -50,7 +67,13 @@ pub async fn app_stream(s: &State, h: &HeaderMap, app: &str) -> Response {
     {
         return detail(404, "Unknown log source");
     }
-    let mut source = match crate::dal::remote::log_source::open(s, app).await {
+    let limit = match parse_limit(query) {
+        Ok(limit) => limit,
+        Err(()) => {
+            return detail(422, "Invalid limit parameter; expected integer 0..=256");
+        }
+    };
+    let mut source = match crate::dal::remote::log_source::open_with_limit(s, app, limit).await {
         Ok(source) => source,
         Err(_) => return detail(503, "Log source unavailable"),
     };

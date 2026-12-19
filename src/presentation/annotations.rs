@@ -65,12 +65,14 @@ pub(super) fn public(method: &Method, path: &str) -> bool {
     let parts: Vec<_> = path.trim_start_matches('/').split('/').collect();
     matches!(
         (method.as_str(), parts.as_slice()),
-        ("GET", ["health" | "ready" | "catalog" | "notes"])
+        ("GET", ["health" | "ready" | "catalog"])
+            | ("GET", ["public", "notes"])
+            | ("GET", ["public", "notes" | "authors" | "projects", _])
+            | ("GET", ["public", "authors", _, "projects"])
             | ("GET", ["downloads", "android" | "linux-x64"])
             | ("GET" | "HEAD", ["downloads", "android", "apk"])
             | ("GET" | "HEAD", ["downloads", "linux-x64", "tar.gz"])
-            | ("GET", ["notes" | "media" | "authors" | "projects", _])
-            | ("GET", ["authors", _, "projects"])
+            | ("GET", ["media", _])
             | ("GET", ["links", "preview"])
             | ("POST", ["waitlist"])
             | ("GET" | "PUT" | "PATCH", ["instant", _])
@@ -83,7 +85,27 @@ pub(super) fn public(method: &Method, path: &str) -> bool {
 
 pub(super) fn session(path: &str) -> bool {
     let parts: Vec<_> = path.trim_start_matches('/').split('/').collect();
-    matches!(parts.as_slice(), ["models"] | ["models", _] | ["me", _, ..])
+    matches!(
+        parts.as_slice(),
+        ["models"]
+            | ["models", _]
+            | ["notes"]
+            | ["notes", _, ..]
+            | ["projects"]
+            | ["projects", _, ..]
+            | ["files"]
+            | ["files", _, ..]
+            | ["model_downloads"]
+            | ["model_downloads", _, ..]
+            | ["transcriptions"]
+            | ["transcriptions", _, ..]
+            | ["content_jobs"]
+            | ["content_jobs", _, ..]
+            | ["tasks"]
+            | ["tasks", _, ..]
+            | ["reports", "destination"]
+            | ["instant", _, "manager" | "visitors"]
+    )
 }
 
 pub(super) fn administrator(path: &str) -> bool {
@@ -169,7 +191,7 @@ pub async fn forward(
     }
     if method == Method::GET {
         let segments: Vec<_> = path.trim_start_matches('/').split('/').collect();
-        if let ["me", "instant", code, "visitors"] = segments.as_slice() {
+        if let ["instant", code, "visitors"] = segments.as_slice() {
             if let Some(generation) = incoming.get("x-room-expires-at") {
                 extra.insert("x-room-expires-at", generation.clone());
             }
@@ -179,8 +201,8 @@ pub async fn forward(
 
     let ip_str = client_ip(peer, incoming).to_string();
     let parts: Vec<_> = path.trim_start_matches('/').split('/').collect();
-    let is_feedback = method == Method::POST
-        && matches!(parts.as_slice(), ["me", "transcriptions", _, "feedback"]);
+    let is_feedback =
+        method == Method::POST && matches!(parts.as_slice(), ["transcriptions", _, "feedback"]);
     let _feedback_guard = if is_feedback {
         if let Ok(n) = s
             .cache
@@ -234,16 +256,18 @@ pub async fn forward(
     let upload = method == Method::PUT
         && matches!(
             parts.as_slice(),
-            ["me" | "admin", "files", _, "content"] | ["instant", _, "files", _, "content"]
+            ["files", _, "content"]
+                | ["admin", "files", _, "content"]
+                | ["instant", _, "files", _, "content"]
         );
     let sse = method == Method::GET
         && (path == "/logs/stream"
             || matches!(
                 parts.as_slice(),
-                ["me", "transcriptions" | "content_jobs", _, "events"]
+                ["transcriptions" | "content_jobs", _, "events"]
             ));
-    let model_download = method == Method::GET
-        && matches!(parts.as_slice(), ["me", "model_downloads", _, "content"]);
+    let model_download =
+        method == Method::GET && matches!(parts.as_slice(), ["model_downloads", _, "content"]);
 
     let limit = if upload {
         50_000_000 + 65_536
@@ -344,7 +368,7 @@ mod tests {
     use super::*;
     #[test]
     fn public_routes_are_explicit_and_downloads_are_read_only() {
-        assert!(public(&Method::GET, "/notes"));
+        assert!(public(&Method::GET, "/public/notes"));
         assert!(public(&Method::GET, "/downloads/android"));
         assert!(public(&Method::GET, "/downloads/android/apk"));
         assert!(public(&Method::HEAD, "/downloads/android/apk"));
@@ -354,10 +378,13 @@ mod tests {
         assert!(!public(&Method::HEAD, "/downloads/android"));
         assert!(!public(&Method::POST, "/downloads/android/apk"));
         assert!(!public(&Method::GET, "/downloads/android/private"));
-        assert!(public(&Method::GET, "/notes/n1"));
-        assert!(public(&Method::GET, "/authors/a1"));
-        assert!(public(&Method::GET, "/authors/a1/projects"));
-        assert!(public(&Method::GET, "/projects/p1"));
+        assert!(public(&Method::GET, "/public/notes/n1"));
+        assert!(public(&Method::GET, "/public/authors/a1"));
+        assert!(public(&Method::GET, "/public/authors/a1/projects"));
+        assert!(public(&Method::GET, "/public/projects/p1"));
+        assert!(!public(&Method::GET, "/notes"));
+        assert!(!public(&Method::GET, "/notes/n1"));
+        assert!(!public(&Method::GET, "/projects/p1"));
         assert!(public(&Method::POST, "/instant/a/files"));
         assert!(public(&Method::PUT, "/instant/a/files/f1/content"));
         assert!(public(&Method::PUT, "/instant/a"));
@@ -366,6 +393,8 @@ mod tests {
         assert!(public(&Method::PATCH, "/instant/a/items/b"));
         assert!(public(&Method::DELETE, "/instant/a/items/b"));
         assert!(!public(&Method::DELETE, "/instant/a"));
+        assert!(!public(&Method::GET, "/instant/a/manager"));
+        assert!(!public(&Method::GET, "/instant/a/visitors"));
         assert!(!public(&Method::GET, "/posts"));
         assert!(!public(&Method::GET, "/posts/a"));
         assert!(!public(&Method::GET, "/me/notes"));
@@ -379,8 +408,20 @@ mod tests {
         assert!(administrator("/logs/stream"));
         assert!(session("/models"));
         assert!(session("/models/v1"));
-        assert!(session("/me/notes"));
-        assert!(!session("/notes"));
+        assert!(session("/notes"));
+        assert!(session("/notes/n1"));
+        assert!(session("/projects"));
+        assert!(session("/files/f1/content"));
+        assert!(session("/model_downloads/d1/content"));
+        assert!(session("/transcriptions/t1/events"));
+        assert!(session("/content_jobs/j1/events"));
+        assert!(session("/tasks"));
+        assert!(session("/reports/destination"));
+        assert!(session("/instant/a/manager"));
+        assert!(session("/instant/a/visitors"));
+        assert!(!session("/me/notes"));
+        assert!(!session("/public/notes"));
+        assert!(!session("/instant/a"));
     }
     #[test]
     fn only_loopback_proxy_can_supply_cloudflare_ip() {

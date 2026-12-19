@@ -849,12 +849,12 @@ async fn annotations_boundary_forwards_public_requests_and_rejects_non_admin_wri
     let (_, v) = call(
         s.clone(),
         "GET",
-        "/apps/annotations/v1/notes?lang=th",
+        "/apps/annotations/v1/public/notes?lang=th",
         json!({}),
         &[("cf-connecting-ip", "203.0.113.8"), ("x-access-level", "1")],
     )
     .await;
-    assert_eq!(v["path"], "/notes?lang=th");
+    assert_eq!(v["path"], "/public/notes?lang=th");
     assert_eq!(v["ip"], "203.0.113.8");
     assert_eq!(v["level"], "");
     // MVP routes are removed at v2 cutover.
@@ -1024,7 +1024,7 @@ async fn annotations_v2_session_streaming_range_and_feedback_limits() {
 
     // Anonymous and admin-key-without-user calls to session routes fail with 401.
     for path in [
-        "/apps/annotations/v1/me/notes",
+        "/apps/annotations/v1/notes",
         "/apps/annotations/v1/models",
         "/apps/annotations/v1/models/v1",
     ] {
@@ -1068,7 +1068,7 @@ async fn annotations_v2_session_streaming_range_and_feedback_limits() {
     let (status, body) = call(
         s.clone(),
         "GET",
-        "/apps/annotations/v1/me/notes",
+        "/apps/annotations/v1/notes",
         json!({}),
         &[
             ("cookie", "sid=sess1"),
@@ -1081,11 +1081,11 @@ async fn annotations_v2_session_streaming_range_and_feedback_limits() {
     assert_eq!(body["uuid"], "uuid-42");
     assert_eq!(body["display"], "Ana%20Silva");
 
-    // Large binary PUT (> 2 MB) streams through /me/files/{id}/content.
+    // Large binary PUT (> 2 MB) streams through /files/{id}/content.
     let app = crate::presentation::router(s.clone());
     let mut big_req = Request::builder()
         .method("PUT")
-        .uri("/apps/annotations/v1/me/files/f1/content")
+        .uri("/apps/annotations/v1/files/f1/content")
         .header("cookie", "sid=sess1; csrf=c1")
         .header("x-csrf-token", "c1")
         .body(Body::from(vec![b'x'; 2_500_000]))
@@ -1102,7 +1102,7 @@ async fn annotations_v2_session_streaming_range_and_feedback_limits() {
     // Model download passes Range and preserves 206 + Content-Range/Accept-Ranges/Content-Length/ETag.
     let mut dl_req = Request::builder()
         .method("GET")
-        .uri("/apps/annotations/v1/me/model_downloads/dl-1/content")
+        .uri("/apps/annotations/v1/model_downloads/dl-1/content")
         .header("cookie", "sid=sess1")
         .header("range", "bytes=0-3")
         .body(Body::empty())
@@ -1122,7 +1122,7 @@ async fn annotations_v2_session_streaming_range_and_feedback_limits() {
     // SSE routes set x-accel-buffering: no.
     let mut sse_req = Request::builder()
         .method("GET")
-        .uri("/apps/annotations/v1/me/transcriptions/r1/events?after=1")
+        .uri("/apps/annotations/v1/transcriptions/r1/events?after=1")
         .header("cookie", "sid=sess1")
         .body(Body::empty())
         .unwrap();
@@ -1138,7 +1138,7 @@ async fn annotations_v2_session_streaming_range_and_feedback_limits() {
         let (st, _) = call(
             s.clone(),
             "POST",
-            "/apps/annotations/v1/me/transcriptions/r1/feedback",
+            "/apps/annotations/v1/transcriptions/r1/feedback",
             json!({"events":[]}),
             &[("cookie", "sid=sess1; csrf=c1"), ("x-csrf-token", "c1")],
         )
@@ -6627,7 +6627,7 @@ async fn reports_gateway_v2_route_access_boundaries() {
         call(
             s.clone(),
             "POST",
-            "/apps/reports/v1/me/projects/p/items",
+            "/apps/reports/v1/projects/p/items",
             json!({}),
             &[]
         )
@@ -6635,7 +6635,7 @@ async fn reports_gateway_v2_route_access_boundaries() {
         .0,
         403
     );
-    // Trusted service/admin routes reject non-admin callers and allow test-admin.
+    // User render_jobs rejects anonymous/admin-key-only callers; admin route is under /admin/render_jobs.
     assert_eq!(
         call(
             s.clone(),
@@ -6664,7 +6664,7 @@ async fn reports_gateway_v2_route_access_boundaries() {
         call(
             s.clone(),
             "POST",
-            "/apps/reports/v1/render_jobs",
+            "/apps/reports/v1/admin/render_jobs",
             json!({}),
             &[("authorization", "test-admin")]
         )
@@ -6816,7 +6816,7 @@ async fn instant_visitors_read_only_projection_has_exact_room_lifetime_filters_a
     let (status, _) = call(
         s,
         "GET",
-        "/apps/annotations/v1/me/instant/room/visitors",
+        "/apps/annotations/v1/instant/room/visitors",
         json!({}),
         &[("x-uuid", "owner-a")],
     )
@@ -6830,7 +6830,7 @@ async fn instant_history_checks_room_manager_before_reading_and_never_forwards_s
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
     let upstream = axum::Router::new().route(
-        "/me/instant/{code}/manager",
+        "/instant/{code}/manager",
         axum::routing::get(|h: axum::http::HeaderMap| async move {
             assert_eq!(h["x-uuid"], "owner-real");
             (
@@ -6857,7 +6857,7 @@ async fn instant_history_checks_room_manager_before_reading_and_never_forwards_s
     let (status, _) = call(
         s.clone(),
         "GET",
-        "/apps/annotations/v1/me/instant/qa/visitors",
+        "/apps/annotations/v1/instant/qa/visitors",
         json!({}),
         &[("cookie", &cookie), ("x-uuid", "spoofed")],
     )
@@ -6866,7 +6866,7 @@ async fn instant_history_checks_room_manager_before_reading_and_never_forwards_s
     let (status, _) = call(
         s,
         "GET",
-        "/apps/annotations/v1/me/instant/qa/visitors?page=0",
+        "/apps/annotations/v1/instant/qa/visitors?page=0",
         json!({}),
         &[("cookie", &cookie)],
     )
@@ -7165,7 +7165,7 @@ async fn instant_private_manager_guard_forwards_generation_and_client_paths_stay
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
     let upstream = axum::Router::new().route(
-        "/me/instant/{code}/manager",
+        "/instant/{code}/manager",
         axum::routing::get(|h: axum::http::HeaderMap| async move {
             assert_eq!(h["x-uuid"], "manager");
             assert_eq!(h["x-room-expires-at"], "123");
@@ -7191,7 +7191,7 @@ async fn instant_private_manager_guard_forwards_generation_and_client_paths_stay
     let (status, _) = call(
         s.clone(),
         "GET",
-        "/apps/annotations/v1/me/instant/test/visitors",
+        "/apps/annotations/v1/instant/test/visitors",
         json!({}),
         &[("cookie", &cookie), ("x-room-expires-at", "123")],
     )
@@ -7434,7 +7434,7 @@ async fn reports_user_render_jobs_use_session_identity_and_mutation_csrf() {
     // A stale environment policy cannot turn these session-only routes public.
     Arc::make_mut(&mut s.settings.values).insert(
         "PUBLIC_PROXY_ROUTES".into(),
-        json!({"reports":{"POST":["/me/render_jobs"],"GET":["/me/*"]}}).to_string(),
+        json!({"reports":{"POST":["/render_jobs"],"GET":["/render_jobs/*"]}}).to_string(),
     );
     let owner = "00000000-0000-4000-8000-000000000078";
     s.cache
@@ -7446,7 +7446,7 @@ async fn reports_user_render_jobs_use_session_identity_and_mutation_csrf() {
         )
         .await
         .unwrap();
-    let base = "/apps/reports/v1/me/render_jobs";
+    let base = "/apps/reports/v1/render_jobs";
     for headers in [
         vec![],
         vec![("authorization", "test-admin"), ("x-uuid", "forged")],
@@ -7466,9 +7466,9 @@ async fn reports_user_render_jobs_use_session_identity_and_mutation_csrf() {
         );
     }
     for path in [
-        "/apps/reports/v1/me/../me/render_jobs",
-        "/apps/reports/v1/me/%2e%2e/me/render_jobs",
-        "/apps/reports/v1/me/../render_jobs/cleanup",
+        "/apps/reports/v1/./render_jobs",
+        "/apps/reports/v1/%2e/render_jobs",
+        "/apps/reports/v1/foo/../render_jobs/cleanup",
     ] {
         assert_eq!(
             call(
@@ -7536,7 +7536,7 @@ async fn reports_user_render_jobs_use_session_identity_and_mutation_csrf() {
     let confirmed = format!("{item}?confirmed=true");
     let (status, body) = call(s.clone(), "DELETE", &confirmed, json!({}), &headers).await;
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(body["path"], "/me/render_jobs/job-1?confirmed=true");
+    assert_eq!(body["path"], "/render_jobs/job-1?confirmed=true");
     assert_eq!(
         call(s.clone(), "PUT", &item, json!({}), &headers).await.0,
         StatusCode::METHOD_NOT_ALLOWED
@@ -7557,7 +7557,7 @@ async fn reports_user_render_jobs_use_session_identity_and_mutation_csrf() {
         call(
             s.clone(),
             "POST",
-            "/apps/reports/v1/render_jobs/cleanup",
+            "/apps/reports/v1/admin/render_jobs/cleanup",
             json!({}),
             &[
                 ("cookie", "sid=reports-user; csrf=valid-csrf"),
@@ -7572,7 +7572,7 @@ async fn reports_user_render_jobs_use_session_identity_and_mutation_csrf() {
     let (status, body) = call(
         s,
         "POST",
-        "/apps/reports/v1/render_jobs/cleanup",
+        "/apps/reports/v1/admin/render_jobs/cleanup",
         json!({}),
         &[
             ("authorization", "test-admin"),
@@ -7609,18 +7609,18 @@ async fn certifications_earned_collection_requires_and_forwards_real_session_own
         "FORCE_AUTH_PROXY_ROUTES",
         "certifications",
         "GET",
-        "/me/certificates"
+        "/certificates"
     ));
     assert!(!s.settings.matches(
         "PUBLIC_PROXY_ROUTES",
         "certifications",
         "GET",
-        "/me/certificates"
+        "/certificates"
     ));
     let (status, _) = call(
         s.clone(),
         "GET",
-        "/apps/certifications/v1/me/certificates",
+        "/apps/certifications/v1/certificates",
         json!({}),
         &[("x-uuid", "forged")],
     )
@@ -7636,14 +7636,14 @@ async fn certifications_earned_collection_requires_and_forwards_real_session_own
     let (status, body) = call(
         s.clone(),
         "GET",
-        "/apps/certifications/v1/me/certificates?limit=1&offset=0",
+        "/apps/certifications/v1/certificates?limit=1&offset=0",
         json!({}),
         &[("cookie", "sid=earned-session"), ("x-uuid", "forged")],
     )
     .await;
     assert_eq!(status, 200);
     assert_eq!(body["uuid"], "earned-owner");
-    assert_eq!(body["path"], "/me/certificates");
+    assert_eq!(body["path"], "/certificates");
     task.abort();
 }
 
@@ -8110,12 +8110,26 @@ async fn autodroid_gateway_boundaries_and_openapi() {
         StatusCode::NOT_FOUND
     );
 
-    // /me/* returns 401 without session and rejects forged x-uuid.
+    // Legacy /me/engines path is removed (404).
     assert_eq!(
         call(
             s.clone(),
             "GET",
             "/apps/autodroid/v1/me/engines",
+            json!({}),
+            &[]
+        )
+        .await
+        .0,
+        StatusCode::NOT_FOUND
+    );
+
+    // /engines returns 401 without session and rejects forged x-uuid.
+    assert_eq!(
+        call(
+            s.clone(),
+            "GET",
+            "/apps/autodroid/v1/engines",
             json!({}),
             &[("x-uuid", "forged-owner")]
         )
@@ -8124,7 +8138,7 @@ async fn autodroid_gateway_boundaries_and_openapi() {
         StatusCode::UNAUTHORIZED
     );
 
-    // /me/* with valid session injects verified x-uuid and strips forged headers.
+    // /engines with valid session injects verified x-uuid and strips forged headers.
     s.db.insert(
         "defaultdb_user",
         &json!({
@@ -8157,7 +8171,7 @@ async fn autodroid_gateway_boundaries_and_openapi() {
     let (status, body) = call(
         s.clone(),
         "GET",
-        "/apps/autodroid/v1/me/engines",
+        "/apps/autodroid/v1/engines",
         json!({}),
         &[
             ("cookie", "sid=owner-sid"),
@@ -8173,12 +8187,12 @@ async fn autodroid_gateway_boundaries_and_openapi() {
     assert!(body["data"]["authorization"].is_null());
     assert!(body["data"]["cookie"].is_null());
 
-    // /me/* mutation without session returns 401; with valid session and missing/bad CSRF returns 403.
+    // /engines/enroll mutation without session returns 401; with valid session and missing/bad CSRF returns 403.
     assert_eq!(
         call(
             s.clone(),
             "POST",
-            "/apps/autodroid/v1/me/engines/enroll",
+            "/apps/autodroid/v1/engines/enroll",
             json!({}),
             &[]
         )
@@ -8190,7 +8204,7 @@ async fn autodroid_gateway_boundaries_and_openapi() {
         call(
             s.clone(),
             "POST",
-            "/apps/autodroid/v1/me/engines/enroll",
+            "/apps/autodroid/v1/engines/enroll",
             json!({}),
             &[("cookie", "sid=owner-sid; csrf=owner-csrf")]
         )
@@ -8202,7 +8216,7 @@ async fn autodroid_gateway_boundaries_and_openapi() {
         call(
             s.clone(),
             "POST",
-            "/apps/autodroid/v1/me/engines/enroll",
+            "/apps/autodroid/v1/engines/enroll",
             json!({}),
             &[
                 ("cookie", "sid=owner-sid; csrf=owner-csrf"),
@@ -8216,7 +8230,7 @@ async fn autodroid_gateway_boundaries_and_openapi() {
     let (status, body) = call(
         s.clone(),
         "POST",
-        "/apps/autodroid/v1/me/engines/enroll",
+        "/apps/autodroid/v1/engines/enroll",
         json!({}),
         &[
             ("cookie", "sid=owner-sid; csrf=owner-csrf"),
@@ -8228,11 +8242,10 @@ async fn autodroid_gateway_boundaries_and_openapi() {
     assert_eq!(status, StatusCode::OK, "{body}");
     assert_eq!(body["data"]["x_uuid"], "real-owner-uuid");
 
-    // /engines/* requires non-empty Bearer token and strips forged identity headers.
+    // Engine-only bearer transport routes require non-empty Bearer token and strip forged identity headers.
     for path in [
         "/apps/autodroid/v1/engines/eng-1/heartbeat",
         "/apps/autodroid/v1/engines/eng-1/commands/cmd-1/result",
-        "/apps/autodroid/v1/engines/eng-1/disconnect",
     ] {
         assert_eq!(
             call(s.clone(), "POST", path, json!({}), &[]).await.0,
@@ -8273,6 +8286,77 @@ async fn autodroid_gateway_boundaries_and_openapi() {
         assert!(body["data"]["x_display_name"].is_null());
         assert!(body["data"]["cookie"].is_null());
     }
+
+    // Dual-auth POST /engines/{id}/disconnect:
+    // 1. With Bearer header -> engine transport auth (401 on empty bearer, passthrough when non-empty).
+    assert_eq!(
+        call(
+            s.clone(),
+            "POST",
+            "/apps/autodroid/v1/engines/eng-1/disconnect",
+            json!({}),
+            &[("authorization", "Bearer   ")]
+        )
+        .await
+        .0,
+        StatusCode::UNAUTHORIZED
+    );
+    let (status, body) = call(
+        s.clone(),
+        "POST",
+        "/apps/autodroid/v1/engines/eng-1/disconnect",
+        json!({}),
+        &[
+            ("authorization", "Bearer engine-secret-token"),
+            ("x-uuid", "forged-uuid"),
+            ("cookie", "sid=owner-sid"),
+        ],
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["data"]["authorization"], "Bearer engine-secret-token");
+    assert!(body["data"]["x_uuid"].is_null());
+    assert!(body["data"]["cookie"].is_null());
+    // 2. Without Bearer header -> owner session auth + CSRF + verified x-uuid.
+    assert_eq!(
+        call(
+            s.clone(),
+            "POST",
+            "/apps/autodroid/v1/engines/eng-1/disconnect",
+            json!({}),
+            &[]
+        )
+        .await
+        .0,
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        call(
+            s.clone(),
+            "POST",
+            "/apps/autodroid/v1/engines/eng-1/disconnect",
+            json!({}),
+            &[("cookie", "sid=owner-sid; csrf=owner-csrf")]
+        )
+        .await
+        .0,
+        StatusCode::FORBIDDEN
+    );
+    let (status, body) = call(
+        s.clone(),
+        "POST",
+        "/apps/autodroid/v1/engines/eng-1/disconnect",
+        json!({}),
+        &[
+            ("cookie", "sid=owner-sid; csrf=owner-csrf"),
+            ("x-csrf-token", "owner-csrf"),
+            ("x-uuid", "forged-uuid"),
+        ],
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["data"]["x_uuid"], "real-owner-uuid");
+    assert!(body["data"]["authorization"].is_null());
 
     // /logs/stream requires admin access.
     assert_eq!(
@@ -8348,10 +8432,10 @@ async fn autodroid_gateway_boundaries_and_openapi() {
     for path in [
         "/apps/autodroid/v1/unknown",
         "/apps/autodroid/v1/admin/secret",
-        "/apps/autodroid/v1/me/../health",
-        "/apps/autodroid/v1/me/%2e%2e/health",
+        "/apps/autodroid/v1/engines/../health",
+        "/apps/autodroid/v1/engines/%2e%2e/health",
         "/apps/autodroid/v1//health",
-        "/apps/autodroid/v1/engines/eng-1/unknown",
+        "/apps/autodroid/v1/me/engines",
     ] {
         assert_eq!(
             call(s.clone(), "GET", path, json!({}), &[]).await.0,
@@ -8368,18 +8452,18 @@ async fn autodroid_gateway_boundaries_and_openapi() {
         "/apps/autodroid/v1/ready",
         "/apps/autodroid/v1/version",
         "/apps/autodroid/v1/logs/stream",
-        "/apps/autodroid/v1/me/engines",
-        "/apps/autodroid/v1/me/engines/enroll",
-        "/apps/autodroid/v1/me/engines/{engine_id}/devices/discover",
-        "/apps/autodroid/v1/me/engines/{engine_id}/emulators",
-        "/apps/autodroid/v1/me/engines/{engine_id}/flows",
-        "/apps/autodroid/v1/me/engines/{engine_id}/routes/plan",
-        "/apps/autodroid/v1/me/engines/{engine_id}/runs/{run_id}/progress",
-        "/apps/autodroid/v1/me/engines/{engine_id}/runs/{run_id}/sign-in",
-        "/apps/autodroid/v1/me/engines/{engine_id}/queue/settings",
-        "/apps/autodroid/v1/me/engines/{engine_id}/input-sets",
-        "/apps/autodroid/v1/me/engines/{engine_id}/feedback",
-        "/apps/autodroid/v1/me/engines/{engine_id}/commands/{command_id}",
+        "/apps/autodroid/v1/engines",
+        "/apps/autodroid/v1/engines/enroll",
+        "/apps/autodroid/v1/engines/{engine_id}/devices/discover",
+        "/apps/autodroid/v1/engines/{engine_id}/emulators",
+        "/apps/autodroid/v1/engines/{engine_id}/flows",
+        "/apps/autodroid/v1/engines/{engine_id}/routes/plan",
+        "/apps/autodroid/v1/engines/{engine_id}/runs/{run_id}/progress",
+        "/apps/autodroid/v1/engines/{engine_id}/runs/{run_id}/sign-in",
+        "/apps/autodroid/v1/engines/{engine_id}/queue/settings",
+        "/apps/autodroid/v1/engines/{engine_id}/input-sets",
+        "/apps/autodroid/v1/engines/{engine_id}/feedback",
+        "/apps/autodroid/v1/engines/{engine_id}/commands/{command_id}",
         "/apps/autodroid/v1/engines/{engine_id}/heartbeat",
         "/apps/autodroid/v1/engines/{engine_id}/commands/{command_id}/result",
         "/apps/autodroid/v1/engines/{engine_id}/disconnect",
@@ -8410,17 +8494,134 @@ async fn autodroid_gateway_boundaries_and_openapi() {
             .is_none()
     );
     assert!(
-        spec["paths"]["/apps/autodroid/v1/me/engines/{engine_id}/decisions"]["get"]["parameters"]
+        spec["paths"]["/apps/autodroid/v1/engines/{engine_id}/decisions"]["get"]["parameters"]
             .as_array()
             .unwrap()
             .iter()
             .any(|p| p["name"] == "status" && p["in"] == "query")
     );
     assert!(
-        spec["paths"]["/apps/autodroid/v1/me/engines/{engine_id}/runs/{run_id}/decisions/{decision_id}/answer"]["post"]["responses"]["409"]
+        spec["paths"]["/apps/autodroid/v1/engines/{engine_id}/runs/{run_id}/decisions/{decision_id}/answer"]["post"]["responses"]["409"]
             .is_object()
     );
     assert!(spec["components"]["securitySchemes"]["EngineBearer"].is_object());
+
+    // Confirm zero /me/ operational routes remain in OpenAPI.
+    let remaining_me: Vec<&str> = spec["paths"]
+        .as_object()
+        .unwrap()
+        .keys()
+        .map(String::as_str)
+        .filter(|p| p.ends_with("/me") || p.contains("/me/"))
+        .collect();
+    assert_eq!(
+        remaining_me,
+        vec!["/apps/certifications/v1/me/identity", "/apps/reports/v1/me"]
+    );
+
+    server.abort();
+}
+
+#[tokio::test]
+async fn optional_auth_proxy_routes_strip_spoofed_headers_and_attach_verified_sessions() {
+    use axum::{Router, extract::Request as Incoming, routing::any};
+
+    let upstream = Router::new().fallback(any(|req: Incoming| async move {
+        let uuid = req
+            .headers()
+            .get("x-uuid")
+            .and_then(|v| v.to_str().ok())
+            .map(str::to_owned);
+        axum::Json(json!({"uuid": uuid, "path": req.uri().path()}))
+    }));
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let server = tokio::spawn(async move { axum::serve(listener, upstream).await.unwrap() });
+
+    let mut s = state().await;
+    let values = Arc::make_mut(&mut s.settings.values);
+    values.insert("REPORTS_UPSTREAM".into(), format!("http://{addr}"));
+    values.insert("CERTIFICATIONS_UPSTREAM".into(), format!("http://{addr}"));
+    s.cache
+        .set(
+            "exchange_auth_app:opt-user",
+            json!({"user_uuid_id":"verified-opt-user","access_level":3,"csrf_token":"c"}),
+            60,
+            false,
+        )
+        .await
+        .unwrap();
+
+    for path in [
+        "/apps/reports/v1/projects/demo/reports",
+        "/apps/certifications/v1/quizzes/q1/statistics",
+    ] {
+        // Anonymous with spoofed x-uuid forwards without x-uuid.
+        let (status, body) =
+            call(s.clone(), "GET", path, json!({}), &[("x-uuid", "spoofed")]).await;
+        assert_eq!(status, StatusCode::OK, "{path}: {body}");
+        assert!(body["uuid"].is_null(), "spoofed uuid leaked on {path}");
+
+        // Invalid/expired sid cookie forwards anonymously without x-uuid.
+        let (status, body) = call(
+            s.clone(),
+            "GET",
+            path,
+            json!({}),
+            &[("cookie", "sid=expired-sid"), ("x-uuid", "spoofed")],
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{path}: {body}");
+        assert!(body["uuid"].is_null(), "expired sid leaked uuid on {path}");
+
+        // Valid sid cookie attaches verified x-uuid and overrides spoofed value.
+        let (status, body) = call(
+            s.clone(),
+            "GET",
+            path,
+            json!({}),
+            &[("cookie", "sid=opt-user"), ("x-uuid", "spoofed")],
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{path}: {body}");
+        assert_eq!(body["uuid"], "verified-opt-user");
+    }
+
+    // Certifications /quizzes/{id}/summary requires auth; /quizzes/{id} stays public.
+    assert_eq!(
+        call(
+            s.clone(),
+            "GET",
+            "/apps/certifications/v1/quizzes/q1/summary",
+            json!({}),
+            &[]
+        )
+        .await
+        .0,
+        StatusCode::FORBIDDEN
+    );
+    let (status, body) = call(
+        s.clone(),
+        "GET",
+        "/apps/certifications/v1/quizzes/q1/summary",
+        json!({}),
+        &[("cookie", "sid=opt-user")],
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["uuid"], "verified-opt-user");
+    assert_eq!(
+        call(
+            s,
+            "GET",
+            "/apps/certifications/v1/quizzes/q1",
+            json!({}),
+            &[]
+        )
+        .await
+        .0,
+        StatusCode::OK
+    );
 
     server.abort();
 }

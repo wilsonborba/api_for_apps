@@ -31,6 +31,14 @@ pub fn registered_apps() -> Vec<(String, String)> {
     apps
 }
 pub async fn open(state: &State, app: &str) -> Result<Source> {
+    open_with_limit(state, app, None).await
+}
+pub async fn open_with_limit(state: &State, app: &str, limit: Option<usize>) -> Result<Source> {
+    if let Some(n) = limit
+        && n > 256
+    {
+        bail!("Log replay limit must be between 0 and 256");
+    }
     if app == "api_for_apps" {
         return Ok(Source::Local(state.logs.subscribe()));
     }
@@ -38,6 +46,7 @@ pub async fn open(state: &State, app: &str) -> Result<Source> {
         .settings
         .target(app)
         .ok_or_else(|| anyhow::anyhow!("Unknown log source"))?;
+    let limit_suffix = limit.map(|n| format!("?limit={n}")).unwrap_or_default();
     static APPS: std::sync::LazyLock<serde_json::Value> = std::sync::LazyLock::new(|| {
         serde_json::from_str(include_str!("../../core/apps.json")).unwrap()
     });
@@ -48,7 +57,7 @@ pub async fn open(state: &State, app: &str) -> Result<Source> {
         == Some("websocket")
     {
         let url = format!(
-            "{}/logs/stream",
+            "{}/logs/stream{limit_suffix}",
             target
                 .trim_end_matches('/')
                 .replacen("http://", "ws://", 1)
@@ -68,7 +77,10 @@ pub async fn open(state: &State, app: &str) -> Result<Source> {
     let response = tokio::time::timeout(
         std::time::Duration::from_secs(5),
         client
-            .get(format!("{}/logs/stream", target.trim_end_matches('/')))
+            .get(format!(
+                "{}/logs/stream{limit_suffix}",
+                target.trim_end_matches('/')
+            ))
             .header("accept", "text/event-stream")
             .send(),
     )

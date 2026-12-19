@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.12.0] - 2026-12-20
+
+### Changed
+
+- Remove hardcoded Certifications and Annotations Apple download entries from `src/presentation/release_downloads.rs` so they proxy directly to `certifications_api` and `annotations_api`.
+- Replace the static `ASSETS` table (versions, tags, byte sizes, SHA-256) for Cortex Apple and Cortex CLI 6-target routes with dynamic GitHub Releases discovery (5-minute TTL cache per repository, draft skipping, stable-over-prerelease preference, SHA-256 from asset `digest` or `SHA256SUMS`, and bytes cache keyed by `(path, sha256)`).
+- Allow anonymous public `GET`/`HEAD` on Certifications and Annotations `/downloads/macos`, `/downloads/ios`, `/downloads/macos/development.zip`, and `/downloads/ios/manual.ipa`.
+
 ## [1.11.1] - 2026-12-20
 
 ### Fixed

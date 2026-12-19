@@ -156,9 +156,12 @@
         "/downloads/android/apk",
         "/downloads/linux-x64",
         "/downloads/linux-x64/tar.gz",
+        "/downloads/macos",
+        "/downloads/macos/development.zip",
         "/downloads/macos-arm64",
         "/downloads/macos-x64",
         "/downloads/ios",
+        "/downloads/ios/manual.ipa",
         "/downloads/macos-arm64/zip",
         "/downloads/macos-x64/zip"
       ],
@@ -172,6 +175,8 @@
         "/certificates/*",
         "/downloads/android/apk",
         "/downloads/linux-x64/tar.gz",
+        "/downloads/macos/development.zip",
+        "/downloads/ios/manual.ipa",
         "/downloads/macos-arm64/zip",
         "/downloads/macos-x64/zip"
       ],
@@ -269,11 +274,17 @@
         "/downloads/android",
         "/downloads/android/apk",
         "/downloads/linux-x64",
-        "/downloads/linux-x64/tar.gz"
+        "/downloads/linux-x64/tar.gz",
+        "/downloads/macos",
+        "/downloads/macos/development.zip",
+        "/downloads/ios",
+        "/downloads/ios/manual.ipa"
       ],
       "HEAD": [
         "/downloads/android/apk",
-        "/downloads/linux-x64/tar.gz"
+        "/downloads/linux-x64/tar.gz",
+        "/downloads/macos/development.zip",
+        "/downloads/ios/manual.ipa"
       ],
       "POST": [
         "/waitlist",

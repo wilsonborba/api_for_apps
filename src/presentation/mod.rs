@@ -5,7 +5,7 @@ pub mod docs;
 mod instant_visitors;
 pub mod logs;
 pub mod plans;
-mod release_downloads;
+pub(crate) mod release_downloads;
 pub mod support_routes;
 pub mod telemetry;
 pub mod validation;

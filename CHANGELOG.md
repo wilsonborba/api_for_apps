@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.9.0] - 2026-12-19
+
+### Added
+
+- Register the `autodroid` v2 cloud backend on port `8113` in `src/core/apps.json` and `src/core/defaults.json` (native handoff platforms `linux`, `macos`, `freebsd`; exchange allowed apps; route access defaults).
+- Add explicit `src/presentation/autodroid.rs` gateway boundary mounted at `/apps/autodroid/v1` with public read-only `GET /health`, `/ready`, and `/version`, owner-session `/me/**` injecting verified `x-uuid` and `x-display-name` and stripping forged headers, enrolled-engine bearer passthrough on `/engines/**`, admin-only `GET /logs/stream` SSE, and `404` for unknown or traversal paths.
+- Document all 32 public AutoDroid v1 operations and the `EngineBearer` security scheme in `scripts/generate_docs.py` and `src/presentation/assets/openapi.json`.
+
 ## [1.8.0] - Unreleased
 
 ### Added

@@ -457,8 +457,7 @@ async fn download_apk() -> Response { response() }
   .route("/studies/{study_id}", get(study_detail))
   .route("/studies/{study_id}/sources", post(add_source))
   .route("/quizzes/{quiz_id}/statistics", get(get_quiz_statistics))
-  .route("/me/quizzes/{quiz_id}/statistics", get(get_my_quiz_statistics))
-  .route("/me/quizzes/{quiz_id}/summary", get(get_my_quiz_summary))
+  .route("/quizzes/{quiz_id}/summary", get(get_my_quiz_summary))
   .route("/attempts", get(list_my_attempts))
   .route("/studies/{study_id}/questions/{question_id}/visuals", post(upload_visual))
   .route("/attempts/{attempt_id}/question_versions/{question_version_id}/visuals/{visual_id}", get(get_attempt_question_visual))
@@ -662,8 +661,8 @@ pub struct AuthorQuestion {
    self.assertIn('Certifications_AttemptHistoryPage',schemas)
    self.assertIn('items',schemas['Certifications_AttemptHistoryPage']['properties'])
    self.assertIn('total',schemas['Certifications_AttemptHistoryPage']['properties'])
-   # /me/quizzes/{quiz_id}/summary is session-protected
-   summary_op=doc['paths']['/apps/certifications/v1/me/quizzes/{quiz_id}/summary']['get']
+   # /quizzes/{quiz_id}/summary is session-protected
+   summary_op=doc['paths']['/apps/certifications/v1/quizzes/{quiz_id}/summary']['get']
    self.assertEqual(summary_op['x-access-level'],'session')
    self.assertEqual(summary_op['security'],[{'SessionCookie':[]}])
    self.assertEqual(summary_op['responses']['200']['content']['application/json']['schema']['$ref'],'#/components/schemas/Certifications_OwnerQuizSummary')
@@ -708,14 +707,10 @@ pub struct AuthorQuestion {
    self.assertIn('external_ref',body_schema['properties'])
    self.assertIn('size_bytes',body_schema['properties'])
    self.assertIn('is_restricted',body_schema['properties'])
-   # /me/quizzes/{quiz_id}/statistics is session-protected
-   my_stats=doc['paths']['/apps/certifications/v1/me/quizzes/{quiz_id}/statistics']['get']
-   self.assertEqual(my_stats['x-access-level'],'session')
-   self.assertEqual(my_stats['security'],[{'SessionCookie':[]}])
-   # /quizzes/{quiz_id}/statistics is public
+   # /quizzes/{quiz_id}/statistics uses optional authentication
    pub_stats=doc['paths']['/apps/certifications/v1/quizzes/{quiz_id}/statistics']['get']
-   self.assertEqual(pub_stats['x-access-level'],'public')
-   self.assertEqual(pub_stats['security'],[])
+   self.assertEqual(pub_stats['x-access-level'],'optional')
+   self.assertEqual(pub_stats['security'],[{'SessionCookie':[]},{}])
    # Visual authoring and attempt visual models
    self.assertIn('Certifications_StudyDetail',schemas)
    self.assertIn('config',schemas['Certifications_StudyDetail']['properties'])
@@ -861,7 +856,7 @@ pub struct RoomPatch {
    cert=root/'certifications_api/lib/presentation';cert.mkdir(parents=True)
    (cert/'mod.rs').write_text('pub fn router() { Router::new().route("/ready", get(ready)) }')
    repo=root/'annotations_api';(repo/'lib/presentation').mkdir(parents=True);(repo/'lib/domain').mkdir(parents=True)
-   (repo/'lib/presentation/mod.rs').write_text('pub fn routes() { Router::new().route("/me/notes/{note_id}/certifications/prepared", post(create_prepared_certification)) }')
+   (repo/'lib/presentation/mod.rs').write_text('pub fn routes() { Router::new().route("/notes/{note_id}/certifications/prepared", post(create_prepared_certification)) }')
    (repo/'lib/domain/notes.rs').write_text('''pub struct PreparedCertificationSourceInput {
     pub kind: Option<String>,
     pub file_id: Option<String>,
@@ -889,14 +884,14 @@ pub struct PreparedCertificationInput {
    self.assertIn('AnnotationsPreparedCertificationSourceInput',schemas)
    self.assertIn('AnnotationsPreparedCertificationConfigInput',schemas)
    self.assertEqual(schemas['AnnotationsPreparedCertificationInput']['required'],['title','sources'])
-   prep_op=doc['paths']['/apps/annotations/v1/me/notes/{note_id}/certifications/prepared']['post']
+   prep_op=doc['paths']['/apps/annotations/v1/notes/{note_id}/certifications/prepared']['post']
    self.assertEqual(prep_op['requestBody']['content']['application/json']['schema']['$ref'],'#/components/schemas/AnnotationsPreparedCertificationInput')
    self.assertEqual(prep_op['responses']['201']['content']['application/json']['schema']['$ref'],'#/components/schemas/Certifications_StudyDetail')
 
  def test_committed_artifact_annotations_prepared_certification_contract(self):
   doc=json.loads((ROOT/'src/presentation/assets/openapi.json').read_text())
   paths=doc.get('paths',{})
-  prep_path='/apps/annotations/v1/me/notes/{note_id}/certifications/prepared'
+  prep_path='/apps/annotations/v1/notes/{note_id}/certifications/prepared'
   self.assertIn(prep_path,paths)
   prep_op=paths[prep_path]['post']
   self.assertEqual(prep_op['requestBody']['content']['application/json']['schema']['$ref'],'#/components/schemas/AnnotationsPreparedCertificationInput')
@@ -1033,12 +1028,12 @@ pub struct ParserRegressionTarget {
   ops_count=sum(len(m) for m in paths.values())
   self.assertGreaterEqual(ops_count,432)
   # Notes accepted V2 routes
-  self.assertIn('/apps/annotations/v1/me/content_jobs',paths)
-  self.assertIn('/apps/annotations/v1/me/content_jobs/{job_id}',paths)
-  self.assertIn('/apps/annotations/v1/me/content_jobs/{job_id}/events',paths)
-  self.assertIn('/apps/annotations/v1/me/content_jobs/{job_id}/execution',paths)
-  self.assertIn('/apps/annotations/v1/me/notes/{note_id}/reports',paths)
-  self.assertIn('/apps/annotations/v1/me/tasks',paths)
+  self.assertIn('/apps/annotations/v1/content_jobs',paths)
+  self.assertIn('/apps/annotations/v1/content_jobs/{job_id}',paths)
+  self.assertIn('/apps/annotations/v1/content_jobs/{job_id}/events',paths)
+  self.assertIn('/apps/annotations/v1/content_jobs/{job_id}/execution',paths)
+  self.assertIn('/apps/annotations/v1/notes/{note_id}/reports',paths)
+  self.assertIn('/apps/annotations/v1/tasks',paths)
   # Cortex remote sessions accepted V2 routes
   self.assertIn('/apps/cortex/v1/remote/sessions',paths)
   self.assertIn('/apps/cortex/v1/remote/sessions/{id}',paths)
@@ -1046,7 +1041,7 @@ pub struct ParserRegressionTarget {
   self.assertIn('/apps/cortex/v1/remote/sessions/{id}/cancel',paths)
   self.assertIn('/apps/cortex/v1/remote/sessions/{session_id}/children',paths)
   # Reports accepted V2 routes
-  self.assertIn('/apps/reports/v1/me/items/{id}',paths)
+  self.assertIn('/apps/reports/v1/items/{id}',paths)
   self.assertIn('/apps/reports/v1/templates',paths)
   self.assertIn('/apps/reports/v1/render_jobs',paths)
   # Certifications accepted V2 visual route and source tree hash
@@ -1221,21 +1216,21 @@ pub struct ParserRegressionTarget {
   self.assertEqual(scale_prop['anyOf'],[{'type':'integer'},{'type':'null'}])
 
   # 3. Notes mutation contracts
-  notes_post=paths['/apps/annotations/v1/me/notes']['post']
+  notes_post=paths['/apps/annotations/v1/notes']['post']
   self.assertIn('201',notes_post['responses'])
   self.assertIn('200',notes_post['responses'])
   self.assertIn('ETag',notes_post['responses']['201']['headers'])
 
-  note_put=paths['/apps/annotations/v1/me/notes/{note_id}']['put']
+  note_put=paths['/apps/annotations/v1/notes/{note_id}']['put']
   self.assertTrue(any(p.get('name')=='If-Match' and p.get('in')=='header' for p in note_put.get('parameters',[])))
   self.assertIn('ETag',note_put['responses']['200']['headers'])
 
-  note_del=paths['/apps/annotations/v1/me/notes/{note_id}']['delete']
+  note_del=paths['/apps/annotations/v1/notes/{note_id}']['delete']
   self.assertTrue(any(p.get('name')=='If-Match' and p.get('in')=='header' for p in note_del.get('parameters',[])))
   self.assertIn('204',note_del['responses'])
   self.assertEqual(note_del['responses']['200']['content']['application/json']['schema']['$ref'],'#/components/schemas/AnnotationsDeleteNoteOutcome')
 
-  ref_post=paths['/apps/annotations/v1/me/notes/{note_id}/reports']['post']
+  ref_post=paths['/apps/annotations/v1/notes/{note_id}/reports']['post']
   self.assertIn('201',ref_post['responses'])
   self.assertEqual(ref_post['requestBody']['content']['application/json']['schema']['$ref'],'#/components/schemas/AnnotationsRegisterReportReferenceInput')
 
@@ -1248,7 +1243,7 @@ pub struct ParserRegressionTarget {
   doc=json.loads((ROOT/'src/presentation/assets/openapi.json').read_text())
   paths=doc.get('paths',{})
 
-  note_put=paths['/apps/annotations/v1/me/notes/{note_id}']['put']
+  note_put=paths['/apps/annotations/v1/notes/{note_id}']['put']
   put_sample=note_put['x-codeSamples'][0]['source']
   self.assertIn('--cookie "sid=<session>; csrf=<csrf>"',put_sample)
   self.assertIn('--header "X-CSRF-Token: <csrf>"',put_sample)
@@ -1258,7 +1253,7 @@ pub struct ParserRegressionTarget {
   self.assertIn('422',note_put['responses'])
   self.assertNotIn('412',note_put['responses'])
 
-  note_del=paths['/apps/annotations/v1/me/notes/{note_id}']['delete']
+  note_del=paths['/apps/annotations/v1/notes/{note_id}']['delete']
   del_sample=note_del['x-codeSamples'][0]['source']
   self.assertIn('--header "X-CSRF-Token: <csrf>"',del_sample)
   self.assertIn('--header "If-Match: <etag>"',del_sample)
@@ -1267,13 +1262,13 @@ pub struct ParserRegressionTarget {
   self.assertIn('422',note_del['responses'])
   self.assertNotIn('412',note_del['responses'])
 
-  pub_put=paths['/apps/annotations/v1/me/notes/{note_id}/publication']['put']
+  pub_put=paths['/apps/annotations/v1/notes/{note_id}/publication']['put']
   self.assertIn('428',pub_put['responses'])
   self.assertIn('409',pub_put['responses'])
   self.assertIn('422',pub_put['responses'])
   self.assertNotIn('412',pub_put['responses'])
 
-  pub_del=paths['/apps/annotations/v1/me/notes/{note_id}/publication']['delete']
+  pub_del=paths['/apps/annotations/v1/notes/{note_id}/publication']['delete']
   self.assertIn('428',pub_del['responses'])
   self.assertIn('409',pub_del['responses'])
   self.assertIn('422',pub_del['responses'])

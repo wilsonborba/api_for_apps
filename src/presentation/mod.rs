@@ -261,16 +261,16 @@ async fn handle(
         {
             return detail(400, "Invalid render job path");
         }
-        let reports_user_job = app == "reports"
-            && (decoded == "/me/render_jobs" || decoded.starts_with("/me/render_jobs/"));
+        let reports_user_job =
+            app == "reports" && (decoded == "/render_jobs" || decoded.starts_with("/render_jobs/"));
         if reports_user_job {
-            if decoded == "/me/render_jobs/cleanup" {
+            if decoded == "/render_jobs/cleanup" {
                 return detail(404, "Not Found");
             }
             let item = decoded
-                .strip_prefix("/me/render_jobs/")
+                .strip_prefix("/render_jobs/")
                 .is_some_and(|id| !id.is_empty() && !id.contains('/'));
-            let allowed = (decoded == "/me/render_jobs" && *m == Method::POST)
+            let allowed = (decoded == "/render_jobs" && *m == Method::POST)
                 || (item && matches!(*m, Method::GET | Method::DELETE));
             if !allowed {
                 return detail(405, "Method Not Allowed");
@@ -289,14 +289,35 @@ async fn handle(
             || crate::core::settings::glob("*/logs*", &decoded)
             || s.settings
                 .matches("ADMIN_PROTECTED_PROXY_ROUTES", app, m.as_str(), &decoded);
+        let force_auth = !admin
+            && s.settings
+                .matches("FORCE_AUTH_PROXY_ROUTES", app, m.as_str(), &decoded);
+        let optional_auth = !admin
+            && !force_auth
+            && s.settings
+                .matches("OPTIONAL_AUTH_PROXY_ROUTES", app, m.as_str(), &decoded);
         let protected = admin
-            || s.settings
-                .matches("FORCE_AUTH_PROXY_ROUTES", app, m.as_str(), &decoded)
-            || !s
-                .settings
-                .matches("PUBLIC_PROXY_ROUTES", app, m.as_str(), &decoded);
+            || force_auth
+            || (!optional_auth
+                && !s
+                    .settings
+                    .matches("PUBLIC_PROXY_ROUTES", app, m.as_str(), &decoded));
         let mut extra = HeaderMap::new();
-        if protected {
+        if optional_auth {
+            match auth::session(s, h).await {
+                Ok(Some(_)) => match auth::verify(s, h, m.as_str(), false).await {
+                    Ok(Some(u)) => {
+                        if identity(s, &mut extra, &u).await.is_err() {
+                            return detail(503, "Account information unavailable");
+                        }
+                    }
+                    Ok(None) => {}
+                    Err(_) => return detail(403, "Invalid session or CSRF token"),
+                },
+                Ok(None) => {}
+                Err(_) => return detail(503, "Session lookup unavailable"),
+            }
+        } else if protected {
             match auth::verify(s, h, m.as_str(), admin).await {
                 Ok(u) => {
                     if !admin {

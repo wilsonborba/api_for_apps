@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.10.0] - 2026-12-20
+
+### Fixed
+
+- Align AutoDroid `Health`, `Ready`, and `Version` OpenAPI `service` const from `cloud` to `autodroid-cloud`.
+- Replace `AutodroidGenericData`, `AutodroidGenericList`, and all untyped `additionalProperties: true` AutoDroid placeholders with 102 concrete typed `Autodroid*` schemas covering 59 AutoDroid v1 paths (70 operations), including Track C cross-network routes, `GET /decisions?status`, `409 Conflict` responses, nullable `UpdateDeviceGroupRequest.description`, and optional `LocalCloudEnrollRequest.csrf_token`.
+- Forward validated optional `?limit=` (`0..=256`) on `/logs/stream` in `src/dal/remote/log_source.rs` and `src/presentation/logs.rs`, returning HTTP `422` for invalid values.
+- Remove the unreachable `/logs/stream` admin branch in `src/presentation/autodroid.rs`.
+- Return HTTP `403 Forbidden` when an authenticated session fails CSRF validation on AutoDroid `/me/*` mutations while keeping HTTP `401` for unauthenticated requests.
+
 ## [1.9.0] - 2026-12-19
 
 ### Added

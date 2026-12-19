@@ -3614,7 +3614,7 @@
         "x-access-level": "administrator"
       }
     },
-    "/apps/annotations/v1/me/instant/{code}/manager": {
+    "/apps/annotations/v1/instant/{code}/manager": {
       "get": {
         "operationId": "annotations_get_instant_manager",
         "tags": [
@@ -3662,7 +3662,7 @@
         "x-access-level": "session"
       }
     },
-    "/apps/annotations/v1/me/instant/{code}/visitors": {
+    "/apps/annotations/v1/instant/{code}/visitors": {
       "get": {
         "operationId": "annotations_get_instant_visitors",
         "tags": [

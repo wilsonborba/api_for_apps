@@ -99,7 +99,7 @@ async fn dispatch(
         if method != Method::GET {
             detail(405, "Method Not Allowed")
         } else {
-            logs::app_stream(&s, &h, app).await
+            logs::app_stream(&s, &h, app, query.as_deref()).await
         }
     } else if logs::recording_route(&path) {
         logs::recording(&s, &method, &path, query.as_deref(), &h, body).await

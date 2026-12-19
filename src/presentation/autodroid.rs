@@ -1,6 +1,7 @@
 //! Explicit AutoDroid v2 cloud gateway boundary.
 //! Enforces public read-only health/version routes, owner session auth on /me/*,
-//! bearer token passthrough on /engines/*, and admin-only access on /logs/stream.
+//! and bearer token passthrough on /engines/*. Admin /logs/stream is handled by
+//! presentation::logs::app_stream before requests reach this module.
 use crate::domain::{State, auth, proxy};
 use axum::{
     body::{Body, to_bytes},
@@ -38,10 +39,6 @@ pub(super) fn engine_bearer(method: &Method, path: &str) -> bool {
     }
 }
 
-pub(super) fn administrator(method: &Method, path: &str) -> bool {
-    method == Method::GET && path == "/logs/stream"
-}
-
 fn valid_bearer_header(headers: &HeaderMap) -> Option<&axum::http::HeaderValue> {
     let value = headers.get("authorization")?;
     let raw = value.to_str().ok()?;
@@ -75,36 +72,30 @@ pub async fn forward(
         return super::detail(404, "Not Found");
     }
 
-    let is_admin = administrator(method, path);
-    let is_owner = !is_admin && owner_session(method, path);
-    let is_engine = !is_admin && !is_owner && engine_bearer(method, path);
-    let is_public = !is_admin && !is_owner && !is_engine && public(method, path);
+    let is_owner = owner_session(method, path);
+    let is_engine = !is_owner && engine_bearer(method, path);
+    let is_public = !is_owner && !is_engine && public(method, path);
 
-    if !is_admin && !is_owner && !is_engine && !is_public {
+    if !is_owner && !is_engine && !is_public {
         return super::detail(404, "Not Found");
     }
 
     let mut extra = HeaderMap::new();
-    if is_admin {
-        match auth::verify(s, incoming, method.as_str(), true).await {
-            Ok(Some(user)) => {
-                if super::identity(s, &mut extra, &user).await.is_err() {
-                    return super::detail(503, "Account information unavailable");
-                }
-            }
-            Ok(None) => {
-                extra.insert("x-access-level", "1".parse().unwrap());
-            }
-            Err(_) => return super::detail(403, "Administrator access required"),
-        }
-    } else if is_owner {
+    if is_owner {
         match auth::verify(s, incoming, method.as_str(), false).await {
             Ok(Some(user)) => {
                 if super::identity(s, &mut extra, &user).await.is_err() {
                     return super::detail(503, "Account information unavailable");
                 }
             }
-            Ok(None) | Err(_) => return super::detail(401, "Authentication required"),
+            Ok(None) => return super::detail(401, "Authentication required"),
+            Err(_) => {
+                // Distinguish a valid session that failed CSRF from an unauthenticated request.
+                if matches!(auth::session(s, incoming).await, Ok(Some(_))) {
+                    return super::detail(403, "CSRF token missing or invalid");
+                }
+                return super::detail(401, "Authentication required");
+            }
         }
     } else if is_engine {
         let Some(auth_value) = valid_bearer_header(incoming) else {
@@ -153,16 +144,10 @@ pub async fn forward(
         base.trim_end_matches('/'),
         query.map(|q| format!("?{q}")).unwrap_or_default()
     );
-    let sse = is_admin && path == "/logs/stream";
-    let timeout = if sse {
-        std::time::Duration::from_secs(3000)
-    } else {
-        std::time::Duration::from_secs(300)
-    };
     let request = s
         .client
         .request(method.clone(), target)
-        .timeout(timeout)
+        .timeout(std::time::Duration::from_secs(300))
         .headers(headers);
 
     let request = match to_bytes(body, MAX_REQUEST_BYTES).await {
@@ -178,11 +163,6 @@ pub async fn forward(
                 if !proxy::blocked(key.as_str()) {
                     result.headers_mut().append(key.clone(), value.clone());
                 }
-            }
-            if sse && !result.headers().contains_key("x-accel-buffering") {
-                result
-                    .headers_mut()
-                    .insert("x-accel-buffering", "no".parse().unwrap());
             }
             result
                 .headers_mut()
@@ -222,6 +202,7 @@ mod tests {
         assert!(!owner_session(&Method::HEAD, "/me/engines"));
         assert!(!owner_session(&Method::GET, "/me"));
         assert!(!owner_session(&Method::GET, "/engines/e1/heartbeat"));
+        assert!(!owner_session(&Method::GET, "/logs/stream"));
 
         assert!(engine_bearer(&Method::POST, "/engines/e1/heartbeat"));
         assert!(engine_bearer(&Method::POST, "/engines/e1/disconnect"));
@@ -236,10 +217,7 @@ mod tests {
             &Method::POST,
             "/engines/e1/commands//result"
         ));
-
-        assert!(administrator(&Method::GET, "/logs/stream"));
-        assert!(!administrator(&Method::POST, "/logs/stream"));
-        assert!(!administrator(&Method::GET, "/health"));
+        assert!(!engine_bearer(&Method::GET, "/logs/stream"));
     }
 
     #[test]

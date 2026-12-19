@@ -1659,6 +1659,156 @@ def rust_cortex(repo):
  return new,old
 
 
+def rust_autodroid(repo):
+ if not (repo/'lib/presentation/mod.rs').exists():return
+ def envelope(data_schema, code_const=None):
+  msg_props={
+   'code':{'type':'string',**({'const':code_const} if code_const else {})},
+   'text':{'type':'string'},
+   'details':{'anyOf':[{'type':'object','additionalProperties':True},{'type':'null'}]},
+  }
+  return {
+   'type':'object',
+   'required':['message','data'],
+   'properties':{
+    'message':{'type':'object','required':['code','text'],'properties':msg_props},
+    'data':data_schema,
+   },
+  }
+ components['AutodroidErrorEnvelope']=envelope({'type':'null'})
+ components['AutodroidHealthData']={
+  'type':'object',
+  'required':['app_id','service','status','environment'],
+  'properties':{
+   'app_id':{'type':'string','const':'autodroid'},
+   'service':{'type':'string','const':'cloud'},
+   'status':{'type':'string','example':'ok'},
+   'environment':{'type':'string','example':'production'},
+  },
+ }
+ components['AutodroidStorageComponentStatus']={
+  'type':'object',
+  'required':['backend','target','status'],
+  'properties':{
+   'backend':{'type':'string'},
+   'target':{'type':'string'},
+   'status':{'type':'string'},
+  },
+ }
+ components['AutodroidStorageReadiness']={
+  'type':'object',
+  'required':['primary'],
+  'properties':{
+   'primary':{'$ref':'#/components/schemas/AutodroidStorageComponentStatus'},
+   'couchdb':{'anyOf':[{'$ref':'#/components/schemas/AutodroidStorageComponentStatus'},{'type':'null'}]},
+  },
+ }
+ components['AutodroidReadyData']={
+  'type':'object',
+  'required':['app_id','service','status','storage'],
+  'properties':{
+   'app_id':{'type':'string','const':'autodroid'},
+   'service':{'type':'string','const':'cloud'},
+   'status':{'type':'string','example':'ready'},
+   'storage':{'$ref':'#/components/schemas/AutodroidStorageReadiness'},
+  },
+ }
+ components['AutodroidVersionData']={
+  'type':'object',
+  'required':['app_id','service','version','deployed_at'],
+  'properties':{
+   'app_id':{'type':'string','const':'autodroid'},
+   'service':{'type':'string','const':'cloud'},
+   'version':{'type':'string'},
+   'deployed_at':{'type':'string','format':'date-time','description':'Deployment timestamp formatted in ICT (UTC+07:00).'},
+  },
+ }
+ components['AutodroidGenericData']={'type':'object','additionalProperties':True}
+ components['AutodroidGenericList']={'type':'array','items':{'type':'object','additionalProperties':True}}
+ err_ref={'$ref':'#/components/schemas/AutodroidErrorEnvelope'}
+ def json_resp(desc,schema):
+  return {'description':desc,'content':{'application/json':{'schema':schema}}}
+ def owner_responses(status='200',ok_desc='Successful AutoDroid response.',list_data=False):
+  data_ref={'$ref':'#/components/schemas/AutodroidGenericList' if list_data else 'AutodroidGenericData'}
+  return {
+   status:json_resp(ok_desc,envelope(data_ref)),
+   '401':json_resp('Authentication required. Provide a valid Asodya session cookie.',err_ref),
+   '403':json_resp('Caller does not own this engine or CSRF validation failed.',err_ref),
+   '404':json_resp('Requested resource was not found.',err_ref),
+   '422':json_resp('Request validation failed.',err_ref),
+  }
+ def engine_responses(ok_desc='Engine transport request accepted.'):
+  return {
+   '200':json_resp(ok_desc,envelope({'$ref':'#/components/schemas/AutodroidGenericData'})),
+   '401':json_resp('Missing, invalid, or revoked engine bearer token.',err_ref),
+   '404':json_resp('Engine or command was not found.',err_ref),
+   '422':json_resp('Request validation failed.',err_ref),
+  }
+ obj_body={'required':True,'content':{'application/json':{'schema':{'type':'object','additionalProperties':True}}}}
+ base_src='autodroid/lib/presentation/api/mod.rs'
+ gw_src='api_for_apps/src/presentation/autodroid.rs'
+
+ operation('autodroid','/health','get','Check AutoDroid cloud health','Read-only liveness check for the AutoDroid v2 cloud service. Returns a Rule 28 Option 2 envelope.',[],None,{
+  '200':json_resp('AutoDroid cloud is healthy.',envelope({'$ref':'#/components/schemas/AutodroidHealthData'},'health_ok')),
+ },base_src)
+ operation('autodroid','/ready','get','Check AutoDroid cloud readiness','Read-only readiness check verifying AutoDroid cloud storage backends. Returns HTTP 503 when storage is unavailable.',[],None,{
+  '200':json_resp('AutoDroid cloud storage is ready.',envelope({'$ref':'#/components/schemas/AutodroidReadyData'},'service_ready')),
+  '503':json_resp('AutoDroid cloud storage is not ready.',err_ref),
+ },base_src)
+ operation('autodroid','/version','get','Read running AutoDroid cloud version','Read-only running version and ICT (UTC+07:00) deployment timestamp without querying the database.',[],None,{
+  '200':json_resp('AutoDroid cloud version retrieved.',envelope({'$ref':'#/components/schemas/AutodroidVersionData'},'version_retrieved')),
+ },base_src)
+ operation('autodroid','/logs/stream','get','Stream AutoDroid cloud logs','Administrator-only Server-Sent Events stream proxied from the AutoDroid v2 cloud service. Requires administrator access and rechecks authorization periodically.',[{'name':'limit','in':'query','required':False,'schema':{'type':'integer','minimum':0,'maximum':256},'description':'Optional replay line count (default 50, max 256).'}],None,{
+  '200':{'description':'Live SSE log stream.','content':{'text/event-stream':{'schema':{'type':'string'},'example':'event: log\ndata: {"timestamp":"2026-12-19T14:00:00Z","level":"INFO","app":"autodroid","module":"cloud","message":"ready"}\n\n'}}},
+  '403':json_resp('Administrator access required.',err_ref),
+  '503':json_resp('Log source unavailable.',err_ref),
+ },base_src)
+
+ owner_routes=[
+  ('post','/me/engines/enroll','Enroll an AutoDroid engine','Enroll a local AutoDroid engine under the authenticated Asodya account and issue engine transport credentials.',obj_body,'201','Engine enrolled.',False),
+  ('get','/me/engines','List owned engines','List AutoDroid engines enrolled under the authenticated Asodya account.',None,'200','Owned engines retrieved.',True),
+  ('get','/me/engines/{engine_id}','Get owned engine details','Read status and metadata for an AutoDroid engine owned by the authenticated account.',None,'200','Engine details retrieved.',False),
+  ('delete','/me/engines/{engine_id}','Revoke and delete owned engine','Revoke an enrolled AutoDroid engine and remove its binding from the authenticated account.',None,'200','Engine deleted.',False),
+  ('post','/me/engines/{engine_id}/disconnect','Request engine disconnect','Disconnect an enrolled AutoDroid engine owned by the authenticated account.',None,'200','Engine disconnect requested.',False),
+  ('get','/me/engines/{engine_id}/stats','Get engine statistics','Read execution and device summary statistics for an owned AutoDroid engine.',None,'200','Engine statistics retrieved.',False),
+  ('get','/me/engines/{engine_id}/devices','List engine devices','List Android devices reported by an owned AutoDroid engine.',None,'200','Engine devices retrieved.',True),
+  ('put','/me/engines/{engine_id}/allocation-policy','Update device allocation policy','Replace the device allocation policy used when dispatching runs on an owned AutoDroid engine.',obj_body,'200','Allocation policy updated.',False),
+  ('get','/me/engines/{engine_id}/device-groups','List device groups','List device groups defined for an owned AutoDroid engine.',None,'200','Device groups retrieved.',True),
+  ('post','/me/engines/{engine_id}/device-groups','Create device group','Create a device group on an owned AutoDroid engine.',obj_body,'201','Device group created.',False),
+  ('patch','/me/engines/{engine_id}/device-groups/{group_id}','Update device group','Update name or metadata for a device group on an owned AutoDroid engine.',obj_body,'200','Device group updated.',False),
+  ('delete','/me/engines/{engine_id}/device-groups/{group_id}','Delete device group','Delete a device group on an owned AutoDroid engine.',None,'200','Device group deleted.',False),
+  ('post','/me/engines/{engine_id}/device-groups/{group_id}/members/{device_id}','Add device group member','Assign a device to a device group on an owned AutoDroid engine.',None,'200','Device added to group.',False),
+  ('delete','/me/engines/{engine_id}/device-groups/{group_id}/members/{device_id}','Remove device group member','Remove a device from a device group on an owned AutoDroid engine.',None,'200','Device removed from group.',False),
+  ('get','/me/engines/{engine_id}/runs','List engine runs','List automation runs queued or executed by an owned AutoDroid engine.',None,'200','Engine runs retrieved.',True),
+  ('post','/me/engines/{engine_id}/runs','Create engine run','Queue a new automation run on an owned AutoDroid engine.',obj_body,'201','Engine run created.',False),
+  ('get','/me/engines/{engine_id}/runs/{run_id}','Get engine run details','Read status, progress, and events for an automation run on an owned AutoDroid engine.',None,'200','Engine run retrieved.',False),
+  ('post','/me/engines/{engine_id}/runs/{run_id}/pause','Pause engine run','Pause an active automation run on an owned AutoDroid engine.',None,'200','Run pause requested.',False),
+  ('post','/me/engines/{engine_id}/runs/{run_id}/resume','Resume engine run','Resume a paused automation run on an owned AutoDroid engine.',None,'200','Run resume requested.',False),
+  ('post','/me/engines/{engine_id}/runs/{run_id}/cancel','Cancel engine run','Cancel a queued or running automation run on an owned AutoDroid engine.',None,'200','Run cancellation requested.',False),
+  ('post','/me/engines/{engine_id}/runs/{run_id}/force-stop','Force-stop engine run','Immediately force-stop an automation run on an owned AutoDroid engine.',None,'200','Run force-stop requested.',False),
+  ('post','/me/engines/{engine_id}/queue/stop','Stop engine queue','Stop dispatching queued runs on an owned AutoDroid engine.',None,'200','Engine queue stop requested.',False),
+  ('post','/me/engines/{engine_id}/queue/resume','Resume engine queue','Resume dispatching queued runs on an owned AutoDroid engine.',None,'200','Engine queue resume requested.',False),
+  ('get','/me/engines/{engine_id}/decisions','List pending decisions','List pending human-in-the-loop decisions for an owned AutoDroid engine.',None,'200','Pending decisions retrieved.',True),
+  ('post','/me/engines/{engine_id}/runs/{run_id}/decisions/{decision_id}/answer','Answer pending decision','Submit an owner answer for a pending decision on an owned AutoDroid engine run.',obj_body,'200','Decision answer recorded.',False),
+ ]
+ for method,path,summary,desc,body,ok_code,ok_desc,is_list in owner_routes:
+  operation('autodroid',path,method,summary,desc,[],body,owner_responses(ok_code,ok_desc,is_list),gw_src)
+
+ engine_routes=[
+  ('post','/engines/{engine_id}/heartbeat','Send engine heartbeat','Report enrolled engine liveness, device inventory, and receive pending commands. Requires Authorization: Bearer <engine_token>; gateway strips client identity headers and forwards Authorization directly to autodroid-cloud.',obj_body,'Engine heartbeat accepted.'),
+  ('post','/engines/{engine_id}/commands/{command_id}/result','Submit command result','Submit execution result for a command dispatched to an enrolled engine. Requires Authorization: Bearer <engine_token>; gateway strips client identity headers and forwards Authorization directly to autodroid-cloud.',obj_body,'Command result accepted.'),
+  ('post','/engines/{engine_id}/disconnect','Notify engine disconnect','Notify AutoDroid cloud that an enrolled engine is disconnecting cleanly. Requires Authorization: Bearer <engine_token>; gateway strips client identity headers and forwards Authorization directly to autodroid-cloud.',obj_body,'Engine disconnect recorded.'),
+ ]
+ for method,path,summary,desc,body,ok_desc in engine_routes:
+  operation('autodroid',path,method,summary,desc,[],body,engine_responses(ok_desc),gw_src)
+  full='/apps/autodroid/v1'+path
+  op=operations[full][method]
+  op['security']=[{'EngineBearer':[]}]
+  op['x-access-level']='engine'
+  op['parameters']=[p for p in op['parameters'] if p.get('name')!='X-CSRF-Token']
+  op['description']=f"{summary}. This operation belongs to autodroid. Send requests through the Asodya gateway at the path shown here. Provide a non-empty Authorization: Bearer <engine_token> header. The gateway strips forged identity headers and forwards Authorization directly to autodroid-cloud for verification.\n\n{desc}"
+  op['x-codeSamples']=[{'lang':'Shell','label':'cURL','source':f"curl --request POST 'https://api.asodya.com{full}' \\\n  --header \"Authorization: Bearer <engine_token>\" \\\n  --header \"Content-Type: application/json\" \\\n  --data '{{}}'"}]
+
 registry=json.loads((ROOT/'src/core/apps.json').read_text())
 for app,folder in [('gateway','api_for_apps')]+[(app,v['source']) for app,v in registry.items() if v['language']=='python']:
  repo=a.workspace/folder
@@ -1668,6 +1818,7 @@ for app,folder in [('gateway','api_for_apps')]+[(app,v['source']) for app,v in r
  else:gaps.append({'app':app,'gaps':['Source repository not available']})
 rust_reports(a.workspace/'reports')
 rust_annotations(a.workspace/'annotations_api')
+rust_autodroid(a.workspace/'autodroid')
 rust_certifications(a.workspace/'certifications_api')
 cortex_new,cortex_old=rust_cortex(a.workspace/'cortex_api')
 
@@ -1774,7 +1925,7 @@ CENTRAL_OUT=pathlib.Path(__file__).resolve().parents[1]/'src/presentation/assets
 previous=json.loads(OUT.read_text()) if OUT.exists() else json.loads(CENTRAL_OUT.read_text()) if CENTRAL_OUT.exists() else {}
 for app,entry in registry.items():
  repo=a.workspace/entry['source']
- if not repo.exists() or entry['language']=='rust' and not (repo/('src/presentation' if app=='cortex' else 'lib/presentation/mod.rs' if app in ('annotations','certifications') else 'engine/src/presentation/api/server.rs')).exists():
+ if not repo.exists() or entry['language']=='rust' and not (repo/('src/presentation' if app=='cortex' else 'lib/presentation/mod.rs' if app in ('annotations','autodroid','certifications') else 'engine/src/presentation/api/server.rs')).exists():
   for path,ms in previous.get('paths',{}).items():
    for method,op in ms.items():
     if op.get('tags')==[app]:operations.setdefault(path,{})[method]=op
@@ -1825,7 +1976,7 @@ while pending:
 for name in cortex_new|cortex_old:
  if name not in used:components.pop(name,None)
 gaps=[g for g in gaps if g.get('path') not in operations or operations[g['path']].get(g.get('method',''),{}).get('x-discovery-gaps')]
-result={'openapi':'3.1.0','info':{'title':'Asodya Application Gateway API','version':__import__('tomllib').loads((ROOT/'Cargo.toml').read_text())['package']['version'],'description':'Central English documentation for authentication, support, telemetry and every registered application. Documentation is public. Operation permissions remain enforced. All contracts and explanatory content are owned by api_for_apps. Source discovery never fetches downstream OpenAPI documents. Backends receive x-display-name only when account identity is attached and a first or last name exists. The value joins nonblank stored first and last names with one space and percent-encodes their UTF-8 bytes. Decode once with a UTF-8 percent decoder, not a form decoder. Client-sent copies are removed on all proxy routes. No route or setting is added.'},'servers':[{'url':'https://api.asodya.com'}],'paths':dict(sorted(operations.items())),'components':{'schemas':components,'securitySchemes':{'SessionCookie':{'type':'apiKey','in':'cookie','name':'sid'},'AdminKey':{'type':'apiKey','in':'header','name':'Authorization'}}},'x-discovery-gaps':gaps}
+result={'openapi':'3.1.0','info':{'title':'Asodya Application Gateway API','version':__import__('tomllib').loads((ROOT/'Cargo.toml').read_text())['package']['version'],'description':'Central English documentation for authentication, support, telemetry and every registered application. Documentation is public. Operation permissions remain enforced. All contracts and explanatory content are owned by api_for_apps. Source discovery never fetches downstream OpenAPI documents. Backends receive x-display-name only when account identity is attached and a first or last name exists. The value joins nonblank stored first and last names with one space and percent-encodes their UTF-8 bytes. Decode once with a UTF-8 percent decoder, not a form decoder. Client-sent copies are removed on all proxy routes. No route or setting is added.'},'servers':[{'url':'https://api.asodya.com'}],'paths':dict(sorted(operations.items())),'components':{'schemas':components,'securitySchemes':{'SessionCookie':{'type':'apiKey','in':'cookie','name':'sid'},'AdminKey':{'type':'apiKey','in':'header','name':'Authorization'},'EngineBearer':{'type':'http','scheme':'bearer','bearerFormat':'opaque'}}},'x-discovery-gaps':gaps}
 if a.path_prefix:
  import copy
  selected=lambda path:any(path.startswith(prefix) for prefix in a.path_prefix)
@@ -1844,6 +1995,7 @@ if a.path_prefix:
  for name in sorted(required):
   if name in result['components']['schemas']:
    scoped.setdefault('components',{}).setdefault('schemas',{})[name]=result['components']['schemas'][name]
+ scoped.setdefault('components',{})['securitySchemes']=result['components']['securitySchemes']
  scoped['x-discovery-gaps']=[gap for gap in previous.get('x-discovery-gaps',[]) if not selected(gap.get('path',''))]+[gap for gap in result.get('x-discovery-gaps',[]) if selected(gap.get('path',''))]
  result=scoped
 dangling=check_local_refs(result)

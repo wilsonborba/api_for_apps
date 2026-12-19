@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.13.0] - 2026-12-20
+
+### Added
+
+- Add `build.rs` emitting `API_FOR_APPS_DEPLOYED_AT` (reads env var or generates an ICT UTC+07:00 ISO-8601 timestamp using `std::time::SystemTime` with zero extra dependencies).
+- Add anonymous public `GET /apps/api/v1/version` returning Rule 29 JSON (`message.code: "version_retrieved"`, `message.text: "API gateway version retrieved."`, `data: { app_id: "api_for_apps", version, deployed_at }`) without querying any database.
+- Allow anonymous public `GET /apps/{app}/v1/version` across all registered apps (`certifications`, `cortex`, `domain`, `wilson_borba`, `reports`, `annotations`, `autodroid`) in `src/core/defaults.json` and `src/presentation/annotations.rs`.
+- Document `GET /apps/api/v1/version` in `src/presentation/assets/openapi.json` and add integration test `gateway_and_registered_apps_expose_public_version_endpoints`.
+
 ## [1.12.0] - 2026-12-20
 
 ### Changed

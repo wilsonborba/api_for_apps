@@ -112,3 +112,21 @@ pub fn hello() -> Response {
         verse.clone(),
     )
 }
+
+pub fn version() -> Response {
+    (
+        StatusCode::OK,
+        axum::Json(json!({
+            "message": {
+                "code": "version_retrieved",
+                "text": "API gateway version retrieved."
+            },
+            "data": {
+                "app_id": "api_for_apps",
+                "version": env!("CARGO_PKG_VERSION"),
+                "deployed_at": env!("API_FOR_APPS_DEPLOYED_AT")
+            }
+        })),
+    )
+        .into_response()
+}

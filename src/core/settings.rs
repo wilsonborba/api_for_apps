@@ -57,6 +57,7 @@ impl Settings {
         }
         for key in [
             "PUBLIC_PROXY_ROUTES",
+            "OPTIONAL_AUTH_PROXY_ROUTES",
             "FORCE_AUTH_PROXY_ROUTES",
             "ADMIN_PROTECTED_PROXY_ROUTES",
             "APP_EXCHANGE_ORIGINS",

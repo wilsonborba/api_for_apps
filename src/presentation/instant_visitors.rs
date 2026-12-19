@@ -58,7 +58,7 @@ pub async fn read(s: &State, code: &str, query: Option<&str>, identity: HeaderMa
     let result = s
         .client
         .get(format!(
-            "{}/me/instant/{code}/manager",
+            "{}/instant/{code}/manager",
             base.trim_end_matches('/')
         ))
         .headers(identity)

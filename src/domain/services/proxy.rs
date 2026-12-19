@@ -53,7 +53,7 @@ pub async fn forward(
     let user_reports_job = app == "reports"
         && percent_encoding::percent_decode_str(suffix)
             .decode_utf8_lossy()
-            .starts_with("/me/render_jobs");
+            .starts_with("/render_jobs");
     let mut headers = HeaderMap::new();
     for (k, v) in h {
         if !(blocked(k.as_str()) || user_reports_job && k.as_str() == "x-reports-service-key") {

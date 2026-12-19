@@ -237,6 +237,10 @@ pub fn refresh(mut spec: Value, workspace: &Path) -> Value {
                 .unwrap_or(&file)
                 .to_string_lossy()
                 .to_string();
+            // AutoDroid exposes only cloud_routes.rs through the gateway; skip local engine routers.
+            if app == "autodroid" && relative != "autodroid/lib/presentation/api/cloud_routes.rs" {
+                continue;
+            }
             scanned.insert(relative.clone());
             let routes = if entry["language"] == "rust" {
                 rust_routes(&text)

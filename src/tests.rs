@@ -8016,3 +8016,320 @@ async fn fixed_release_routes_are_public_exact_and_keep_existing_cors() {
         assert_eq!(response.headers()["allow"], "GET, HEAD");
     }
 }
+
+#[tokio::test]
+async fn autodroid_gateway_boundaries_and_openapi() {
+    use axum::http::HeaderMap;
+    use axum::routing::{any, get};
+
+    let upstream = axum::Router::new()
+        .route(
+            "/logs/stream",
+            get(|| async {
+                axum::response::Response::builder()
+                    .status(200)
+                    .header("content-type", "text/event-stream")
+                    .body(Body::from(
+                        "data: {\"level\":\"INFO\",\"app\":\"autodroid\"}\n\n",
+                    ))
+                    .unwrap()
+            }),
+        )
+        .fallback(any(
+            |method: axum::http::Method, uri: axum::http::Uri, headers: HeaderMap| async move {
+                let captured = json!({
+                    "method": method.as_str(),
+                    "path": uri.path(),
+                    "x_uuid": headers.get("x-uuid").and_then(|v| v.to_str().ok()),
+                    "x_access_level": headers.get("x-access-level").and_then(|v| v.to_str().ok()),
+                    "x_display_name": headers.get("x-display-name").and_then(|v| v.to_str().ok()),
+                    "authorization": headers.get("authorization").and_then(|v| v.to_str().ok()),
+                    "cookie": headers.get("cookie").and_then(|v| v.to_str().ok()),
+                });
+                axum::Json(json!({
+                    "message": { "code": "ok", "text": "echoed" },
+                    "data": captured
+                }))
+            },
+        ));
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let server = tokio::spawn(async move { axum::serve(listener, upstream).await.unwrap() });
+
+    let mut s = state().await;
+    assert_eq!(
+        s.settings.target("autodroid").as_deref(),
+        Some("http://localhost:8113")
+    );
+    assert!(s.settings.allowed_app("autodroid"));
+    assert_eq!(
+        s.settings.value("NATIVE_APP_PLATFORMS")["autodroid"],
+        json!(["linux", "macos", "freebsd"])
+    );
+
+    let mut values = (*s.settings.values).clone();
+    values.insert("AUTODROID_UPSTREAM".into(), format!("http://{addr}"));
+    s.settings.values = Arc::new(values);
+
+    // Public read-only routes pass without session and strip forged identity headers.
+    for path in [
+        "/apps/autodroid/v1/health",
+        "/apps/autodroid/v1/ready",
+        "/apps/autodroid/v1/version",
+    ] {
+        let (status, body) = call(
+            s.clone(),
+            "GET",
+            path,
+            json!({}),
+            &[("x-uuid", "forged-user"), ("x-access-level", "1")],
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{path}: {body}");
+        assert!(body["data"]["x_uuid"].is_null());
+        assert!(body["data"]["x_access_level"].is_null());
+    }
+
+    // Wrong method on public route returns 404.
+    assert_eq!(
+        call(
+            s.clone(),
+            "POST",
+            "/apps/autodroid/v1/health",
+            json!({}),
+            &[]
+        )
+        .await
+        .0,
+        StatusCode::NOT_FOUND
+    );
+
+    // /me/* returns 401 without session and rejects forged x-uuid.
+    assert_eq!(
+        call(
+            s.clone(),
+            "GET",
+            "/apps/autodroid/v1/me/engines",
+            json!({}),
+            &[("x-uuid", "forged-owner")]
+        )
+        .await
+        .0,
+        StatusCode::UNAUTHORIZED
+    );
+
+    // /me/* with valid session injects verified x-uuid and strips forged headers.
+    s.db.insert(
+        "defaultdb_user",
+        &json!({
+            "id": 701,
+            "uuid_id": "real-owner-uuid",
+            "email": "owner@example.test",
+            "first_name": "Ada",
+            "last_name": "Lovelace",
+            "access_level": 3,
+            "is_active": true
+        }),
+    )
+    .await
+    .unwrap();
+    s.cache
+        .set(
+            "exchange_auth_app:owner-sid",
+            json!({
+                "user_id": 701,
+                "user_uuid_id": "real-owner-uuid",
+                "access_level": 3,
+                "csrf_token": "owner-csrf"
+            }),
+            60,
+            false,
+        )
+        .await
+        .unwrap();
+
+    let (status, body) = call(
+        s.clone(),
+        "GET",
+        "/apps/autodroid/v1/me/engines",
+        json!({}),
+        &[
+            ("cookie", "sid=owner-sid"),
+            ("x-uuid", "forged-owner"),
+            ("x-display-name", "Forged%20User"),
+            ("authorization", "Bearer forged"),
+        ],
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["data"]["x_uuid"], "real-owner-uuid");
+    assert_eq!(body["data"]["x_display_name"], "Ada%20Lovelace");
+    assert!(body["data"]["authorization"].is_null());
+    assert!(body["data"]["cookie"].is_null());
+
+    // /me/* mutation requires CSRF token.
+    assert_eq!(
+        call(
+            s.clone(),
+            "POST",
+            "/apps/autodroid/v1/me/engines/enroll",
+            json!({}),
+            &[("cookie", "sid=owner-sid; csrf=owner-csrf")]
+        )
+        .await
+        .0,
+        StatusCode::UNAUTHORIZED
+    );
+    let (status, body) = call(
+        s.clone(),
+        "POST",
+        "/apps/autodroid/v1/me/engines/enroll",
+        json!({}),
+        &[
+            ("cookie", "sid=owner-sid; csrf=owner-csrf"),
+            ("x-csrf-token", "owner-csrf"),
+            ("x-uuid", "forged-owner"),
+        ],
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["data"]["x_uuid"], "real-owner-uuid");
+
+    // /engines/* requires non-empty Bearer token and strips forged identity headers.
+    for path in [
+        "/apps/autodroid/v1/engines/eng-1/heartbeat",
+        "/apps/autodroid/v1/engines/eng-1/commands/cmd-1/result",
+        "/apps/autodroid/v1/engines/eng-1/disconnect",
+    ] {
+        assert_eq!(
+            call(s.clone(), "POST", path, json!({}), &[]).await.0,
+            StatusCode::UNAUTHORIZED,
+            "missing auth must be 401 on {path}"
+        );
+        assert_eq!(
+            call(
+                s.clone(),
+                "POST",
+                path,
+                json!({}),
+                &[("authorization", "Bearer   ")]
+            )
+            .await
+            .0,
+            StatusCode::UNAUTHORIZED,
+            "empty bearer must be 401 on {path}"
+        );
+        let (status, body) = call(
+            s.clone(),
+            "POST",
+            path,
+            json!({}),
+            &[
+                ("authorization", "Bearer engine-secret-token"),
+                ("x-uuid", "forged-uuid"),
+                ("x-access-level", "1"),
+                ("x-display-name", "Forged"),
+                ("cookie", "sid=owner-sid"),
+            ],
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{path}: {body}");
+        assert_eq!(body["data"]["authorization"], "Bearer engine-secret-token");
+        assert!(body["data"]["x_uuid"].is_null());
+        assert!(body["data"]["x_access_level"].is_null());
+        assert!(body["data"]["x_display_name"].is_null());
+        assert!(body["data"]["cookie"].is_null());
+    }
+
+    // /logs/stream requires admin access.
+    assert_eq!(
+        call(
+            s.clone(),
+            "GET",
+            "/apps/autodroid/v1/logs/stream",
+            json!({}),
+            &[]
+        )
+        .await
+        .0,
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(
+        call(
+            s.clone(),
+            "GET",
+            "/apps/autodroid/v1/logs/stream",
+            json!({}),
+            &[("cookie", "sid=owner-sid")]
+        )
+        .await
+        .0,
+        StatusCode::FORBIDDEN
+    );
+    s.cache
+        .set(
+            "exchange_auth_app:admin-sid",
+            json!({"user_uuid_id":"admin-uuid","access_level":1,"csrf_token":"admin-csrf"}),
+            60,
+            false,
+        )
+        .await
+        .unwrap();
+    let req = Request::builder()
+        .method("GET")
+        .uri("/apps/autodroid/v1/logs/stream")
+        .header("cookie", "sid=admin-sid")
+        .extension(ConnectInfo(
+            "127.0.0.1:5000".parse::<std::net::SocketAddr>().unwrap(),
+        ))
+        .body(Body::empty())
+        .unwrap();
+    let resp = presentation::router(s.clone()).oneshot(req).await.unwrap();
+    assert_eq!(resp.status(), StatusCode::OK);
+    assert!(
+        resp.headers()["content-type"]
+            .to_str()
+            .unwrap()
+            .starts_with("text/event-stream")
+    );
+    drop(resp);
+
+    // Unknown and traversal routes return 404.
+    for path in [
+        "/apps/autodroid/v1/unknown",
+        "/apps/autodroid/v1/admin/secret",
+        "/apps/autodroid/v1/me/../health",
+        "/apps/autodroid/v1/me/%2e%2e/health",
+        "/apps/autodroid/v1//health",
+        "/apps/autodroid/v1/engines/eng-1/unknown",
+    ] {
+        assert_eq!(
+            call(s.clone(), "GET", path, json!({}), &[]).await.0,
+            StatusCode::NOT_FOUND,
+            "expected 404 for {path}"
+        );
+    }
+
+    // OpenAPI spec contains autodroid routes and EngineBearer scheme.
+    let spec: Value =
+        serde_json::from_str(include_str!("presentation/assets/openapi.json")).unwrap();
+    for path in [
+        "/apps/autodroid/v1/health",
+        "/apps/autodroid/v1/ready",
+        "/apps/autodroid/v1/version",
+        "/apps/autodroid/v1/logs/stream",
+        "/apps/autodroid/v1/me/engines",
+        "/apps/autodroid/v1/me/engines/enroll",
+        "/apps/autodroid/v1/engines/{engine_id}/heartbeat",
+        "/apps/autodroid/v1/engines/{engine_id}/commands/{command_id}/result",
+        "/apps/autodroid/v1/engines/{engine_id}/disconnect",
+    ] {
+        assert!(
+            spec["paths"][path].is_object(),
+            "missing openapi path {path}"
+        );
+    }
+    assert!(spec["components"]["securitySchemes"]["EngineBearer"].is_object());
+
+    server.abort();
+}

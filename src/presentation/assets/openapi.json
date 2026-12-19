@@ -25398,7 +25398,7 @@
   "info": {
     "description": "Central English documentation for authentication, support, telemetry and every registered application. Documentation is public. Operation permissions remain enforced. All contracts and explanatory content are owned by api_for_apps. Source discovery never fetches downstream OpenAPI documents. Backends receive x-display-name only when account identity is attached and a first or last name exists. The value joins nonblank stored first and last names with one space and percent-encodes their UTF-8 bytes. Decode once with a UTF-8 percent decoder, not a form decoder. Client-sent copies are removed on all proxy routes. No route or setting is added.",
     "title": "Asodya Application Gateway API",
-    "version": "1.12.0"
+    "version": "1.13.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -35205,6 +35205,75 @@
         "tags": [
           "gateway"
         ]
+      }
+    },
+    "/apps/api/v1/version": {
+      "get": {
+        "description": "Read-only running API gateway package version and ICT (UTC+07:00) deployment timestamp without querying the database.",
+        "operationId": "gateway_get_version",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "properties": {
+                        "app_id": {
+                          "const": "api_for_apps",
+                          "type": "string"
+                        },
+                        "deployed_at": {
+                          "format": "date-time",
+                          "type": "string"
+                        },
+                        "version": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "app_id",
+                        "version",
+                        "deployed_at"
+                      ],
+                      "type": "object"
+                    },
+                    "message": {
+                      "properties": {
+                        "code": {
+                          "const": "version_retrieved",
+                          "type": "string"
+                        },
+                        "text": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "text"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "message",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Running gateway version metadata."
+          }
+        },
+        "security": [],
+        "summary": "Read running API gateway version",
+        "tags": [
+          "gateway"
+        ],
+        "x-access-level": "public",
+        "x-source": "api_for_apps/src/presentation/docs.rs"
       }
     },
     "/apps/api/v1/waitlist": {

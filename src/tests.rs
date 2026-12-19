@@ -8016,6 +8016,47 @@ async fn cortex_version_is_an_exact_read_only_public_route() {
 }
 
 #[tokio::test]
+async fn gateway_and_registered_apps_expose_public_version_endpoints() {
+    let s = state().await;
+    let (status, body) = call(s.clone(), "GET", "/apps/api/v1/version", json!({}), &[]).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["message"]["code"], "version_retrieved");
+    assert_eq!(body["message"]["text"], "API gateway version retrieved.");
+    assert_eq!(body["data"]["app_id"], "api_for_apps");
+    assert_eq!(body["data"]["version"], env!("CARGO_PKG_VERSION"));
+    let deployed = body["data"]["deployed_at"].as_str().unwrap();
+    assert!(
+        deployed.ends_with("+07:00"),
+        "unexpected deployed_at: {deployed}"
+    );
+
+    for app in [
+        "certifications",
+        "cortex",
+        "domain",
+        "wilson_borba",
+        "reports",
+        "annotations",
+        "autodroid",
+    ] {
+        assert!(
+            s.settings
+                .matches("PUBLIC_PROXY_ROUTES", app, "GET", "/version"),
+            "{app} GET /version must be public"
+        );
+        assert!(
+            !s.settings
+                .matches("FORCE_AUTH_PROXY_ROUTES", app, "GET", "/version"),
+            "{app} GET /version must not require auth"
+        );
+    }
+
+    let spec: Value =
+        serde_json::from_str(include_str!("presentation/assets/openapi.json")).unwrap();
+    assert!(spec["paths"]["/apps/api/v1/version"]["get"].is_object());
+}
+
+#[tokio::test]
 async fn dynamic_cortex_release_routes_and_backend_proxied_apple_downloads() {
     use axum::{Router, routing::any};
 

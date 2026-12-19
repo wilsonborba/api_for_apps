@@ -221,6 +221,9 @@ async fn handle(
     if matches!(path, "/apps/api/v1/hello_apps" | "/user/v1/hello_user") && m == Method::GET {
         return docs::hello();
     }
+    if path == "/apps/api/v1/version" && m == Method::GET {
+        return docs::version();
+    }
     if path.starts_with("/user/") || path == "/apps/api/v1/exchange" {
         return auth_routes::handle(s, m, path, q, h, b, ip).await;
     }

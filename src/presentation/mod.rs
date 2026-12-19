@@ -1,5 +1,6 @@
 mod annotations;
 pub mod auth_routes;
+mod autodroid;
 pub mod docs;
 mod instant_visitors;
 pub mod logs;
@@ -111,6 +112,8 @@ async fn dispatch(
         telemetry::dispatch(&s, &method, &path, query.as_deref(), &h, body, addr.ip()).await
     } else if let Some(suffix) = path.strip_prefix("/apps/annotations/v1") {
         annotations::forward(&s, &method, suffix, query.as_deref(), &h, body, addr.ip()).await
+    } else if let Some(suffix) = path.strip_prefix("/apps/autodroid/v1") {
+        autodroid::forward(&s, &method, suffix, query.as_deref(), &h, body, addr.ip()).await
     } else {
         let bytes = match to_bytes(body, usize::MAX).await {
             Ok(v) => v,

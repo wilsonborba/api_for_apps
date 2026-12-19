@@ -1,129 +1,141 @@
-//! Finite public release files. Caller-controlled URLs and credentials never enter
-//! this transport; unsigned/manual files remain separate from official channels.
+//! Dynamic public release files resolved from GitHub Releases.
+//! No version, tag, size, or SHA-256 values are hardcoded. Caller-controlled URLs
+//! and credentials never enter this transport; Certifications and Annotations
+//! downloads proxy directly to their backend services.
 use axum::{
     body::{Body, Bytes},
     http::{HeaderMap, Method, StatusCode},
     response::Response,
 };
 use futures_util::StreamExt;
+use serde::Deserialize;
 use sha2::{Digest, Sha256};
-use std::{sync::OnceLock, time::Duration};
-use tokio::sync::{OnceCell, Semaphore};
+use std::{
+    collections::HashMap,
+    sync::{Arc, OnceLock},
+    time::{Duration, Instant},
+};
+use tokio::sync::{RwLock, Semaphore};
+
+const RELEASES_TTL: Duration = Duration::from_secs(300);
+const MAX_ASSET_BYTES: usize = 64 * 1024 * 1024;
+const MAX_SHA256SUMS_BYTES: usize = 64 * 1024;
 
 #[derive(Clone, Copy)]
-struct Asset {
+struct RouteSpec {
     path: &'static str,
     repository: &'static str,
-    tag: &'static str,
-    filename: &'static str,
-    size: usize,
-    sha256: &'static str,
+    filename_prefix: &'static str,
+    filename_suffix: &'static str,
+    content_type: &'static str,
 }
 
-const ASSETS: &[Asset] = &[
-    Asset {
-        path: "/apps/certifications/v1/downloads/ios/manual.ipa",
-        repository: "certifications",
-        tag: "v2.4.0",
-        filename: "certifications-2.4.0-ios-universal-manual.ipa",
-        size: 15_631_124,
-        sha256: "e99aaeec8601f4983ca239deca365b35cb407ba9bf112c8687367170b7932d7f",
-    },
-    Asset {
-        path: "/apps/certifications/v1/downloads/macos/development.zip",
-        repository: "certifications",
-        tag: "v2.4.0",
-        filename: "certifications-2.4.0-macos-universal-development.zip",
-        size: 27_980_852,
-        sha256: "0f60355ffbec37c4cad7cd1cf5e12c459d64b2f9e4129bf2495f7a683851089b",
-    },
-    Asset {
+const ROUTES: &[RouteSpec] = &[
+    RouteSpec {
         path: "/apps/cortex/v1/downloads/ios/manual.ipa",
         repository: "cortex",
-        tag: "v2.9.1",
-        filename: "cortex-2.9.1-ios-manual.ipa",
-        size: 12_074_353,
-        sha256: "826ad3b428351507702ef5539c11ba8b2a62d9f4710a13b705739e76b65e4bde",
+        filename_prefix: "cortex-",
+        filename_suffix: "-ios-manual.ipa",
+        content_type: "application/octet-stream",
     },
-    Asset {
+    RouteSpec {
         path: "/apps/cortex/v1/downloads/macos/development.zip",
         repository: "cortex",
-        tag: "v2.9.1",
-        filename: "cortex-2.9.1-macos-universal-development.zip",
-        size: 24_420_388,
-        sha256: "b156cb23388d0b359fe5c931086ca52221690cb204aeca7752c1aa2f01abd680",
+        filename_prefix: "cortex-",
+        filename_suffix: "-macos-universal-development.zip",
+        content_type: "application/zip",
     },
-    Asset {
-        path: "/apps/annotations/v1/downloads/macos/development.zip",
-        repository: "annotations",
-        tag: "v2.9.2-apple-preview.1",
-        filename: "annotations-2.9.2-macos-universal-development.zip",
-        size: 39_207_230,
-        sha256: "f0f7385fca9df2f14e2b3e66fcbf291f53cb0f4e20a5ead90bd7fafd59f2be01",
-    },
-    Asset {
-        path: "/apps/annotations/v1/downloads/ios/manual.ipa",
-        repository: "annotations",
-        tag: "v2.9.2-apple-preview.1",
-        filename: "annotations-2.9.2-ios-universal-manual.ipa",
-        size: 18_453_942,
-        sha256: "71cca1aeed4eba997817a65833942f6211f16d107a87eb03d98defad0aba55ef",
-    },
-    Asset {
+    RouteSpec {
         path: "/apps/cortex/v1/downloads/cli/linux-arm64/tar.gz",
         repository: "cortex_cli",
-        tag: "v0.13.2",
-        filename: "cortex-v0.13.2-aarch64-unknown-linux-gnu.tar.gz",
-        size: 3_898_070,
-        sha256: "b69213eadc60f1c0fdb2214969c44889f98482406e4b4b59c345122058e2ec05",
+        filename_prefix: "cortex-v",
+        filename_suffix: "-aarch64-unknown-linux-gnu.tar.gz",
+        content_type: "application/gzip",
     },
-    Asset {
+    RouteSpec {
         path: "/apps/cortex/v1/downloads/cli/linux-x64/tar.gz",
         repository: "cortex_cli",
-        tag: "v0.13.2",
-        filename: "cortex-v0.13.2-x86_64-unknown-linux-gnu.tar.gz",
-        size: 4_152_891,
-        sha256: "f362c961615be643c272d62eefcac2ba35df4c2f1458087fcd1d069626fc037b",
+        filename_prefix: "cortex-v",
+        filename_suffix: "-x86_64-unknown-linux-gnu.tar.gz",
+        content_type: "application/gzip",
     },
-    Asset {
+    RouteSpec {
         path: "/apps/cortex/v1/downloads/cli/macos-arm64/tar.gz",
         repository: "cortex_cli",
-        tag: "v0.13.2",
-        filename: "cortex-v0.13.2-aarch64-apple-darwin.tar.gz",
-        size: 3_543_106,
-        sha256: "1c4cd6b703089a1b6a7c0a16d21e4aa27564461fddad0f0233d09f5be6c594b7",
+        filename_prefix: "cortex-v",
+        filename_suffix: "-aarch64-apple-darwin.tar.gz",
+        content_type: "application/gzip",
     },
-    Asset {
+    RouteSpec {
         path: "/apps/cortex/v1/downloads/cli/macos-x64/tar.gz",
         repository: "cortex_cli",
-        tag: "v0.13.2",
-        filename: "cortex-v0.13.2-x86_64-apple-darwin.tar.gz",
-        size: 3_893_303,
-        sha256: "28a297751e2183d37bc8b1621569cbf21a19e8583a7adfcca945251808b630ae",
+        filename_prefix: "cortex-v",
+        filename_suffix: "-x86_64-apple-darwin.tar.gz",
+        content_type: "application/gzip",
     },
-    Asset {
+    RouteSpec {
         path: "/apps/cortex/v1/downloads/cli/android-arm64/tar.gz",
         repository: "cortex_cli",
-        tag: "v0.13.2",
-        filename: "cortex-v0.13.2-aarch64-linux-android.tar.gz",
-        size: 3_022_220,
-        sha256: "c2a46913fcdc5a5373653d7d5e7b35e292e41dc18ad5f5d3a4c0fea384ee2bdd",
+        filename_prefix: "cortex-v",
+        filename_suffix: "-aarch64-linux-android.tar.gz",
+        content_type: "application/gzip",
     },
-    Asset {
+    RouteSpec {
         path: "/apps/cortex/v1/downloads/cli/android-x64/tar.gz",
         repository: "cortex_cli",
-        tag: "v0.13.2",
-        filename: "cortex-v0.13.2-x86_64-linux-android.tar.gz",
-        size: 3_243_430,
-        sha256: "507559d0b4e26de7804c65b8ab7b12617f38ca87b38315f78485a09c6d3f14c3",
+        filename_prefix: "cortex-v",
+        filename_suffix: "-x86_64-linux-android.tar.gz",
+        content_type: "application/gzip",
     },
 ];
 
-static CACHE: OnceLock<Vec<OnceCell<Bytes>>> = OnceLock::new();
+#[derive(Debug, Clone, Deserialize)]
+struct GithubAsset {
+    name: String,
+    size: u64,
+    browser_download_url: String,
+    #[serde(default)]
+    digest: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+struct GithubRelease {
+    #[serde(default)]
+    draft: bool,
+    #[serde(default)]
+    prerelease: bool,
+    #[serde(default)]
+    assets: Vec<GithubAsset>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct ResolvedAsset {
+    filename: String,
+    download_url: String,
+    size: usize,
+    sha256: String,
+    content_type: &'static str,
+}
+
+struct CachedReleases {
+    fetched_at: Instant,
+    releases: Arc<Vec<GithubRelease>>,
+}
+
+static RELEASES_CACHE: OnceLock<RwLock<HashMap<&'static str, CachedReleases>>> = OnceLock::new();
+static BYTES_CACHE: OnceLock<RwLock<HashMap<&'static str, (String, Bytes)>>> = OnceLock::new();
 static TRANSFERS: Semaphore = Semaphore::const_new(2);
 
 pub fn route(path: &str) -> bool {
-    ASSETS.iter().any(|asset| asset.path == path)
+    ROUTES.iter().any(|spec| spec.path == path)
+}
+
+fn releases_cache() -> &'static RwLock<HashMap<&'static str, CachedReleases>> {
+    RELEASES_CACHE.get_or_init(|| RwLock::new(HashMap::new()))
+}
+
+fn bytes_cache() -> &'static RwLock<HashMap<&'static str, (String, Bytes)>> {
+    BYTES_CACHE.get_or_init(|| RwLock::new(HashMap::new()))
 }
 
 fn trusted_url(url: &url::Url) -> bool {
@@ -142,28 +154,149 @@ fn trusted_url(url: &url::Url) -> bool {
         }
 }
 
-fn source_url(asset: &Asset) -> String {
-    format!(
-        "https://github.com/wilsonborba/{}/releases/download/{}/{}",
-        asset.repository, asset.tag, asset.filename
-    )
+fn valid_sha256(raw: &str) -> Option<String> {
+    let hex = raw.trim().to_ascii_lowercase();
+    (hex.len() == 64 && hex.bytes().all(|b| b.is_ascii_hexdigit())).then_some(hex)
 }
 
-async fn upstream(
-    client: &reqwest::Client,
-    asset: &Asset,
-    method: Method,
-) -> Result<reqwest::Response, u16> {
-    let url = url::Url::parse(&source_url(asset)).map_err(|_| 503u16)?;
-    follow(client, asset, method, url, trusted_url).await
+fn parse_digest(digest: Option<&str>) -> Option<String> {
+    let raw = digest?.strip_prefix("sha256:")?;
+    valid_sha256(raw)
 }
 
-async fn follow(
+fn parse_sha256sums(contents: &str, filename: &str) -> Option<String> {
+    for line in contents.lines() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() || trimmed.starts_with('#') {
+            continue;
+        }
+        let mut parts = trimmed.split_whitespace();
+        let hash = parts.next()?;
+        let name = parts.next()?.trim_start_matches('*');
+        if name == filename {
+            return valid_sha256(hash);
+        }
+    }
+    None
+}
+
+fn match_release_asset<'a>(
+    releases: &'a [GithubRelease],
+    spec: &RouteSpec,
+) -> Option<(&'a GithubRelease, &'a GithubAsset)> {
+    let matches_spec = |asset: &&GithubAsset| {
+        asset.name.starts_with(spec.filename_prefix)
+            && asset.name.ends_with(spec.filename_suffix)
+            && !asset.name.contains('/')
+            && asset.name.len() > spec.filename_prefix.len() + spec.filename_suffix.len()
+    };
+    for allow_prerelease in [false, true] {
+        for release in releases {
+            if release.draft || (release.prerelease && !allow_prerelease) {
+                continue;
+            }
+            if let Some(asset) = release.assets.iter().find(matches_spec) {
+                return Some((release, asset));
+            }
+        }
+    }
+    None
+}
+
+async fn fetch_releases(
     client: &reqwest::Client,
-    asset: &Asset,
+    repository: &'static str,
+) -> Result<Arc<Vec<GithubRelease>>, u16> {
+    if let Some(cached) = releases_cache().read().await.get(repository)
+        && cached.fetched_at.elapsed() < RELEASES_TTL
+    {
+        return Ok(cached.releases.clone());
+    }
+    let url = format!("https://api.github.com/repos/wilsonborba/{repository}/releases?per_page=30");
+    let fetched = client
+        .get(url)
+        .header("user-agent", "Asodya-release-gateway")
+        .header("accept", "application/vnd.github+json")
+        .timeout(Duration::from_secs(15))
+        .send()
+        .await;
+    match fetched {
+        Ok(resp) if resp.status().is_success() => match resp.json::<Vec<GithubRelease>>().await {
+            Ok(list) => {
+                let releases = Arc::new(list);
+                releases_cache().write().await.insert(
+                    repository,
+                    CachedReleases {
+                        fetched_at: Instant::now(),
+                        releases: releases.clone(),
+                    },
+                );
+                Ok(releases)
+            }
+            Err(_) => stale_releases(repository),
+        },
+        _ => stale_releases(repository),
+    }
+}
+
+fn stale_releases(repository: &'static str) -> Result<Arc<Vec<GithubRelease>>, u16> {
+    releases_cache()
+        .try_read()
+        .ok()
+        .and_then(|guard| guard.get(repository).map(|c| c.releases.clone()))
+        .ok_or(503)
+}
+
+async fn fetch_sha256sums_hash(
+    client: &reqwest::Client,
+    release: &GithubRelease,
+    filename: &str,
+) -> Result<String, u16> {
+    let sums_asset = release
+        .assets
+        .iter()
+        .find(|a| a.name == "SHA256SUMS" && a.size as usize <= MAX_SHA256SUMS_BYTES)
+        .ok_or(503u16)?;
+    let url = url::Url::parse(&sums_asset.browser_download_url).map_err(|_| 503u16)?;
+    let resp = follow_raw(client, Method::GET, url, trusted_url, 30).await?;
+    let bytes = resp.bytes().await.map_err(|_| 503u16)?;
+    if bytes.len() > MAX_SHA256SUMS_BYTES {
+        return Err(503);
+    }
+    let text = std::str::from_utf8(&bytes).map_err(|_| 503u16)?;
+    parse_sha256sums(text, filename).ok_or(503)
+}
+
+async fn resolve_asset(client: &reqwest::Client, spec: &RouteSpec) -> Result<ResolvedAsset, u16> {
+    let releases = fetch_releases(client, spec.repository).await?;
+    let (release, asset) = match_release_asset(&releases, spec).ok_or(404u16)?;
+    let size = usize::try_from(asset.size).map_err(|_| 503u16)?;
+    if size == 0 || size > MAX_ASSET_BYTES {
+        return Err(503);
+    }
+    let parsed_url = url::Url::parse(&asset.browser_download_url).map_err(|_| 503u16)?;
+    if !trusted_url(&parsed_url) {
+        return Err(503);
+    }
+    let sha256 = match parse_digest(asset.digest.as_deref()) {
+        Some(hash) => hash,
+        None => fetch_sha256sums_hash(client, release, &asset.name).await?,
+    };
+    Ok(ResolvedAsset {
+        filename: asset.name.clone(),
+        download_url: asset.browser_download_url.clone(),
+        size,
+        sha256,
+        content_type: spec.content_type,
+    })
+}
+
+async fn follow_raw(
+    client: &reqwest::Client,
     method: Method,
     mut url: url::Url,
     allowed: fn(&url::Url) -> bool,
+    timeout_secs: u64,
 ) -> Result<reqwest::Response, u16> {
     for _ in 0..5 {
         if !allowed(&url) {
@@ -176,7 +309,7 @@ async fn follow(
             .header("user-agent", "Asodya-release-gateway")
             .header("accept", "application/octet-stream")
             .header("accept-encoding", "identity")
-            .timeout(Duration::from_secs(180))
+            .timeout(Duration::from_secs(timeout_secs))
             .send()
             .await
             .map_err(|_| 503u16)?;
@@ -195,20 +328,34 @@ async fn follow(
         if response.status() != StatusCode::OK {
             return Err(503);
         }
-        let length = response
-            .headers()
-            .get("content-length")
-            .and_then(|v| v.to_str().ok())
-            .and_then(|v| v.parse::<usize>().ok());
-        if length != Some(asset.size) || response.headers().contains_key("content-encoding") {
-            return Err(503);
-        }
         return Ok(response);
     }
     Err(503)
 }
 
-async fn collect_verified(response: reqwest::Response, asset: &Asset) -> Result<Bytes, u16> {
+async fn follow(
+    client: &reqwest::Client,
+    asset: &ResolvedAsset,
+    method: Method,
+    url: url::Url,
+    allowed: fn(&url::Url) -> bool,
+) -> Result<reqwest::Response, u16> {
+    let response = follow_raw(client, method, url, allowed, 180).await?;
+    let length = response
+        .headers()
+        .get("content-length")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.parse::<usize>().ok());
+    if length != Some(asset.size) || response.headers().contains_key("content-encoding") {
+        return Err(503);
+    }
+    Ok(response)
+}
+
+async fn collect_verified(
+    response: reqwest::Response,
+    asset: &ResolvedAsset,
+) -> Result<Bytes, u16> {
     let mut stream = response.bytes_stream();
     let mut bytes = Vec::with_capacity(asset.size);
     let mut hash = Sha256::new();
@@ -270,7 +417,12 @@ fn failure(status: u16) -> Response {
     response
 }
 
-fn response(asset: &Asset, method: &Method, headers: &HeaderMap, data: Option<Bytes>) -> Response {
+fn response(
+    asset: &ResolvedAsset,
+    method: &Method,
+    headers: &HeaderMap,
+    data: Option<Bytes>,
+) -> Response {
     let etag = format!("\"{}\"", asset.sha256);
     let range = headers.get("range").filter(|_| {
         headers
@@ -299,14 +451,7 @@ fn response(asset: &Asset, method: &Method, headers: &HeaderMap, data: Option<By
     let mut response = Response::new(body);
     *response.status_mut() = status;
     let h = response.headers_mut();
-    let mime = if asset.filename.ends_with(".ipa") {
-        "application/octet-stream"
-    } else if asset.filename.ends_with(".zip") {
-        "application/zip"
-    } else {
-        "application/gzip"
-    };
-    h.insert("content-type", mime.parse().unwrap());
+    h.insert("content-type", asset.content_type.parse().unwrap());
     h.insert("content-length", (end - start).to_string().parse().unwrap());
     h.insert(
         "content-disposition",
@@ -317,10 +462,7 @@ fn response(asset: &Asset, method: &Method, headers: &HeaderMap, data: Option<By
     h.insert("etag", etag.parse().unwrap());
     h.insert("x-content-sha256", asset.sha256.parse().unwrap());
     h.insert("accept-ranges", "bytes".parse().unwrap());
-    h.insert(
-        "cache-control",
-        "public, max-age=3600, immutable".parse().unwrap(),
-    );
+    h.insert("cache-control", "public, max-age=300".parse().unwrap());
     h.insert("x-content-type-options", "nosniff".parse().unwrap());
     h.insert(
         "access-control-expose-headers",
@@ -339,6 +481,15 @@ fn response(asset: &Asset, method: &Method, headers: &HeaderMap, data: Option<By
     response
 }
 
+async fn cached_bytes(path: &'static str, sha256: &str) -> Option<Bytes> {
+    bytes_cache()
+        .read()
+        .await
+        .get(path)
+        .filter(|(cached_sha, _)| cached_sha == sha256)
+        .map(|(_, data)| data.clone())
+}
+
 pub async fn handle(
     client: &reqwest::Client,
     method: &Method,
@@ -346,11 +497,7 @@ pub async fn handle(
     query: Option<&str>,
     headers: &HeaderMap,
 ) -> Response {
-    let Some((index, asset)) = ASSETS
-        .iter()
-        .enumerate()
-        .find(|(_, asset)| asset.path == path)
-    else {
+    let Some(spec) = ROUTES.iter().find(|spec| spec.path == path) else {
         return super::detail(404, "Not Found");
     };
     if !matches!(*method, Method::GET | Method::HEAD) {
@@ -363,43 +510,64 @@ pub async fn handle(
     if query.is_some() {
         return super::detail(400, "Release downloads do not accept query parameters");
     }
-    let cells = CACHE.get_or_init(|| ASSETS.iter().map(|_| OnceCell::new()).collect());
-    if method == Method::HEAD && cells[index].get().is_some() {
-        return response(asset, method, headers, None);
+    let asset = match resolve_asset(client, spec).await {
+        Ok(asset) => asset,
+        Err(status) => return failure(status),
+    };
+    if let Some(data) = cached_bytes(spec.path, &asset.sha256).await {
+        return response(
+            &asset,
+            method,
+            headers,
+            (method == Method::GET).then_some(data),
+        );
     }
+    let Ok(Ok(_permit)) = tokio::time::timeout(Duration::from_secs(5), TRANSFERS.acquire()).await
+    else {
+        return failure(503);
+    };
+    // Re-check after acquiring the transfer permit in case a concurrent request populated it.
+    if let Some(data) = cached_bytes(spec.path, &asset.sha256).await {
+        return response(
+            &asset,
+            method,
+            headers,
+            (method == Method::GET).then_some(data),
+        );
+    }
+    let Ok(url) = url::Url::parse(&asset.download_url) else {
+        return failure(503);
+    };
     if method == Method::HEAD {
-        let Ok(Ok(_permit)) =
-            tokio::time::timeout(Duration::from_secs(5), TRANSFERS.acquire()).await
-        else {
-            return failure(503);
-        };
         return match tokio::time::timeout(
             Duration::from_secs(30),
-            upstream(client, asset, Method::HEAD),
+            follow(client, &asset, Method::HEAD, url, trusted_url),
         )
         .await
         {
-            Ok(Ok(_)) => response(asset, method, headers, None),
+            Ok(Ok(_)) => response(&asset, method, headers, None),
             Ok(Err(status)) => failure(status),
             Err(_) => failure(503),
         };
     }
-    let result = cells[index]
-        .get_or_try_init(|| async {
-            let _permit = tokio::time::timeout(Duration::from_secs(5), TRANSFERS.acquire())
+    let fetched = tokio::time::timeout(Duration::from_secs(180), async {
+        collect_verified(
+            follow(client, &asset, Method::GET, url, trusted_url).await?,
+            &asset,
+        )
+        .await
+    })
+    .await;
+    match fetched {
+        Ok(Ok(data)) => {
+            bytes_cache()
+                .write()
                 .await
-                .map_err(|_| 503u16)?
-                .map_err(|_| 503u16)?;
-            tokio::time::timeout(Duration::from_secs(180), async {
-                collect_verified(upstream(client, asset, Method::GET).await?, asset).await
-            })
-            .await
-            .map_err(|_| 503u16)?
-        })
-        .await;
-    match result {
-        Ok(data) => response(asset, method, headers, Some(data.clone())),
-        Err(status) => failure(status),
+                .insert(spec.path, (asset.sha256.clone(), data.clone()));
+            response(&asset, method, headers, Some(data))
+        }
+        Ok(Err(status)) => failure(status),
+        Err(_) => failure(503),
     }
 }
 
@@ -409,14 +577,14 @@ mod tests {
     use axum::{Router, body::to_bytes, routing::get};
     use std::collections::HashSet;
 
-    fn fixture_asset() -> Asset {
-        Asset {
-            path: "/fixture",
-            repository: "certifications",
-            tag: "v2.4.0",
-            filename: "fixture.ipa",
+    fn fixture_asset() -> ResolvedAsset {
+        ResolvedAsset {
+            filename: "fixture.ipa".into(),
+            download_url: "https://github.com/wilsonborba/cortex/releases/download/tag/fixture.ipa"
+                .into(),
             size: 6,
-            sha256: "bef57ec7f53a6d40beb640a780a639c83bc29ac8a9816f1fc6c5c6dcd93c4721",
+            sha256: "bef57ec7f53a6d40beb640a780a639c83bc29ac8a9816f1fc6c5c6dcd93c4721".into(),
+            content_type: "application/octet-stream",
         }
     }
     async fn server(router: Router) -> (String, tokio::task::JoinHandle<()>) {
@@ -438,34 +606,104 @@ mod tests {
     }
 
     #[test]
-    fn finite_manifest_has_twelve_exact_unique_bounded_public_files() {
-        assert_eq!(ASSETS.len(), 12);
-        assert!(ASSETS.iter().map(|a| a.size).sum::<usize>() < 192 * 1024 * 1024);
+    fn route_table_contains_only_cortex_and_cortex_cli_with_no_pinned_versions() {
+        assert_eq!(ROUTES.len(), 8);
         let mut paths = HashSet::new();
-        for asset in ASSETS {
-            assert!(paths.insert(asset.path));
-            assert!(route(asset.path));
-            assert!(asset.size > 0 && asset.size < 64 * 1024 * 1024);
-            assert_eq!(asset.sha256.len(), 64);
-            assert!(
-                asset
-                    .sha256
-                    .bytes()
-                    .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
-            );
-            assert!(!asset.filename.contains('/'));
-            assert!(trusted_url(&url::Url::parse(&source_url(asset)).unwrap()));
+        for spec in ROUTES {
+            assert!(paths.insert(spec.path));
+            assert!(route(spec.path));
+            assert!(matches!(spec.repository, "cortex" | "cortex_cli"));
         }
-        for path in [
+        // Certifications and Annotations Apple downloads now proxy to their backends.
+        for removed in [
+            "/apps/certifications/v1/downloads/ios/manual.ipa",
+            "/apps/certifications/v1/downloads/macos/development.zip",
+            "/apps/annotations/v1/downloads/macos/development.zip",
+            "/apps/annotations/v1/downloads/ios/manual.ipa",
             "/apps/other/v1/downloads/ios/manual.ipa",
             "/apps/cortex/v1/downloads/ios/manual.ipa/",
-            "/apps/certifications/v1/downloads/macos-arm64/zip",
-            "/apps/certifications/v1/downloads/ios",
             "/apps/cortex/v1/downloads/cli/../tar.gz",
         ] {
-            assert!(!route(path), "{path}");
+            assert!(!route(removed), "{removed}");
         }
     }
+
+    #[test]
+    fn release_matching_skips_drafts_prefers_stable_and_parses_sha256sums() {
+        let spec = &ROUTES[0];
+        let releases = vec![
+            GithubRelease {
+                draft: true,
+                prerelease: false,
+                assets: vec![GithubAsset {
+                    name: "cortex-9.9.9-ios-manual.ipa".into(),
+                    size: 100,
+                    browser_download_url:
+                        "https://github.com/wilsonborba/cortex/releases/download/draft/cortex-9.9.9-ios-manual.ipa"
+                            .into(),
+                    digest: Some(format!("sha256:{}", "a".repeat(64))),
+                }],
+            },
+            GithubRelease {
+                draft: false,
+                prerelease: true,
+                assets: vec![GithubAsset {
+                    name: "cortex-2.0.0-rc.1-ios-manual.ipa".into(),
+                    size: 100,
+                    browser_download_url:
+                        "https://github.com/wilsonborba/cortex/releases/download/rc/cortex-2.0.0-rc.1-ios-manual.ipa"
+                            .into(),
+                    digest: Some(format!("sha256:{}", "b".repeat(64))),
+                }],
+            },
+            GithubRelease {
+                draft: false,
+                prerelease: false,
+                assets: vec![GithubAsset {
+                    name: "cortex-1.0.0-ios-manual.ipa".into(),
+                    size: 100,
+                    browser_download_url:
+                        "https://github.com/wilsonborba/cortex/releases/download/stable/cortex-1.0.0-ios-manual.ipa"
+                            .into(),
+                    digest: Some(format!("sha256:{}", "c".repeat(64))),
+                }],
+            },
+        ];
+        let (_, matched) = match_release_asset(&releases, spec).unwrap();
+        assert_eq!(matched.name, "cortex-1.0.0-ios-manual.ipa");
+
+        // Falls back to prerelease only if no stable release matches.
+        let (_, pre) = match_release_asset(&releases[..2], spec).unwrap();
+        assert_eq!(pre.name, "cortex-2.0.0-rc.1-ios-manual.ipa");
+
+        let expected = "d".repeat(64);
+        let sums = format!(
+            "# comment\n{}  other.tar.gz\n{expected} *cortex-1.0.0-ios-manual.ipa\n",
+            "e".repeat(64)
+        );
+        assert_eq!(
+            parse_sha256sums(&sums, "cortex-1.0.0-ios-manual.ipa"),
+            Some(expected)
+        );
+    }
+
+    #[tokio::test]
+    async fn bytes_cache_invalidates_when_sha256_changes() {
+        let key = "/apps/test/dynamic-cache-check";
+        let old_sha = "1".repeat(64);
+        let new_sha = "2".repeat(64);
+        bytes_cache()
+            .write()
+            .await
+            .insert(key, (old_sha.clone(), Bytes::from_static(b"old")));
+        assert_eq!(
+            cached_bytes(key, &old_sha).await,
+            Some(Bytes::from_static(b"old"))
+        );
+        assert_eq!(cached_bytes(key, &new_sha).await, None);
+        bytes_cache().write().await.remove(key);
+    }
+
     #[test]
     fn redirect_policy_denies_non_github_destinations_and_credentials() {
         for value in [
@@ -482,6 +720,7 @@ mod tests {
         }
         assert!(trusted_url(&url::Url::parse("https://release-assets.githubusercontent.com/github-production-release-asset/1/a?public=signature").unwrap()));
     }
+
     #[test]
     fn ranges_support_closed_open_suffix_and_reject_multipart_or_invalid() {
         for (input, expected) in [
@@ -506,6 +745,7 @@ mod tests {
             assert_eq!(byte_range(input, 6), None);
         }
     }
+
     #[tokio::test]
     async fn response_has_verified_metadata_zero_copy_ranges_head_and_if_range() {
         let asset = fixture_asset();
@@ -538,6 +778,7 @@ mod tests {
         assert_eq!(result.status(), 416);
         assert_eq!(result.headers()["content-range"], "bytes */6");
     }
+
     #[tokio::test]
     async fn actual_http_size_hash_failures_are_rejected_before_any_public_body() {
         let router = Router::new()
@@ -569,6 +810,7 @@ mod tests {
         }
         task.abort();
     }
+
     #[tokio::test]
     async fn real_head_redirects_and_length_validation_do_not_leak_or_escape() {
         let router = Router::new()
@@ -641,52 +883,14 @@ mod tests {
         );
         task.abort();
     }
-    #[tokio::test]
-    async fn timed_out_stream_does_not_initialize_cache_and_retry_starts_clean() {
-        let router=Router::new().route("/slow",get(||async {
-            let stream=async_stream::stream! { yield Ok::<_, std::io::Error>(Bytes::from_static(b"abc"));tokio::time::sleep(Duration::from_secs(5)).await;yield Ok(Bytes::from_static(b"def")); };
-            Body::from_stream(stream)
-        })).route("/valid",get(||async{"abcdef"}));
-        let (base, task) = server(router).await;
-        let client = client();
-        let asset = fixture_asset();
-        let cell = OnceCell::new();
-        let semaphore = Semaphore::new(1);
-        let interrupted = tokio::time::timeout(
-            Duration::from_millis(50),
-            cell.get_or_try_init(|| async {
-                let _permit = semaphore.acquire().await.unwrap();
-                collect_verified(
-                    client.get(format!("{base}/slow")).send().await.unwrap(),
-                    &asset,
-                )
-                .await
-            }),
-        )
-        .await;
-        assert!(interrupted.is_err());
-        assert!(cell.get().is_none());
-        assert_eq!(semaphore.available_permits(), 1);
-        let retry = cell
-            .get_or_try_init(|| async {
-                collect_verified(
-                    client.get(format!("{base}/valid")).send().await.unwrap(),
-                    &asset,
-                )
-                .await
-            })
-            .await
-            .unwrap();
-        assert_eq!(retry, "abcdef");
-        task.abort();
-    }
+
     #[tokio::test]
     async fn unsupported_method_and_queries_never_contact_origin() {
         let client = client();
         let post = handle(
             &client,
             &Method::POST,
-            ASSETS[0].path,
+            ROUTES[0].path,
             None,
             &HeaderMap::new(),
         )
@@ -697,7 +901,7 @@ mod tests {
             handle(
                 &client,
                 &Method::GET,
-                ASSETS[0].path,
+                ROUTES[0].path,
                 Some("url=https://evil.example"),
                 &HeaderMap::new()
             )

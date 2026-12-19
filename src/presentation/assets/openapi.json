@@ -35207,6 +35207,75 @@
         ]
       }
     },
+    "/apps/api/v1/version": {
+      "get": {
+        "description": "Read-only running API gateway package version and ICT (UTC+07:00) deployment timestamp without querying the database.",
+        "operationId": "gateway_get_version",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "properties": {
+                        "app_id": {
+                          "const": "api_for_apps",
+                          "type": "string"
+                        },
+                        "deployed_at": {
+                          "format": "date-time",
+                          "type": "string"
+                        },
+                        "version": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "app_id",
+                        "version",
+                        "deployed_at"
+                      ],
+                      "type": "object"
+                    },
+                    "message": {
+                      "properties": {
+                        "code": {
+                          "const": "version_retrieved",
+                          "type": "string"
+                        },
+                        "text": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "text"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "message",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Running gateway version metadata."
+          }
+        },
+        "security": [],
+        "summary": "Read running API gateway version",
+        "tags": [
+          "gateway"
+        ],
+        "x-access-level": "public",
+        "x-source": "api_for_apps/src/presentation/docs.rs"
+      }
+    },
     "/apps/api/v1/waitlist": {
       "post": {
         "description": "Public central waitlist for every registered application. The target is a plan or feature of the same application (inactive future rows included) or a stated communication interest code. Requests are rate limited per client IP and per email with the gateway limiter. Repeated sign-ups for the same application, target and email are no-ops, and new and repeated emails receive the same 202 response. A session user is linked only when the request email matches that user's own email. No legacy waitlist data is copied. Responses disable caching.",

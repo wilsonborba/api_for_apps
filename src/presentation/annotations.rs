@@ -65,7 +65,7 @@ pub(super) fn public(method: &Method, path: &str) -> bool {
     let parts: Vec<_> = path.trim_start_matches('/').split('/').collect();
     matches!(
         (method.as_str(), parts.as_slice()),
-        ("GET", ["health" | "ready" | "catalog"])
+        ("GET", ["health" | "ready" | "version" | "catalog"])
             | ("GET", ["public", "notes"])
             | ("GET", ["public", "notes" | "authors" | "projects", _])
             | ("GET", ["public", "authors", _, "projects"])
@@ -373,6 +373,8 @@ mod tests {
     use super::*;
     #[test]
     fn public_routes_are_explicit_and_downloads_are_read_only() {
+        assert!(public(&Method::GET, "/version"));
+        assert!(!public(&Method::POST, "/version"));
         assert!(public(&Method::GET, "/public/notes"));
         assert!(public(&Method::GET, "/downloads/android"));
         assert!(public(&Method::GET, "/downloads/android/apk"));

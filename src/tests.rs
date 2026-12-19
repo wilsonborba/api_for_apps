@@ -8022,17 +8022,23 @@ async fn autodroid_gateway_boundaries_and_openapi() {
     use axum::http::HeaderMap;
     use axum::routing::{any, get};
 
+    let logs_query = Arc::new(std::sync::Mutex::new(None::<String>));
+    let captured_logs_query = logs_query.clone();
     let upstream = axum::Router::new()
         .route(
             "/logs/stream",
-            get(|| async {
-                axum::response::Response::builder()
-                    .status(200)
-                    .header("content-type", "text/event-stream")
-                    .body(Body::from(
-                        "data: {\"level\":\"INFO\",\"app\":\"autodroid\"}\n\n",
-                    ))
-                    .unwrap()
+            get(move |uri: axum::http::Uri| {
+                let captured_logs_query = captured_logs_query.clone();
+                async move {
+                    *captured_logs_query.lock().unwrap() = uri.query().map(str::to_owned);
+                    axum::response::Response::builder()
+                        .status(200)
+                        .header("content-type", "text/event-stream")
+                        .body(Body::from(
+                            "data: {\"level\":\"INFO\",\"app\":\"autodroid\"}\n\n",
+                        ))
+                        .unwrap()
+                }
             }),
         )
         .fallback(any(
@@ -8167,7 +8173,19 @@ async fn autodroid_gateway_boundaries_and_openapi() {
     assert!(body["data"]["authorization"].is_null());
     assert!(body["data"]["cookie"].is_null());
 
-    // /me/* mutation requires CSRF token.
+    // /me/* mutation without session returns 401; with valid session and missing/bad CSRF returns 403.
+    assert_eq!(
+        call(
+            s.clone(),
+            "POST",
+            "/apps/autodroid/v1/me/engines/enroll",
+            json!({}),
+            &[]
+        )
+        .await
+        .0,
+        StatusCode::UNAUTHORIZED
+    );
     assert_eq!(
         call(
             s.clone(),
@@ -8178,7 +8196,22 @@ async fn autodroid_gateway_boundaries_and_openapi() {
         )
         .await
         .0,
-        StatusCode::UNAUTHORIZED
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(
+        call(
+            s.clone(),
+            "POST",
+            "/apps/autodroid/v1/me/engines/enroll",
+            json!({}),
+            &[
+                ("cookie", "sid=owner-sid; csrf=owner-csrf"),
+                ("x-csrf-token", "wrong-csrf"),
+            ]
+        )
+        .await
+        .0,
+        StatusCode::FORBIDDEN
     );
     let (status, body) = call(
         s.clone(),
@@ -8277,7 +8310,7 @@ async fn autodroid_gateway_boundaries_and_openapi() {
         .unwrap();
     let req = Request::builder()
         .method("GET")
-        .uri("/apps/autodroid/v1/logs/stream")
+        .uri("/apps/autodroid/v1/logs/stream?limit=12")
         .header("cookie", "sid=admin-sid")
         .extension(ConnectInfo(
             "127.0.0.1:5000".parse::<std::net::SocketAddr>().unwrap(),
@@ -8292,7 +8325,24 @@ async fn autodroid_gateway_boundaries_and_openapi() {
             .unwrap()
             .starts_with("text/event-stream")
     );
+    assert_eq!(logs_query.lock().unwrap().as_deref(), Some("limit=12"));
     drop(resp);
+
+    for bad_query in ["limit=257", "limit=abc", "limit=-1"] {
+        assert_eq!(
+            call(
+                s.clone(),
+                "GET",
+                &format!("/apps/autodroid/v1/logs/stream?{bad_query}"),
+                json!({}),
+                &[("cookie", "sid=admin-sid")]
+            )
+            .await
+            .0,
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "expected 422 for {bad_query}"
+        );
+    }
 
     // Unknown and traversal routes return 404.
     for path in [
@@ -8310,7 +8360,7 @@ async fn autodroid_gateway_boundaries_and_openapi() {
         );
     }
 
-    // OpenAPI spec contains autodroid routes and EngineBearer scheme.
+    // OpenAPI spec contains typed autodroid routes, autodroid-cloud const, and EngineBearer scheme.
     let spec: Value =
         serde_json::from_str(include_str!("presentation/assets/openapi.json")).unwrap();
     for path in [
@@ -8320,6 +8370,16 @@ async fn autodroid_gateway_boundaries_and_openapi() {
         "/apps/autodroid/v1/logs/stream",
         "/apps/autodroid/v1/me/engines",
         "/apps/autodroid/v1/me/engines/enroll",
+        "/apps/autodroid/v1/me/engines/{engine_id}/devices/discover",
+        "/apps/autodroid/v1/me/engines/{engine_id}/emulators",
+        "/apps/autodroid/v1/me/engines/{engine_id}/flows",
+        "/apps/autodroid/v1/me/engines/{engine_id}/routes/plan",
+        "/apps/autodroid/v1/me/engines/{engine_id}/runs/{run_id}/progress",
+        "/apps/autodroid/v1/me/engines/{engine_id}/runs/{run_id}/sign-in",
+        "/apps/autodroid/v1/me/engines/{engine_id}/queue/settings",
+        "/apps/autodroid/v1/me/engines/{engine_id}/input-sets",
+        "/apps/autodroid/v1/me/engines/{engine_id}/feedback",
+        "/apps/autodroid/v1/me/engines/{engine_id}/commands/{command_id}",
         "/apps/autodroid/v1/engines/{engine_id}/heartbeat",
         "/apps/autodroid/v1/engines/{engine_id}/commands/{command_id}/result",
         "/apps/autodroid/v1/engines/{engine_id}/disconnect",
@@ -8329,6 +8389,37 @@ async fn autodroid_gateway_boundaries_and_openapi() {
             "missing openapi path {path}"
         );
     }
+    for schema_name in [
+        "AutodroidHealthData",
+        "AutodroidReadyData",
+        "AutodroidVersionData",
+    ] {
+        assert_eq!(
+            spec["components"]["schemas"][schema_name]["properties"]["service"]["const"],
+            "autodroid-cloud"
+        );
+    }
+    assert!(
+        spec["components"]["schemas"]
+            .get("AutodroidGenericData")
+            .is_none()
+    );
+    assert!(
+        spec["components"]["schemas"]
+            .get("AutodroidGenericList")
+            .is_none()
+    );
+    assert!(
+        spec["paths"]["/apps/autodroid/v1/me/engines/{engine_id}/decisions"]["get"]["parameters"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|p| p["name"] == "status" && p["in"] == "query")
+    );
+    assert!(
+        spec["paths"]["/apps/autodroid/v1/me/engines/{engine_id}/runs/{run_id}/decisions/{decision_id}/answer"]["post"]["responses"]["409"]
+            .is_object()
+    );
     assert!(spec["components"]["securitySchemes"]["EngineBearer"].is_object());
 
     server.abort();

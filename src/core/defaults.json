@@ -148,6 +148,7 @@
         "/quiz/certifications/*",
         "/health",
         "/ready",
+        "/version",
         "/catalog",
         "/catalog/*",
         "/quizzes/*",
@@ -169,6 +170,7 @@
         "/quiz/certifications/*",
         "/health",
         "/ready",
+        "/version",
         "/catalog",
         "/catalog/*",
         "/quizzes/*",
@@ -194,7 +196,8 @@
         "/projects",
         "/projects/*",
         "/search*",
-        "/system/health"
+        "/system/health",
+        "/version"
       ]
     },
     "wilson_borba": {
@@ -218,7 +221,8 @@
         "/media/*",
         "/contact",
         "/contact*",
-        "/system/health"
+        "/system/health",
+        "/version"
       ],
       "HEAD": [
         "/*"
@@ -231,6 +235,7 @@
       "GET": [
         "/health",
         "/ready",
+        "/version",
         "/catalog",
         "/templates",
         "/projects",
@@ -245,6 +250,7 @@
       "HEAD": [
         "/health",
         "/ready",
+        "/version",
         "/catalog",
         "/templates",
         "/projects",
@@ -264,6 +270,7 @@
       "GET": [
         "/health",
         "/ready",
+        "/version",
         "/catalog",
         "/public/notes",
         "/public/notes/*",

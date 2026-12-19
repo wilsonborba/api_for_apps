@@ -69,9 +69,14 @@ pub(super) fn public(method: &Method, path: &str) -> bool {
             | ("GET", ["public", "notes"])
             | ("GET", ["public", "notes" | "authors" | "projects", _])
             | ("GET", ["public", "authors", _, "projects"])
-            | ("GET", ["downloads", "android" | "linux-x64"])
+            | (
+                "GET",
+                ["downloads", "android" | "linux-x64" | "macos" | "ios"]
+            )
             | ("GET" | "HEAD", ["downloads", "android", "apk"])
             | ("GET" | "HEAD", ["downloads", "linux-x64", "tar.gz"])
+            | ("GET" | "HEAD", ["downloads", "macos", "development.zip"])
+            | ("GET" | "HEAD", ["downloads", "ios", "manual.ipa"])
             | ("GET", ["media", _])
             | ("GET", ["links", "preview"])
             | ("POST", ["waitlist"])
@@ -375,6 +380,12 @@ mod tests {
         assert!(public(&Method::GET, "/downloads/linux-x64"));
         assert!(public(&Method::GET, "/downloads/linux-x64/tar.gz"));
         assert!(public(&Method::HEAD, "/downloads/linux-x64/tar.gz"));
+        assert!(public(&Method::GET, "/downloads/macos"));
+        assert!(public(&Method::GET, "/downloads/macos/development.zip"));
+        assert!(public(&Method::HEAD, "/downloads/macos/development.zip"));
+        assert!(public(&Method::GET, "/downloads/ios"));
+        assert!(public(&Method::GET, "/downloads/ios/manual.ipa"));
+        assert!(public(&Method::HEAD, "/downloads/ios/manual.ipa"));
         assert!(!public(&Method::HEAD, "/downloads/android"));
         assert!(!public(&Method::POST, "/downloads/android/apk"));
         assert!(!public(&Method::GET, "/downloads/android/private"));

@@ -7971,11 +7971,24 @@ async fn apple_download_public_methods_are_exact() {
         for path in [
             "/downloads/ios/ipa",
             "/downloads/ios/zip",
-            "/downloads/macos",
             "/admin/downloads/macos-arm64",
             "/downloads/macos-arm64/zip/extra",
         ] {
             assert!(!settings.matches("PUBLIC_PROXY_ROUTES", app, "GET", path));
+        }
+        if app == "certifications" {
+            for (method, path) in [
+                ("GET", "/downloads/macos"),
+                ("GET", "/downloads/macos/development.zip"),
+                ("HEAD", "/downloads/macos/development.zip"),
+                ("GET", "/downloads/ios/manual.ipa"),
+                ("HEAD", "/downloads/ios/manual.ipa"),
+            ] {
+                assert!(settings.matches("PUBLIC_PROXY_ROUTES", app, method, path));
+                assert!(!settings.matches("FORCE_AUTH_PROXY_ROUTES", app, method, path));
+            }
+        } else {
+            assert!(!settings.matches("PUBLIC_PROXY_ROUTES", app, "GET", "/downloads/macos"));
         }
     }
 }
@@ -8003,13 +8016,62 @@ async fn cortex_version_is_an_exact_read_only_public_route() {
 }
 
 #[tokio::test]
-async fn fixed_release_routes_are_public_exact_and_keep_existing_cors() {
-    let app = presentation::router(state().await);
+async fn dynamic_cortex_release_routes_and_backend_proxied_apple_downloads() {
+    use axum::{Router, routing::any};
+
+    let upstream = Router::new().fallback(any(|req: axum::extract::Request| async move {
+        axum::Json(json!({
+            "method": req.method().as_str(),
+            "path": req.uri().path(),
+            "x_uuid": req.headers().get("x-uuid").and_then(|v| v.to_str().ok()),
+        }))
+    }));
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let server = tokio::spawn(async move { axum::serve(listener, upstream).await.unwrap() });
+
+    let mut s = state().await;
+    let values = Arc::make_mut(&mut s.settings.values);
+    values.insert("CERTIFICATIONS_UPSTREAM".into(), format!("http://{addr}"));
+    values.insert("ANNOTATIONS_UPSTREAM".into(), format!("http://{addr}"));
+
+    // Certifications and Annotations Apple downloads now proxy directly to their backends publicly.
+    for (prefix, expected_prefix) in [
+        ("/apps/certifications/v1", ""),
+        ("/apps/annotations/v1", ""),
+    ] {
+        for path in [
+            "/downloads/macos",
+            "/downloads/ios",
+            "/downloads/macos/development.zip",
+            "/downloads/ios/manual.ipa",
+        ] {
+            let full = format!("{prefix}{path}");
+            assert!(!presentation::release_downloads::route(&full));
+            let (status, body) =
+                call(s.clone(), "GET", &full, json!({}), &[("x-uuid", "spoof")]).await;
+            assert_eq!(status, 200, "{full}: {body}");
+            assert_eq!(body["path"], format!("{expected_prefix}{path}"));
+            assert!(body["x_uuid"].is_null());
+        }
+        for path in [
+            "/downloads/macos/development.zip",
+            "/downloads/ios/manual.ipa",
+        ] {
+            let full = format!("{prefix}{path}");
+            let (status, _) = call(s.clone(), "HEAD", &full, json!({}), &[]).await;
+            assert_eq!(status, 200, "HEAD {full}");
+        }
+    }
+
+    // Dynamic Cortex / Cortex CLI routes enforce GET/HEAD and reject query strings.
+    let app = presentation::router(s);
     for path in [
-        "/apps/certifications/v1/downloads/ios/manual.ipa",
-        "/apps/annotations/v1/downloads/macos/development.zip",
+        "/apps/cortex/v1/downloads/ios/manual.ipa",
+        "/apps/cortex/v1/downloads/macos/development.zip",
         "/apps/cortex/v1/downloads/cli/linux-arm64/tar.gz",
     ] {
+        assert!(presentation::release_downloads::route(path));
         let request = Request::builder()
             .method("GET")
             .uri(format!("{path}?url=https://not-an-origin.example/file"))
@@ -8020,11 +8082,7 @@ async fn fixed_release_routes_are_public_exact_and_keep_existing_cors() {
             .body(Body::empty())
             .unwrap();
         let response = app.clone().oneshot(request).await.unwrap();
-        assert_eq!(
-            response.status(),
-            400,
-            "query rejected without requesting login/origin"
-        );
+        assert_eq!(response.status(), 400);
         assert_eq!(
             response.headers()["access-control-allow-origin"],
             "https://certifications.asodya.com"
@@ -8041,6 +8099,7 @@ async fn fixed_release_routes_are_public_exact_and_keep_existing_cors() {
         assert_eq!(response.status(), 405);
         assert_eq!(response.headers()["allow"], "GET, HEAD");
     }
+    server.abort();
 }
 
 #[tokio::test]

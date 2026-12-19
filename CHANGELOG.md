@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.11.0] - 2026-12-20
+
+### Changed
+
+- Add `OPTIONAL_AUTH_PROXY_ROUTES` (`reports`: `GET /projects/*/reports`; `certifications`: `GET /quizzes/*/statistics`), evaluated as `admin -> force_auth -> optional_auth -> public`. Always strips spoofed identity headers and attaches verified identity headers only when a valid `sid` session cookie is present.
+- Move AutoDroid owner routes from `/me/engines*` to `/engines` and `/engines/*` (`/me/engines` returns `404`), keep `POST /engines/{id}/heartbeat` and `POST /engines/{id}/commands/{cid}/result` as engine-only Bearer auth, and support dual auth on `POST /engines/{id}/disconnect` (Bearer header for engine disconnect or session + CSRF for owner disconnect).
+- Narrow runtime `documentation::refresh()` for `autodroid` to scan only `autodroid/lib/presentation/api/cloud_routes.rs` so local engine routes do not leak into live `/openapi.json`.
+- Move Annotations public discovery under `/public/notes*`, `/public/projects/*`, and `/public/authors/*`; move owner routes to root paths (`/notes*`, `/projects*`, `/files*`, `/models*`, `/model_downloads*`, `/transcriptions*`, `/content_jobs*`, `/tasks*`, `/reports/destination`, `/instant/{code}/manager`, `/instant/{code}/visitors`); update `instant_visitors.rs` to call `/instant/{code}/manager`.
+- Move Reports user `render_jobs` guard and `x-reports-service-key` stripping from `/me/render_jobs` to `/render_jobs`; move Certifications `/me/certificates` and `/me/quizzes/{id}/summary` to root paths.
+- Update OpenAPI specification, descriptions, generator, gateway contracts, and Rust/Python test suites so only `/apps/reports/v1/me` and `/apps/certifications/v1/me/identity` remain under `/me`.
+
 ## [1.10.0] - 2026-12-20
 
 ### Fixed

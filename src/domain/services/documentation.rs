@@ -161,7 +161,11 @@ pub fn refresh(mut spec: Value, workspace: &Path) -> Value {
     let defaults: Value = serde_json::from_str(include_str!("../../core/defaults.json")).unwrap();
     let mut unresolved = vec![];
     for (app, entry) in registry.as_object().unwrap() {
-        let repo = workspace.join(entry["source"].as_str().unwrap());
+        let source_name = entry["source"].as_str().unwrap();
+        let mut repo = workspace.join(source_name);
+        if repo.is_dir() && !repo.join(".git").exists() && repo.join(source_name).is_dir() {
+            repo = repo.join(source_name);
+        }
         if !repo.exists() {
             unresolved.push(json!({"app":app,"reason":"Source repository unavailable; retaining last verified contract"}));
             continue;

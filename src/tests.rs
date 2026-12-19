@@ -328,6 +328,32 @@ fn central_runtime_ignores_gateway_owned_namespace_ops_for_reports_inventory() {
 }
 
 #[test]
+fn central_runtime_ignores_sibling_worktrees_under_grouping_directory() {
+    let workspace =
+        std::env::temp_dir().join(format!("asodya-grouping-dir-{}", uuid::Uuid::new_v4()));
+    let real_router = workspace.join("reports/reports/engine/src/presentation/api/server.rs");
+    let stale_router =
+        workspace.join("reports/reports-ui-chart-options/engine/src/presentation/api/server.rs");
+    std::fs::create_dir_all(real_router.parent().unwrap()).unwrap();
+    std::fs::create_dir_all(stale_router.parent().unwrap()).unwrap();
+    std::fs::write(
+        &real_router,
+        "pub fn router() { Router::new().route(\"/items/{id}\", get(item)); }\n",
+    )
+    .unwrap();
+    std::fs::write(
+        &stale_router,
+        "pub fn router() { Router::new().route(\"/me/items/{id}\", get(old_item)); }\n",
+    )
+    .unwrap();
+
+    let refreshed = domain::documentation::refresh(json!({"paths":{}}), &workspace);
+    assert!(refreshed["paths"]["/apps/reports/v1/items/{id}"]["get"].is_object());
+    assert!(refreshed["paths"]["/apps/reports/v1/me/items/{id}"].is_null());
+    std::fs::remove_dir_all(workspace).unwrap();
+}
+
+#[test]
 fn runtime_overrides_do_not_create_missing_paths_or_methods() {
     let workspace =
         std::env::temp_dir().join(format!("asodya-override-test-{}", uuid::Uuid::new_v4()));

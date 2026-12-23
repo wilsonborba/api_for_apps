@@ -6898,6 +6898,316 @@
         },
         "x-source": "api_for_apps/src/presentation/release_downloads.rs"
       }
+    },
+    "/apps/annotations/v1/downloads/macos/installer": {
+      "get": {
+        "operationId": "gateway_get_apps_annotations_v1_downloads_macos_installer",
+        "tags": [
+          "gateway",
+          "release-downloads"
+        ],
+        "summary": "Read Annotations macOS installer availability",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Installer metadata or explicit unavailability.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "available",
+                    "version",
+                    "filename",
+                    "size_bytes",
+                    "sha256",
+                    "download_path",
+                    "source"
+                  ],
+                  "properties": {
+                    "available": {
+                      "type": "boolean"
+                    },
+                    "version": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "filename": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "size_bytes": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": 1
+                    },
+                    "sha256": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "pattern": "^[A-Fa-f0-9]{64}$"
+                    },
+                    "download_path": {
+                      "const": "/downloads/macos/installer.dmg"
+                    },
+                    "source": {
+                      "enum": [
+                        "github",
+                        null
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Installer release source is unavailable."
+          },
+          "502": {
+            "description": "The Annotations upstream could not be reached."
+          }
+        },
+        "x-source": "api_for_apps/src/presentation/annotations.rs",
+        "description": "Reports the Annotations installer for the active macOS release. An unavailable installer has available=false and no artifact identity."
+      }
+    },
+    "/apps/annotations/v1/downloads/macos/installer.dmg": {
+      "get": {
+        "operationId": "gateway_get_apps_annotations_v1_downloads_macos_installer_dmg",
+        "tags": [
+          "gateway",
+          "release-downloads"
+        ],
+        "summary": "Download the Annotations macOS installer",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Verified installer bytes, or download headers for HEAD.",
+            "headers": {
+              "Content-Length": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Content-SHA256": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Accept-Ranges": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/x-apple-diskimage": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "206": {
+            "description": "Single byte range of the installer.",
+            "headers": {
+              "Content-Length": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Content-SHA256": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Accept-Ranges": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Range": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/x-apple-diskimage": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No installer is published for the active release."
+          },
+          "416": {
+            "description": "Requested byte range is invalid."
+          },
+          "503": {
+            "description": "Installer release or artifact verification is unavailable."
+          },
+          "502": {
+            "description": "The Annotations upstream could not be reached."
+          }
+        },
+        "x-source": "api_for_apps/src/presentation/annotations.rs",
+        "description": "Proxies the exact installer artifact for the active Annotations macOS release. The existing development ZIP is independently available.",
+        "parameters": [
+          {
+            "name": "Range",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Range",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "head": {
+        "operationId": "gateway_head_apps_annotations_v1_downloads_macos_installer_dmg",
+        "tags": [
+          "gateway",
+          "release-downloads"
+        ],
+        "summary": "Inspect the Annotations macOS installer",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Verified installer bytes, or download headers for HEAD.",
+            "headers": {
+              "Content-Length": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Content-SHA256": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Accept-Ranges": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "206": {
+            "description": "Single byte range of the installer.",
+            "headers": {
+              "Content-Length": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Content-SHA256": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Accept-Ranges": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Range": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No installer is published for the active release."
+          },
+          "416": {
+            "description": "Requested byte range is invalid."
+          },
+          "503": {
+            "description": "Installer release or artifact verification is unavailable."
+          },
+          "502": {
+            "description": "The Annotations upstream could not be reached."
+          }
+        },
+        "x-source": "api_for_apps/src/presentation/annotations.rs",
+        "description": "Proxies the exact installer artifact for the active Annotations macOS release. The existing development ZIP is independently available.",
+        "parameters": [
+          {
+            "name": "Range",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Range",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
     }
   },
   "schemas": {

@@ -327,6 +327,13 @@ Most Instant paths are intentionally privacy-redacted, so their visits cannot be
 attributed. No extra telemetry is collected. First/last recorded activity does
 not establish departure or total viewing time; both are returned as null.
 
+### Annotations macOS installer
+
+- `GET /apps/annotations/v1/downloads/macos/installer` reports whether the active macOS release has an installer.
+- `GET|HEAD /apps/annotations/v1/downloads/macos/installer.dmg` serves the checked Annotations installer from its backend. GET supports a single byte range.
+
+The existing macOS metadata and development ZIP routes remain available.
+
 ### Fixed manual and CLI release files (1.8.0)
 
 The gateway owns public GET/HEAD files at these exact routes:

@@ -8088,11 +8088,29 @@ async fn dynamic_cortex_release_routes_and_backend_proxied_apple_downloads() {
     use axum::{Router, routing::any};
 
     let upstream = Router::new().fallback(any(|req: axum::extract::Request| async move {
-        axum::Json(json!({
+        if req.uri().path() == "/downloads/macos/installer.dmg"
+            && req
+                .headers()
+                .get("range")
+                .is_some_and(|range| range == "bytes=1-3")
+        {
+            return axum::response::Response::builder()
+                .status(206)
+                .header("content-type", "application/x-apple-diskimage")
+                .header("content-range", "bytes 1-3/6")
+                .header("accept-ranges", "bytes")
+                .header(
+                    "content-disposition",
+                    "attachment; filename=annotations.dmg",
+                )
+                .body(Body::from("bcd"))
+                .unwrap();
+        }
+        axum::response::IntoResponse::into_response(axum::Json(json!({
             "method": req.method().as_str(),
             "path": req.uri().path(),
             "x_uuid": req.headers().get("x-uuid").and_then(|v| v.to_str().ok()),
-        }))
+        })))
     }));
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
@@ -8131,6 +8149,68 @@ async fn dynamic_cortex_release_routes_and_backend_proxied_apple_downloads() {
             assert_eq!(status, 200, "HEAD {full}");
         }
     }
+
+    let annotations = "/apps/annotations/v1/downloads/macos";
+    for (method, suffix) in [
+        ("GET", "installer"),
+        ("GET", "installer.dmg"),
+        ("HEAD", "installer.dmg"),
+    ] {
+        let (status, body) = call(
+            s.clone(),
+            method,
+            &format!("{annotations}/{suffix}"),
+            json!({}),
+            &[],
+        )
+        .await;
+        assert_eq!(status, 200, "{method} {suffix}");
+        if method == "GET" {
+            assert_eq!(body["path"], format!("/downloads/macos/{suffix}"));
+        }
+    }
+    for (method, suffix) in [
+        ("HEAD", "installer"),
+        ("POST", "installer.dmg"),
+        ("GET", "installer.dmg/extra"),
+    ] {
+        let (status, _) = call(
+            s.clone(),
+            method,
+            &format!("{annotations}/{suffix}"),
+            json!({}),
+            &[],
+        )
+        .await;
+        assert_eq!(status, 404, "{method} {suffix}");
+    }
+
+    let request = Request::builder()
+        .uri(format!("{annotations}/installer.dmg"))
+        .header("range", "bytes=1-3")
+        .extension(ConnectInfo(
+            "127.0.0.1:18999".parse::<std::net::SocketAddr>().unwrap(),
+        ))
+        .body(Body::empty())
+        .unwrap();
+    let response = presentation::router(s.clone())
+        .oneshot(request)
+        .await
+        .unwrap();
+    assert_eq!(response.status(), 206);
+    assert_eq!(
+        response.headers()["content-type"],
+        "application/x-apple-diskimage"
+    );
+    assert_eq!(response.headers()["content-range"], "bytes 1-3/6");
+    assert_eq!(
+        response.headers()["content-disposition"],
+        "attachment; filename=annotations.dmg"
+    );
+    assert_eq!(
+        axum::body::to_bytes(response.into_body(), 6).await.unwrap(),
+        "bcd"
+    );
 
     // Dynamic Cortex / Cortex CLI routes enforce GET/HEAD and reject query strings.
     let app = presentation::router(s);

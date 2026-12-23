@@ -258,7 +258,8 @@ pub async fn forward(
     headers.extend(extra);
     headers.insert("x-forwarded-for", ip_str.parse().unwrap());
 
-    let upload = method == Method::PUT
+    let voice = method == Method::POST && path == "/transcriptions/voice";
+    let file_upload = method == Method::PUT
         && matches!(
             parts.as_slice(),
             ["files", _, "content"]
@@ -274,7 +275,9 @@ pub async fn forward(
     let model_download =
         method == Method::GET && matches!(parts.as_slice(), ["model_downloads", _, "content"]);
 
-    let limit = if upload {
+    let limit = if voice {
+        20_000_000
+    } else if file_upload {
         50_000_000 + 65_536
     } else {
         2 * 1024 * 1024
@@ -301,7 +304,7 @@ pub async fn forward(
         .timeout(upstream_timeout(sse, model_download))
         .headers(headers);
 
-    let request = if upload {
+    let request = if file_upload || voice {
         let mut received = 0usize;
         let stream = body.into_data_stream().map(move |chunk| {
             let chunk = chunk.map_err(std::io::Error::other)?;

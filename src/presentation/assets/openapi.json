@@ -32663,6 +32663,141 @@
         "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
       }
     },
+    "/apps/annotations/v1/transcriptions/voice": {
+      "post": {
+        "description": "POST /transcriptions/voice. This operation belongs to annotations. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nAnnotations v2 service. Public discovery lives under /public/*; root resource routes (/notes*, /projects*, /files*, /models*, /model_downloads*, /transcriptions*, /content_jobs*, /tasks*, /reports/destination, /instant/{code}/manager, /instant/{code}/visitors) require a signed-in session; /admin/* and /logs/stream require administrator access. Note mutations support study_links and transcription_run_id. Direct trusted LAN calls have no service authentication.",
+        "operationId": "annotations_post__transcriptions_voice",
+        "parameters": [
+          {
+            "description": "Required for cookie-authenticated mutation requests. Must equal the csrf cookie and session token. Administrative API-key calls bypass CSRF.",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "audio/wav": {
+              "description": "Raw WAV audio up to 20,000,000 bytes.",
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "properties": {
+                        "segments": {
+                          "items": {
+                            "properties": {
+                              "end_ms": {
+                                "minimum": 1,
+                                "type": "integer"
+                              },
+                              "start_ms": {
+                                "minimum": 0,
+                                "type": "integer"
+                              },
+                              "text": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "start_ms",
+                              "end_ms",
+                              "text"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "text": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "text",
+                        "segments"
+                      ],
+                      "type": "object"
+                    },
+                    "message": {
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "text": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "text"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "message",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Speech transcribed without creating an attachment."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "413": {
+            "description": "Audio exceeds the request limit."
+          },
+          "415": {
+            "description": "A WAV audio body is required."
+          },
+          "422": {
+            "description": "Audio could not be transcribed."
+          },
+          "429": {
+            "description": "Transcription is busy."
+          },
+          "503": {
+            "description": "Transcription service unavailable."
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "POST /transcriptions/voice",
+        "tags": [
+          "annotations"
+        ],
+        "x-access-level": "session",
+        "x-codeSamples": [
+          {
+            "label": "cURL",
+            "lang": "Shell",
+            "source": "curl --request POST 'https://api.asodya.com/apps/annotations/v1/transcriptions/voice' \\\n  --cookie \"sid=<session>; csrf=<csrf>\" \\\n  --header \"X-CSRF-Token: <csrf>\""
+          }
+        ],
+        "x-source": "annotations_api/lib/presentation/transcriptions.rs:37",
+        "x-source-tree-sha256": "d76cdd0ed080278e2aed0f8657e55245c9fb1e2fc97ed17d5b10d96cfd3df9a2"
+      }
+    },
     "/apps/annotations/v1/transcriptions/{run_id}": {
       "get": {
         "description": "GET /transcriptions/{run_id}. This operation belongs to annotations. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nAnnotations v2 service. Public routes serve published/anonymous-room resources; root owner routes and /models* require a signed-in session; /admin/* and /logs/stream require administrator access. Note mutations support study_links and transcription_run_id. Direct trusted LAN calls have no service authentication.",

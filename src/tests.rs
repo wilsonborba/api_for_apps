@@ -1125,6 +1125,33 @@ async fn annotations_v2_session_streaming_range_and_feedback_limits() {
         serde_json::from_slice(&to_bytes(big_res.into_body(), 1024 * 1024).await.unwrap()).unwrap();
     assert_eq!(big_json["bytes"], 2_500_000);
 
+    for (length, expected) in [(2_500_000usize, 200), (20_000_001, 413)] {
+        let mut request = Request::post("/apps/annotations/v1/transcriptions/voice")
+            .header("cookie", "sid=sess1; csrf=c1")
+            .header("x-csrf-token", "c1")
+            .header("x-uuid", "spoofed")
+            .header("content-type", "audio/wav")
+            .header("content-length", length)
+            .body(if expected == 200 {
+                Body::from(vec![0u8; length])
+            } else {
+                Body::empty()
+            })
+            .unwrap();
+        request
+            .extensions_mut()
+            .insert(ConnectInfo(std::net::SocketAddr::from(([127, 0, 0, 1], 1))));
+        let response = app.clone().oneshot(request).await.unwrap();
+        assert_eq!(response.status(), expected);
+        if expected == 200 {
+            let value: Value =
+                serde_json::from_slice(&to_bytes(response.into_body(), 1024).await.unwrap())
+                    .unwrap();
+            assert_eq!(value["uuid"], "uuid-42");
+            assert_eq!(value["bytes"], length);
+        }
+    }
+
     // Model download passes Range and preserves 206 + Content-Range/Accept-Ranges/Content-Length/ETag.
     let mut dl_req = Request::builder()
         .method("GET")

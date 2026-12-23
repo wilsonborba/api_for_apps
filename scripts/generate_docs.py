@@ -501,7 +501,9 @@ def rust_annotations(repo):
     if model:body={'required':True,'content':{'application/json':{'schema':{'$ref':'#/components/schemas/Annotations'+model}}}}
     if path=='/waitlist':body={'required':True,'content':{'application/json':{'schema':{'type':'object','required':['email'],'properties':{'email':{'type':'string','format':'email'},'message':{'type':'string','maxLength':2000}}}}}}
     if path=='/admin/catalog' and method=='put':body={'required':True,'content':{'application/json':{'schema':{'type':'object','description':'Normalized owners, channels, languages and topics collections.','properties':{key:{'type':'array','items':{'type':'object','properties':props,'required':list(props)}} for key,props in [('owners',{'id':{'type':'string'},'display_name':{'type':'string'}}),('channels',{'id':{'type':'string'},'name':{'type':'string'}}),('topics',{'id':{'type':'string'},'name':{'type':'string'}}),('languages',{'code':{'type':'string'},'label':{'type':'string'}})]}}}}}
-    if method=='put' and path.endswith('/content') and '/files/' in path:
+    if path=='/transcriptions/voice' and method=='post':
+     body={'required':True,'content':{'audio/wav':{'schema':{'type':'string','format':'binary'},'description':'Raw WAV audio up to 20,000,000 bytes.'}}}
+    elif method=='put' and path.endswith('/content') and '/files/' in path:
      body={'required':True,'content':{'application/octet-stream':{'schema':{'type':'string','format':'binary'}}}}
     elif method in ('post','put','patch') and not body and path!='/admin/schemas/{name}/versions/{version}/publish':
      body={'required':True,'content':{'application/json':{'schema':{'type':'object','additionalProperties':True}}}}
@@ -554,6 +556,12 @@ def rust_annotations(repo):
       responses={'204':{'description':'Note unpublished.','headers':{'ETag':{'schema':{'type':'string'},'description':'Unpublished publication revision entity tag.'}}},'401':{'description':'Authentication required.'},'404':{'description':'Publication not found.'},'409':{'description':'Revision conflict (If-Match revision mismatch).'},'422':{'description':'Validation failed (malformed If-Match or parameters).'},'428':{'description':'Precondition required (missing If-Match header).'},'503':{'description':'Storage service unavailable.'}}
     else:
      responses={'200':{'description':'Current resource or operation result.','content':{'application/octet-stream' if binary else 'application/json':{'schema':{'type':'string','format':'binary'} if binary else {'type':'object','additionalProperties':True}}}},'404':{'description':'Resource missing, private, unpublished or expired.'},'422':{'description':'Input or registered document schema validation failed.'},'503':{'description':'A required storage or adapter service is unavailable.'}}
+    if path=='/transcriptions/voice' and method=='post':
+     cue={'type':'object','required':['start_ms','end_ms','text'],'properties':{'start_ms':{'type':'integer','minimum':0},'end_ms':{'type':'integer','minimum':1},'text':{'type':'string'}}}
+     transcript={'type':'object','required':['text','segments'],'properties':{'text':{'type':'string'},'segments':{'type':'array','items':cue}}}
+     message={'type':'object','required':['code','text'],'properties':{'code':{'type':'string'},'text':{'type':'string'}}}
+     envelope={'type':'object','required':['message','data'],'properties':{'message':message,'data':transcript}}
+     responses={'200':{'description':'Speech transcribed without creating an attachment.','content':{'application/json':{'schema':envelope}}},'401':{'description':'Authentication required.'},'413':{'description':'Audio exceeds the request limit.'},'415':{'description':'A WAV audio body is required.'},'422':{'description':'Audio could not be transcribed.'},'429':{'description':'Transcription is busy.'},'503':{'description':'Transcription service unavailable.'}}
     if path=='/transcriptions/{run_id}/feedback':responses.update({'413':{'description':'Request body exceeds 2,000,000 bytes.'},'429':{'description':'Per-account or per-network feedback rate or concurrency limit exceeded.'}})
     if '/instant/' in path:responses.update({'409':{'description':'Stale revision; reload before editing.'},'413':{'description':'50,000,000-byte per-file or aggregate active IP quota exceeded.'},'410':{'description':'Room expired 15 minutes after creation.'}})
     if path=='/instant/{code}/items/{id}' and method=='delete':

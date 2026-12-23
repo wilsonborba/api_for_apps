@@ -75,7 +75,11 @@ pub(super) fn public(method: &Method, path: &str) -> bool {
             )
             | ("GET" | "HEAD", ["downloads", "android", "apk"])
             | ("GET" | "HEAD", ["downloads", "linux-x64", "tar.gz"])
-            | ("GET" | "HEAD", ["downloads", "macos", "development.zip"])
+            | ("GET", ["downloads", "macos", "installer"])
+            | (
+                "GET" | "HEAD",
+                ["downloads", "macos", "development.zip" | "installer.dmg"]
+            )
             | ("GET" | "HEAD", ["downloads", "ios", "manual.ipa"])
             | ("GET", ["media", _])
             | ("GET", ["links", "preview"])

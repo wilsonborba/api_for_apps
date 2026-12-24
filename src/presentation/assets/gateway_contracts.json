@@ -7208,6 +7208,538 @@
           }
         ]
       }
+    },
+    "/apps/cortex/v1/downloads/linux-x64": {
+      "get": {
+        "operationId": "gateway_get_apps_cortex_v1_downloads_linux_x64",
+        "tags": [
+          "gateway",
+          "release-downloads"
+        ],
+        "summary": "Check the Cortex desktop release for linux-x64",
+        "description": "The highest stable Cortex GUI version with an exact matching archive for this platform. Missing packages return available=false. No query parameters. The version comes from the matching Git tag. This Linux archive contains the desktop application.",
+        "security": [],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Desktop package metadata or explicit unavailability.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "const": "desktop_release_checked"
+                        },
+                        "text": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "text"
+                      ]
+                    },
+                    "data": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "platform": {
+                              "const": "linux-x64"
+                            },
+                            "distribution": {
+                              "const": "managed_archive"
+                            },
+                            "download_path": {
+                              "const": "/apps/cortex/v1/downloads/linux-x64/tar.gz"
+                            },
+                            "available": {
+                              "const": true
+                            },
+                            "version": {
+                              "type": "string",
+                              "pattern": "^(0|[1-9][0-9]{0,8})(\\.(0|[1-9][0-9]{0,8})){2}$"
+                            },
+                            "size_bytes": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 67108864
+                            },
+                            "sha256": {
+                              "type": "string",
+                              "pattern": "^[a-f0-9]{64}$"
+                            },
+                            "build_number": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "description": "Omitted for version-only Git tags."
+                            }
+                          },
+                          "required": [
+                            "platform",
+                            "distribution",
+                            "download_path",
+                            "available",
+                            "version",
+                            "size_bytes",
+                            "sha256"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "platform": {
+                              "const": "linux-x64"
+                            },
+                            "distribution": {
+                              "const": "managed_archive"
+                            },
+                            "download_path": {
+                              "const": "/apps/cortex/v1/downloads/linux-x64/tar.gz"
+                            },
+                            "available": {
+                              "const": false
+                            }
+                          },
+                          "required": [
+                            "platform",
+                            "distribution",
+                            "download_path",
+                            "available"
+                          ]
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Query parameters are unsupported."
+          },
+          "405": {
+            "description": "GET only."
+          },
+          "503": {
+            "description": "The release source or its metadata could not be verified."
+          }
+        },
+        "x-source": "api_for_apps/src/presentation/release_downloads.rs"
+      }
+    },
+    "/apps/cortex/v1/downloads/linux-x64/tar.gz": {
+      "get": {
+        "operationId": "gateway_get_apps_cortex_v1_downloads_linux_x64_tar_gz",
+        "tags": [
+          "gateway",
+          "release-downloads"
+        ],
+        "summary": "Download the Cortex Linux x64 desktop archive",
+        "description": "The matching stable Cortex Linux desktop archive. GET verifies size and SHA-256 before serving bytes. HEAD checks upstream length or cached metadata. A single byte range is supported. No query parameters or client redirects.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "Range",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "One bytes=start-end, bytes=start- or bytes=-suffix range."
+          },
+          {
+            "name": "If-Range",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Matching quoted SHA-256 ETag enables Range; otherwise return the full file."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Verified immutable release bytes, or metadata only for HEAD.",
+            "headers": {
+              "Content-Length": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Exact returned byte count."
+              },
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Attachment with the fixed release filename."
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Quoted whole-file SHA-256."
+              },
+              "X-Content-SHA256": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Pinned whole-file SHA-256."
+              },
+              "Accept-Ranges": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "bytes"
+              },
+              "Content-Range": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Returned byte range and whole-file size for 206."
+              }
+            },
+            "content": {
+              "application/gzip": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "206": {
+            "description": "A single byte range of the verified file.",
+            "headers": {
+              "Content-Length": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Exact returned byte count."
+              },
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Attachment with the fixed release filename."
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Quoted whole-file SHA-256."
+              },
+              "X-Content-SHA256": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Pinned whole-file SHA-256."
+              },
+              "Accept-Ranges": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "bytes"
+              },
+              "Content-Range": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Returned byte range and whole-file size for 206."
+              }
+            },
+            "content": {
+              "application/gzip": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Query parameters are not accepted."
+          },
+          "404": {
+            "description": "The fixed public release asset is not published."
+          },
+          "405": {
+            "description": "Only GET and HEAD are supported."
+          },
+          "416": {
+            "description": "Requested byte range is invalid."
+          },
+          "503": {
+            "description": "Source unavailable, transfer busy, deadline, size or SHA-256 check failed. Retry-After: 5 seconds."
+          }
+        },
+        "x-source": "api_for_apps/src/presentation/release_downloads.rs"
+      },
+      "head": {
+        "operationId": "gateway_head_apps_cortex_v1_downloads_linux_x64_tar_gz",
+        "tags": [
+          "gateway",
+          "release-downloads"
+        ],
+        "summary": "Read Cortex Linux x64 desktop archive headers",
+        "description": "The matching stable Cortex Linux desktop archive. GET verifies size and SHA-256 before serving bytes. HEAD checks upstream length or cached metadata. A single byte range is supported. No query parameters or client redirects.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "Range",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "One bytes=start-end, bytes=start- or bytes=-suffix range."
+          },
+          {
+            "name": "If-Range",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Matching quoted SHA-256 ETag enables Range; otherwise return the full file."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Verified immutable release bytes, or metadata only for HEAD.",
+            "headers": {
+              "Content-Length": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Exact returned byte count."
+              },
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Attachment with the fixed release filename."
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Quoted whole-file SHA-256."
+              },
+              "X-Content-SHA256": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Pinned whole-file SHA-256."
+              },
+              "Accept-Ranges": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "bytes"
+              },
+              "Content-Range": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Returned byte range and whole-file size for 206."
+              }
+            }
+          },
+          "206": {
+            "description": "A single byte range of the verified file.",
+            "headers": {
+              "Content-Length": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Exact returned byte count."
+              },
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Attachment with the fixed release filename."
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Quoted whole-file SHA-256."
+              },
+              "X-Content-SHA256": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Pinned whole-file SHA-256."
+              },
+              "Accept-Ranges": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "bytes"
+              },
+              "Content-Range": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Returned byte range and whole-file size for 206."
+              }
+            }
+          },
+          "400": {
+            "description": "Query parameters are not accepted."
+          },
+          "404": {
+            "description": "The fixed public release asset is not published."
+          },
+          "405": {
+            "description": "Only GET and HEAD are supported."
+          },
+          "416": {
+            "description": "Requested byte range is invalid."
+          },
+          "503": {
+            "description": "Source unavailable, transfer busy, deadline, size or SHA-256 check failed. Retry-After: 5 seconds."
+          }
+        },
+        "x-source": "api_for_apps/src/presentation/release_downloads.rs"
+      }
+    },
+    "/apps/cortex/v1/downloads/macos": {
+      "get": {
+        "operationId": "gateway_get_apps_cortex_v1_downloads_macos",
+        "tags": [
+          "gateway",
+          "release-downloads"
+        ],
+        "summary": "Check the Cortex desktop release for macos",
+        "description": "The highest stable Cortex GUI version with an exact matching archive for this platform. Missing packages return available=false. No query parameters. The version comes from the matching Git tag. The macOS package is an ad hoc development ZIP.",
+        "security": [],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Desktop package metadata or explicit unavailability.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "const": "desktop_release_checked"
+                        },
+                        "text": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "text"
+                      ]
+                    },
+                    "data": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "platform": {
+                              "const": "macos"
+                            },
+                            "distribution": {
+                              "const": "development"
+                            },
+                            "download_path": {
+                              "const": "/apps/cortex/v1/downloads/macos/development.zip"
+                            },
+                            "available": {
+                              "const": true
+                            },
+                            "version": {
+                              "type": "string",
+                              "pattern": "^(0|[1-9][0-9]{0,8})(\\.(0|[1-9][0-9]{0,8})){2}$"
+                            },
+                            "size_bytes": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 67108864
+                            },
+                            "sha256": {
+                              "type": "string",
+                              "pattern": "^[a-f0-9]{64}$"
+                            },
+                            "build_number": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "description": "Omitted for version-only Git tags."
+                            }
+                          },
+                          "required": [
+                            "platform",
+                            "distribution",
+                            "download_path",
+                            "available",
+                            "version",
+                            "size_bytes",
+                            "sha256"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "platform": {
+                              "const": "macos"
+                            },
+                            "distribution": {
+                              "const": "development"
+                            },
+                            "download_path": {
+                              "const": "/apps/cortex/v1/downloads/macos/development.zip"
+                            },
+                            "available": {
+                              "const": false
+                            }
+                          },
+                          "required": [
+                            "platform",
+                            "distribution",
+                            "download_path",
+                            "available"
+                          ]
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Query parameters are unsupported."
+          },
+          "405": {
+            "description": "GET only."
+          },
+          "503": {
+            "description": "The release source or its metadata could not be verified."
+          }
+        },
+        "x-source": "api_for_apps/src/presentation/release_downloads.rs"
+      }
     }
   },
   "schemas": {

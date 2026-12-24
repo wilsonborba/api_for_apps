@@ -8212,10 +8212,13 @@ async fn dynamic_cortex_release_routes_and_backend_proxied_apple_downloads() {
         "bcd"
     );
 
-    // Dynamic Cortex / Cortex CLI routes enforce GET/HEAD and reject query strings.
+    // Desktop metadata is GET-only. File endpoints also accept HEAD.
     let app = presentation::router(s);
     for path in [
         "/apps/cortex/v1/downloads/ios/manual.ipa",
+        "/apps/cortex/v1/downloads/linux-x64",
+        "/apps/cortex/v1/downloads/linux-x64/tar.gz",
+        "/apps/cortex/v1/downloads/macos",
         "/apps/cortex/v1/downloads/macos/development.zip",
         "/apps/cortex/v1/downloads/cli/linux-arm64/tar.gz",
     ] {
@@ -8245,7 +8248,11 @@ async fn dynamic_cortex_release_routes_and_backend_proxied_apple_downloads() {
             .unwrap();
         let response = app.clone().oneshot(request).await.unwrap();
         assert_eq!(response.status(), 405);
-        assert_eq!(response.headers()["allow"], "GET, HEAD");
+        let catalog = path.ends_with("/macos") || path.ends_with("/linux-x64");
+        assert_eq!(
+            response.headers()["allow"],
+            if catalog { "GET" } else { "GET, HEAD" }
+        );
     }
     server.abort();
 }

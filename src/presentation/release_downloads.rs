@@ -5,7 +5,7 @@
 use axum::{
     body::{Body, Bytes},
     http::{HeaderMap, Method, StatusCode},
-    response::Response,
+    response::{IntoResponse, Response},
 };
 use futures_util::StreamExt;
 use serde::Deserialize;
@@ -30,6 +30,40 @@ struct RouteSpec {
     content_type: &'static str,
 }
 
+struct Desktop {
+    catalog: &'static str,
+    platform: &'static str,
+    distribution: &'static str,
+    file: RouteSpec,
+}
+
+const DESKTOPS: &[Desktop] = &[
+    Desktop {
+        catalog: "/apps/cortex/v1/downloads/macos",
+        platform: "macos",
+        distribution: "development",
+        file: RouteSpec {
+            path: "/apps/cortex/v1/downloads/macos/development.zip",
+            repository: "cortex",
+            filename_prefix: "cortex-",
+            filename_suffix: "-macos-universal-development.zip",
+            content_type: "application/zip",
+        },
+    },
+    Desktop {
+        catalog: "/apps/cortex/v1/downloads/linux-x64",
+        platform: "linux-x64",
+        distribution: "managed_archive",
+        file: RouteSpec {
+            path: "/apps/cortex/v1/downloads/linux-x64/tar.gz",
+            repository: "cortex",
+            filename_prefix: "cortex-",
+            filename_suffix: "-linux-x64.tar.gz",
+            content_type: "application/gzip",
+        },
+    },
+];
+
 const ROUTES: &[RouteSpec] = &[
     RouteSpec {
         path: "/apps/cortex/v1/downloads/ios/manual.ipa",
@@ -38,13 +72,8 @@ const ROUTES: &[RouteSpec] = &[
         filename_suffix: "-ios-manual.ipa",
         content_type: "application/octet-stream",
     },
-    RouteSpec {
-        path: "/apps/cortex/v1/downloads/macos/development.zip",
-        repository: "cortex",
-        filename_prefix: "cortex-",
-        filename_suffix: "-macos-universal-development.zip",
-        content_type: "application/zip",
-    },
+    DESKTOPS[0].file,
+    DESKTOPS[1].file,
     RouteSpec {
         path: "/apps/cortex/v1/downloads/cli/linux-arm64/tar.gz",
         repository: "cortex_cli",
@@ -101,6 +130,8 @@ struct GithubAsset {
 #[derive(Debug, Clone, Deserialize)]
 struct GithubRelease {
     #[serde(default)]
+    tag_name: String,
+    #[serde(default)]
     draft: bool,
     #[serde(default)]
     prerelease: bool,
@@ -110,6 +141,7 @@ struct GithubRelease {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct ResolvedAsset {
+    version: String,
     filename: String,
     download_url: String,
     size: usize,
@@ -127,7 +159,7 @@ static BYTES_CACHE: OnceLock<RwLock<HashMap<&'static str, (String, Bytes)>>> = O
 static TRANSFERS: Semaphore = Semaphore::const_new(2);
 
 pub fn route(path: &str) -> bool {
-    ROUTES.iter().any(|spec| spec.path == path)
+    ROUTES.iter().any(|spec| spec.path == path) || DESKTOPS.iter().any(|d| d.catalog == path)
 }
 
 fn releases_cache() -> &'static RwLock<HashMap<&'static str, CachedReleases>> {
@@ -180,10 +212,44 @@ fn parse_sha256sums(contents: &str, filename: &str) -> Option<String> {
     None
 }
 
+// Compare numeric components instead of relying on the GitHub publish order.
+// Preview tags, build suffixes and non-canonical version strings are excluded.
+fn stable_version(tag: &str) -> Option<[u32; 3]> {
+    let mut parts = tag.strip_prefix('v').unwrap_or(tag).split('.');
+    let mut version = [0; 3];
+    for component in &mut version {
+        let part = parts.next()?;
+        if part.len() > 9
+            || (part.starts_with('0') && part.len() > 1)
+            || !part.bytes().all(|b| b.is_ascii_digit())
+        {
+            return None;
+        }
+        *component = part.parse().ok()?;
+    }
+    parts.next().is_none().then_some(version)
+}
+
 fn match_release_asset<'a>(
     releases: &'a [GithubRelease],
     spec: &RouteSpec,
 ) -> Option<(&'a GithubRelease, &'a GithubAsset)> {
+    if DESKTOPS.iter().any(|d| d.file.path == spec.path) {
+        return releases
+            .iter()
+            .filter(|release| !release.draft && !release.prerelease)
+            .filter_map(|release| {
+                let version = stable_version(&release.tag_name)?;
+                let name = format!(
+                    "{}{}.{}.{}{}",
+                    spec.filename_prefix, version[0], version[1], version[2], spec.filename_suffix
+                );
+                let asset = release.assets.iter().find(|a| a.name == name)?;
+                Some((version, release, asset))
+            })
+            .max_by_key(|(version, _, _)| *version)
+            .map(|(_, release, asset)| (release, asset));
+    }
     let matches_spec = |asset: &&GithubAsset| {
         asset.name.starts_with(spec.filename_prefix)
             && asset.name.ends_with(spec.filename_suffix)
@@ -275,6 +341,15 @@ async fn resolve_asset(client: &reqwest::Client, spec: &RouteSpec) -> Result<Res
         return Err(503);
     }
     let parsed_url = url::Url::parse(&asset.browser_download_url).map_err(|_| 503u16)?;
+    if DESKTOPS.iter().any(|d| d.file.path == spec.path)
+        && asset.browser_download_url
+            != format!(
+                "https://github.com/wilsonborba/{}/releases/download/{}/{}",
+                spec.repository, release.tag_name, asset.name
+            )
+    {
+        return Err(503);
+    }
     if !trusted_url(&parsed_url) {
         return Err(503);
     }
@@ -283,6 +358,11 @@ async fn resolve_asset(client: &reqwest::Client, spec: &RouteSpec) -> Result<Res
         None => fetch_sha256sums_hash(client, release, &asset.name).await?,
     };
     Ok(ResolvedAsset {
+        version: release
+            .tag_name
+            .strip_prefix('v')
+            .unwrap_or(&release.tag_name)
+            .to_owned(),
         filename: asset.name.clone(),
         download_url: asset.browser_download_url.clone(),
         size,
@@ -490,6 +570,28 @@ async fn cached_bytes(path: &'static str, sha256: &str) -> Option<Bytes> {
         .map(|(_, data)| data.clone())
 }
 
+fn desktop_metadata(desktop: &Desktop, asset: Option<&ResolvedAsset>) -> Response {
+    let mut data = serde_json::json!({
+        "available": asset.is_some(),
+        "platform": desktop.platform,
+        "distribution": desktop.distribution,
+        "download_path": desktop.file.path,
+    });
+    if let Some(asset) = asset {
+        data["version"] = asset.version.clone().into();
+        data["size_bytes"] = asset.size.into();
+        data["sha256"] = asset.sha256.clone().into();
+    }
+    let mut response = axum::Json(serde_json::json!({
+        "message": {"code": "desktop_release_checked", "text": if asset.is_some() { "Desktop download available" } else { "No desktop download available" }},
+        "data": data,
+    })).into_response();
+    response
+        .headers_mut()
+        .insert("cache-control", "no-store".parse().unwrap());
+    response
+}
+
 pub async fn handle(
     client: &reqwest::Client,
     method: &Method,
@@ -497,20 +599,39 @@ pub async fn handle(
     query: Option<&str>,
     headers: &HeaderMap,
 ) -> Response {
-    let Some(spec) = ROUTES.iter().find(|spec| spec.path == path) else {
+    let desktop = DESKTOPS.iter().find(|d| d.catalog == path);
+    let Some(spec) = desktop
+        .map(|d| &d.file)
+        .or_else(|| ROUTES.iter().find(|spec| spec.path == path))
+    else {
         return super::detail(404, "Not Found");
     };
-    if !matches!(*method, Method::GET | Method::HEAD) {
+    if method != Method::GET && (method != Method::HEAD || desktop.is_some()) {
         let mut response = super::detail(405, "Method Not Allowed");
-        response
-            .headers_mut()
-            .insert("allow", "GET, HEAD".parse().unwrap());
+        response.headers_mut().insert(
+            "allow",
+            if desktop.is_some() {
+                "GET"
+            } else {
+                "GET, HEAD"
+            }
+            .parse()
+            .unwrap(),
+        );
         return response;
     }
     if query.is_some() {
         return super::detail(400, "Release downloads do not accept query parameters");
     }
-    let asset = match resolve_asset(client, spec).await {
+    let resolved = resolve_asset(client, spec).await;
+    if let Some(desktop) = desktop {
+        return match resolved {
+            Ok(asset) => desktop_metadata(desktop, Some(&asset)),
+            Err(404) => desktop_metadata(desktop, None),
+            Err(status) => failure(status),
+        };
+    }
+    let asset = match resolved {
         Ok(asset) => asset,
         Err(status) => return failure(status),
     };
@@ -579,6 +700,7 @@ mod tests {
 
     fn fixture_asset() -> ResolvedAsset {
         ResolvedAsset {
+            version: "1.0.0".into(),
             filename: "fixture.ipa".into(),
             download_url: "https://github.com/wilsonborba/cortex/releases/download/tag/fixture.ipa"
                 .into(),
@@ -607,7 +729,7 @@ mod tests {
 
     #[test]
     fn route_table_contains_only_cortex_and_cortex_cli_with_no_pinned_versions() {
-        assert_eq!(ROUTES.len(), 8);
+        assert_eq!(ROUTES.len(), 9);
         let mut paths = HashSet::new();
         for spec in ROUTES {
             assert!(paths.insert(spec.path));
@@ -628,11 +750,138 @@ mod tests {
         }
     }
 
+    fn release(tag: &str, name: &str) -> GithubRelease {
+        GithubRelease {
+            tag_name: tag.into(),
+            draft: false,
+            prerelease: false,
+            assets: vec![GithubAsset {
+                name: name.into(),
+                size: 6,
+                browser_download_url: format!(
+                    "https://github.com/wilsonborba/cortex/releases/download/{tag}/{name}"
+                ),
+                digest: Some(format!("sha256:{}", fixture_asset().sha256)),
+            }],
+        }
+    }
+
+    #[test]
+    fn desktop_selection_requires_the_exact_stable_platform_asset() {
+        let linux = &DESKTOPS[1].file;
+        let name = "cortex-2.10.0-linux-x64.tar.gz";
+        let candidates = [
+            release("v8.1.0", name),
+            release("v2.10.0", "cortex-2.10.0-cli-linux-x64.tar.gz"),
+            release("v2.10.0-rc.1", "cortex-2.10.0-rc.1-linux-x64.tar.gz"),
+            GithubRelease {
+                draft: true,
+                ..release("v2.10.0", name)
+            },
+            GithubRelease {
+                prerelease: true,
+                ..release("v2.10.0", name)
+            },
+        ];
+        assert!(match_release_asset(&candidates, linux).is_none());
+        for invalid in [
+            "",
+            "v2.3",
+            "v2.3.0.0",
+            "v2.03.0",
+            "v2.1.0+1",
+            "v-2.0.1",
+            "v2.1.0000000001",
+        ] {
+            assert!(stable_version(invalid).is_none());
+        }
+        assert!(
+            DESKTOPS
+                .iter()
+                .all(|d| route(d.catalog) && route(d.file.path))
+        );
+        for invalid in [
+            "/apps/cortex/v1/downloads/linux-x64/",
+            "/apps/cortex/v1/downloads/macos/",
+            "/apps/cortex/v1/downloads/linux-x64/foo",
+        ] {
+            assert!(!route(invalid));
+        }
+    }
+
+    #[tokio::test]
+    async fn desktop_metadata_and_bytes_share_stable_identity_with_no_build_guess() {
+        let linux = &DESKTOPS[1];
+        let mac = &DESKTOPS[0];
+        let linux_release = release("v2.10.0", "cortex-2.10.0-linux-x64.tar.gz");
+        let seed = |releases| CachedReleases {
+            fetched_at: Instant::now(),
+            releases: Arc::new(releases),
+        };
+        let client = client();
+        let headers = HeaderMap::new();
+        let get = |path| handle(&client, &Method::GET, path, None, &headers);
+        releases_cache().write().await.insert(
+            "cortex",
+            seed(vec![
+                release("v3.0.1", "cortex-3.0.1-ios-manual.ipa"),
+                release("v2.9.5", "cortex-2.9.5-linux-x64.tar.gz"),
+                linux_release.clone(),
+                release("v2.9.1", "cortex-2.9.1-macos-universal-development.zip"),
+            ]),
+        );
+        for (d, version) in [(linux, "2.10.0"), (mac, "2.9.1")] {
+            let res = get(d.catalog).await;
+            assert_eq!(res.status(), 200);
+            assert_eq!(res.headers()["cache-control"], "no-store");
+            let body: serde_json::Value =
+                serde_json::from_slice(&to_bytes(res.into_body(), 4096).await.unwrap()).unwrap();
+            assert_eq!(
+                body["data"],
+                serde_json::json!({"available":true,"platform":d.platform,"version":version,
+                "distribution":d.distribution,"download_path":d.file.path,"size_bytes":6,"sha256":fixture_asset().sha256})
+            );
+            let denied = handle(&client, &Method::HEAD, d.catalog, None, &headers).await;
+            assert_eq!(denied.status(), 405);
+            assert_eq!(denied.headers()["allow"], "GET");
+        }
+        bytes_cache().write().await.insert(
+            linux.file.path,
+            (fixture_asset().sha256, Bytes::from_static(b"abcdef")),
+        );
+        let file = get(linux.file.path).await;
+        assert_eq!(file.status(), 200);
+        assert_eq!(file.headers()["content-type"], "application/gzip");
+        assert_eq!(file.headers()["x-content-sha256"], fixture_asset().sha256);
+        assert_eq!(to_bytes(file.into_body(), 6).await.unwrap(), "abcdef");
+        bytes_cache().write().await.remove(linux.file.path);
+        let mut invalid = linux_release;
+        invalid.assets[0].browser_download_url = invalid.assets[0]
+            .browser_download_url
+            .replace("/cortex/", "/cortex_cli/");
+        releases_cache()
+            .write()
+            .await
+            .insert("cortex", seed(vec![invalid]));
+        assert_eq!(get(linux.catalog).await.status(), 503);
+        assert_eq!(get(linux.file.path).await.status(), 503);
+        let unavailable = get(mac.catalog).await;
+        assert_eq!(unavailable.status(), 200);
+        let body: serde_json::Value =
+            serde_json::from_slice(&to_bytes(unavailable.into_body(), 4096).await.unwrap())
+                .unwrap();
+        assert_eq!(body["data"]["available"], false);
+        assert!(body["data"].get("version").is_none());
+        assert_eq!(get(mac.file.path).await.status(), 404);
+        releases_cache().write().await.remove("cortex");
+    }
+
     #[test]
     fn release_matching_skips_drafts_prefers_stable_and_parses_sha256sums() {
         let spec = &ROUTES[0];
         let releases = vec![
             GithubRelease {
+                tag_name: String::new(),
                 draft: true,
                 prerelease: false,
                 assets: vec![GithubAsset {
@@ -645,6 +894,7 @@ mod tests {
                 }],
             },
             GithubRelease {
+                tag_name: String::new(),
                 draft: false,
                 prerelease: true,
                 assets: vec![GithubAsset {
@@ -657,6 +907,7 @@ mod tests {
                 }],
             },
             GithubRelease {
+                tag_name: String::new(),
                 draft: false,
                 prerelease: false,
                 assets: vec![GithubAsset {

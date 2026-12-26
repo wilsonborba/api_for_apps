@@ -8374,7 +8374,7 @@
             }
           ],
           "default": null,
-          "description": "The calling application. Replaces `app`."
+          "description": "The calling application. Replaces `app`. Default allowed values: annotations, autodroid, certifications, cortex, asodya-domain, reports, tasks, supports, profile, admin, oryzelo (overridable via EXCHANGE_ALLOWED_APPS)."
         },
         "app": {
           "anyOf": [
@@ -8386,7 +8386,7 @@
             }
           ],
           "default": null,
-          "description": "Legacy name of `app_id`; `app_id` wins when both are sent."
+          "description": "Legacy name of `app_id`; `app_id` wins when both are sent. Default allowed values: annotations, autodroid, certifications, cortex, asodya-domain, reports, tasks, supports, profile, admin, oryzelo."
         },
         "handoff_id": {
           "anyOf": [
@@ -8471,11 +8471,11 @@
         },
         "app_id": {
           "type": "string",
-          "description": "The calling application. Replaces `app`."
+          "description": "The calling application. Replaces `app`. Default allowed values: annotations, autodroid, certifications, cortex, asodya-domain, reports, tasks, supports, profile, admin, oryzelo (overridable via EXCHANGE_ALLOWED_APPS)."
         },
         "app": {
           "type": "string",
-          "description": "Legacy name of `app_id`; `app_id` wins when both are sent."
+          "description": "Legacy name of `app_id`; `app_id` wins when both are sent. Default allowed values: annotations, autodroid, certifications, cortex, asodya-domain, reports, tasks, supports, profile, admin, oryzelo."
         },
         "intent": {
           "anyOf": [
@@ -16529,9 +16529,13 @@
           "type": "string",
           "description": "Legacy alias for auth_exchange_token."
         },
+        "app_id": {
+          "type": "string",
+          "description": "Optional app identifier replacing `app`; must match Origin. Default web exchange apps: annotations, asodya-domain, certifications, cortex, reports, tasks, supports, profile, admin, oryzelo."
+        },
         "app": {
           "type": "string",
-          "description": "Optional app identifier; must match Origin."
+          "description": "Optional legacy app identifier; must match Origin. Default web exchange apps: annotations, asodya-domain, certifications, cortex, reports, tasks, supports, profile, admin, oryzelo."
         }
       },
       "anyOf": [

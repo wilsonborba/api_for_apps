@@ -1091,7 +1091,7 @@
               }
             ],
             "default": null,
-            "description": "Legacy name of `app_id`; `app_id` wins when both are sent."
+            "description": "Legacy name of `app_id`; `app_id` wins when both are sent. Default allowed values: annotations, autodroid, certifications, cortex, asodya-domain, reports, tasks, supports, profile, admin, oryzelo."
           },
           "app_id": {
             "anyOf": [
@@ -1103,7 +1103,7 @@
               }
             ],
             "default": null,
-            "description": "The calling application. Replaces `app`."
+            "description": "The calling application. Replaces `app`. Default allowed values: annotations, autodroid, certifications, cortex, asodya-domain, reports, tasks, supports, profile, admin, oryzelo (overridable via EXCHANGE_ALLOWED_APPS)."
           },
           "challenge": {
             "anyOf": [
@@ -6716,6 +6716,96 @@
         ],
         "type": "object"
       },
+      "AvatarDeleteData": {
+        "properties": {
+          "avatar_reference": {
+            "type": "null"
+          },
+          "avatar_url": {
+            "type": "null"
+          },
+          "removed": {
+            "type": "boolean"
+          },
+          "user_uuid_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_uuid_id",
+          "avatar_reference",
+          "avatar_url",
+          "removed"
+        ],
+        "type": "object"
+      },
+      "AvatarDeleteResponse": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AvatarDeleteData"
+          },
+          "message": {
+            "$ref": "#/components/schemas/ProfileEnvelopeMessage"
+          }
+        },
+        "required": [
+          "message",
+          "data"
+        ],
+        "type": "object"
+      },
+      "AvatarUploadData": {
+        "properties": {
+          "avatar_reference": {
+            "type": "string"
+          },
+          "avatar_url": {
+            "type": "string"
+          },
+          "content_type": {
+            "enum": [
+              "image/png",
+              "image/jpeg",
+              "image/webp"
+            ],
+            "type": "string"
+          },
+          "size_bytes": {
+            "type": "integer"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "user_uuid_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_uuid_id",
+          "avatar_reference",
+          "avatar_url",
+          "content_type",
+          "size_bytes",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "AvatarUploadResponse": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AvatarUploadData"
+          },
+          "message": {
+            "$ref": "#/components/schemas/ProfileEnvelopeMessage"
+          }
+        },
+        "required": [
+          "message",
+          "data"
+        ],
+        "type": "object"
+      },
       "BibleVerse": {
         "properties": {
           "reference": {
@@ -11768,6 +11858,56 @@
         "required": [
           "field",
           "op"
+        ],
+        "type": "object"
+      },
+      "ConnectedAppSummary": {
+        "properties": {
+          "app_id": {
+            "type": "string"
+          },
+          "has_activity": {
+            "type": "boolean"
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "last_seen_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "origin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "session_count": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "app_id",
+          "name",
+          "is_active",
+          "origin",
+          "has_activity",
+          "session_count",
+          "last_seen_at"
         ],
         "type": "object"
       },
@@ -18480,7 +18620,11 @@
         ],
         "properties": {
           "app": {
-            "description": "Optional app identifier; must match Origin.",
+            "description": "Optional legacy app identifier; must match Origin. Default web exchange apps: annotations, asodya-domain, certifications, cortex, reports, tasks, supports, profile, admin, oryzelo.",
+            "type": "string"
+          },
+          "app_id": {
+            "description": "Optional app identifier replacing `app`; must match Origin. Default web exchange apps: annotations, asodya-domain, certifications, cortex, reports, tasks, supports, profile, admin, oryzelo.",
             "type": "string"
           },
           "auth_exchange_token": {
@@ -20566,11 +20710,11 @@
       "OAuthStartRequestModel": {
         "properties": {
           "app": {
-            "description": "Legacy name of `app_id`; `app_id` wins when both are sent.",
+            "description": "Legacy name of `app_id`; `app_id` wins when both are sent. Default allowed values: annotations, autodroid, certifications, cortex, asodya-domain, reports, tasks, supports, profile, admin, oryzelo.",
             "type": "string"
           },
           "app_id": {
-            "description": "The calling application. Replaces `app`.",
+            "description": "The calling application. Replaces `app`. Default allowed values: annotations, autodroid, certifications, cortex, asodya-domain, reports, tasks, supports, profile, admin, oryzelo (overridable via EXCHANGE_ALLOWED_APPS).",
             "type": "string"
           },
           "challenge": {
@@ -21008,6 +21152,43 @@
         },
         "required": [
           "body"
+        ],
+        "type": "object"
+      },
+      "ProfileEnvelopeMessage": {
+        "properties": {
+          "code": {
+            "description": "Machine-readable application outcome code.",
+            "type": "string"
+          },
+          "details": {
+            "additionalProperties": true,
+            "description": "Optional structured validation or limit context.",
+            "type": "object"
+          },
+          "text": {
+            "description": "Human-readable outcome message.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "text"
+        ],
+        "type": "object"
+      },
+      "ProfileErrorEnvelope": {
+        "properties": {
+          "data": {
+            "type": "null"
+          },
+          "message": {
+            "$ref": "#/components/schemas/ProfileEnvelopeMessage"
+          }
+        },
+        "required": [
+          "message",
+          "data"
         ],
         "type": "object"
       },
@@ -27573,6 +27754,395 @@
         },
         "required": [
           "visibility"
+        ],
+        "type": "object"
+      },
+      "UserProfileData": {
+        "properties": {
+          "access_level": {
+            "type": "integer"
+          },
+          "address_line": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "avatar_reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "avatar_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Public gateway URL path (/user/avatar/v1/{user_uuid_id}) when an avatar is set, or null."
+          },
+          "bio": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "city": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "connected_apps": {
+            "items": {
+              "$ref": "#/components/schemas/ConnectedAppSummary"
+            },
+            "type": "array"
+          },
+          "country_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "date_joined": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "email": {
+            "format": "email",
+            "type": "string"
+          },
+          "first_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "last_login": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "locale": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "minimal_3d_mode": {
+            "type": "boolean"
+          },
+          "phone_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "postal_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state_region": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "theme_mode": {
+            "enum": [
+              "system",
+              "light",
+              "dark"
+            ],
+            "type": "string"
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "user_uuid_id": {
+            "type": "string"
+          },
+          "username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "user_uuid_id",
+          "email",
+          "username",
+          "first_name",
+          "last_name",
+          "phone_number",
+          "access_level",
+          "is_active",
+          "last_login",
+          "date_joined",
+          "avatar_reference",
+          "avatar_url",
+          "bio",
+          "address_line",
+          "city",
+          "state_region",
+          "postal_code",
+          "country_code",
+          "timezone",
+          "locale",
+          "theme_mode",
+          "minimal_3d_mode",
+          "updated_at",
+          "connected_apps"
+        ],
+        "type": "object"
+      },
+      "UserProfilePatchRequest": {
+        "additionalProperties": false,
+        "description": "Partial profile update. Omitted fields remain unchanged. Explicit null clears nullable text fields. Non-nullable fields (theme_mode, minimal_3d_mode) reject null.",
+        "properties": {
+          "address_line": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "bio": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "city": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "country_code": {
+            "anyOf": [
+              {
+                "maxLength": 8,
+                "minLength": 2,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "first_name": {
+            "anyOf": [
+              {
+                "maxLength": 150,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_name": {
+            "anyOf": [
+              {
+                "maxLength": 150,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "locale": {
+            "anyOf": [
+              {
+                "maxLength": 16,
+                "minLength": 2,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "minimal_3d_mode": {
+            "type": "boolean"
+          },
+          "phone_number": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "postal_code": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state_region": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "theme_mode": {
+            "enum": [
+              "system",
+              "light",
+              "dark"
+            ],
+            "type": "string"
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "UserProfileResponse": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/UserProfileData"
+          },
+          "message": {
+            "$ref": "#/components/schemas/ProfileEnvelopeMessage"
+          }
+        },
+        "required": [
+          "message",
+          "data"
         ],
         "type": "object"
       },
@@ -37931,11 +38501,11 @@
         "x-source": "api_for_apps/src/presentation/auth_routes.rs"
       },
       "post": {
-        "description": "Redeem a short-lived authentication artifact issued by this gateway. Send the registered application Origin header. The artifact can be redeemed once and must belong to that application. A successful response sets the HttpOnly sid session cookie and the readable csrf cookie. Browser clients must include credentials on later gateway calls. Mutable session requests send the csrf cookie value in X-CSRF-Token. Production cookies share the Asodya domain and use Secure when reached through HTTPS. This operation returns no user data. Installed-app branch: when handoff_id is present the body is {\"app\", \"handoff_id\", \"secret\"} and no Origin header is needed. The gateway checks that the handoff exists, its status is done and the login is less than 5 minutes old, SHA256(secret) equals the challenge (constant-time), app matches, and the app network equals the browser network at login (IPv4 /24, IPv6 /64). It then marks the handoff used, keeps the record for 30 minutes and returns {\"session_id\", \"csrf_token\", \"expires_in\"} without cookies. The app stores both values in OS secure storage and sends Cookie: sid=<session_id>; csrf=<csrf_token>, plus X-CSRF-Token on changes; POST /user/sync/v1/log-out ends only that device session. Native sessions renew a 30 day idle limit on each use and end 90 days after creation. Answers (data.code): HANDOFF_NOT_FINISHED 409 (no record yet: finish the login in the browser), HANDOFF_EXPIRED 410 (login older than 5 minutes; the status stays expired), LOGIN_REFUSED_NETWORK 403 (correct secret and app, but the app network differs from the browser network at login; message \"Login refused. The login came from a different location.\"; only the first such finish gets this answer, the handoff is then used and kept), HANDOFF_USED 409 (already used outside the retry window, wrong secret, wrong app, or any finish after a network refusal; the handoff cannot be used again), INVALID_HANDOFF 400, NATIVE_HANDOFF_DISABLED 403, RATE_LIMITED 429 (IP limits as for log-in). Retry: for 2 minutes after a successful finish the same handoff_id, secret and network return the same session, only while that session still exists. NATIVE_HANDOFF_ENABLED=false turns the installed-app path off, including existing native sessions. Browser continuation uses explicit action modes on this same route. create_browser_handoff requires a valid native sid session with its csrf cookie and X-CSRF-Token; JSON has only action,target_app=certifications,study_id. It binds the trusted source user/session, purpose and opaque study reference. It returns launch_url (<configured auth app>/continue?handoff_id=<opaque id>) and expires_at; this URL has no reusable credentials or source data. Validity is HANDOFF_VALID_SECONDS (300), record retention HANDOFF_RECORD_TTL_SECONDS (1800); its namespace is separate from native login. The target is constructed from the registered Certifications origin as /studies/<study_id>. Certifications independently checks study ownership; a continuation never grants resource access. The auth_apps continuation page first uses GET on this route with only handoff_id. Preview creates a host-only HttpOnly browser_handoff cookie, reuses or sets the shared csrf cookie, and returns browser_state and account/target metadata. Preview does not consume the continuation. Retain cookies with credentials on every call. Browser Origin must be the configured auth-app origin or a registered origin of the bound target app. Redeem/cancel also match the exact preview Origin, browser cookie, browser_state, csrf cookie and X-CSRF-Token, and the browser session seen at preview. A fresh preview in the same cookie store rotates browser_state; another cookie store cannot rebind it. redeem_browser_handoff takes handoff_id,browser_state and optional confirm_account_switch. A different current browser account returns BROWSER_HANDOFF_ACCOUNT_MISMATCH409 without consuming or switching. Only an explicit confirm_account_switch:true permits that switch. A same-account web session is reused; otherwise the gateway atomically consumes the continuation and creates the normal25-hour web session with Set-Cookie, returning only target_url in data. No session credentials are returned in JSON or URLs. A revoked/expired source native session refuses redemption; the native session is not copied or restored. Redemption is strictly one-use, with no saved-result retry. cancel_browser_handoff takes handoff_id and either the source native session plus CSRF, or browser_state plus the same browser binding. Cancelled continuations cannot be redeemed. All continuation responses use Cache-Control:no-store and Referrer-Policy:no-referrer. Codes: INVALID_BROWSER_HANDOFF400; BROWSER_HANDOFF_AUTH_REQUIRED401; BROWSER_HANDOFF_ORIGIN_REFUSED403; BROWSER_HANDOFF_BINDING_REFUSED403; BROWSER_HANDOFF_ACCOUNT_MISMATCH409; BROWSER_HANDOFF_USED409; BROWSER_HANDOFF_CANCELLED409; BROWSER_HANDOFF_EXPIRED410; NATIVE_HANDOFF_DISABLED403; SERVICE_UNAVAILABLE503. No polling or additional auth provider is introduced. Installed-app additions: success message is Logged in from <city, country>, country only when city is absent, or Logged in when both are absent. Optional data.location has city and/or country (ISO country code). It comes from CF-IPCity/CF-IPCountry at browser login only for a loopback tunnel peer, under the cf-connecting-ip trust rule. Unknown country XX or T1 is omitted. Retry preserves the same location. Send {app,handoff_id,secret,cancel:true} to cancel before or after browser completion. It returns {status:cancelled}; repeats are idempotent. Cancel atomically prevents future Finish and late browser login for the retained handoff. A handoff already used cannot be cancelled. A cancelled handoff returns HANDOFF_CANCELLED 409 to Finish and browser login. The browser can send {app,handoff_id,challenge,status:true} once when the page regains focus (no polling) to show cancellation after completion. Status returns only status/expires_at, never credentials. Wrong challenge or app returns INVALID_HANDOFF. cancel and status are mutually exclusive booleans. All modes use the existing exchange rate limit and native feature switch. Clients display a localized country name when the platform provides one; otherwise display the ISO country code.",
+        "description": "Redeem a short-lived authentication artifact issued by this gateway. Send the registered application Origin header. Built-in web exchange apps and canonical origins include annotations (https://annotations.asodya.com), asodya-domain (https://asodya.com, https://www.asodya.com), certifications (https://certifications.asodya.com), cortex (https://cortex.asodya.com), reports (https://reports.asodya.com), tasks (https://tasks.asodya.com), supports (https://supports.asodya.com), profile (https://profile.asodya.com), admin (https://admin.asodya.com), and oryzelo (https://oryzelo.asodya.com). Runtime EXCHANGE_ALLOWED_APPS and APP_EXCHANGE_ORIGINS settings can override these defaults; legacy oryza-elo.asodya.com stays permitted for CORS compatibility during redirect to https://oryzelo.asodya.com. The artifact can be redeemed once and must belong to that application. A successful response sets the HttpOnly sid session cookie and the readable csrf cookie. Browser clients must include credentials on later gateway calls. Mutable session requests send the csrf cookie value in X-CSRF-Token. Production cookies share the Asodya domain and use Secure when reached through HTTPS. This operation returns no user data. Installed-app branch: when handoff_id is present the body is {\"app\", \"handoff_id\", \"secret\"} and no Origin header is needed. The gateway checks that the handoff exists, its status is done and the login is less than 5 minutes old, SHA256(secret) equals the challenge (constant-time), app matches, and the app network equals the browser network at login (IPv4 /24, IPv6 /64). It then marks the handoff used, keeps the record for 30 minutes and returns {\"session_id\", \"csrf_token\", \"expires_in\"} without cookies. The app stores both values in OS secure storage and sends Cookie: sid=<session_id>; csrf=<csrf_token>, plus X-CSRF-Token on changes; POST /user/sync/v1/log-out ends only that device session. Native sessions renew a 30 day idle limit on each use and end 90 days after creation. Answers (data.code): HANDOFF_NOT_FINISHED 409 (no record yet: finish the login in the browser), HANDOFF_EXPIRED 410 (login older than 5 minutes; the status stays expired), LOGIN_REFUSED_NETWORK 403 (correct secret and app, but the app network differs from the browser network at login; message \"Login refused. The login came from a different location.\"; only the first such finish gets this answer, the handoff is then used and kept), HANDOFF_USED 409 (already used outside the retry window, wrong secret, wrong app, or any finish after a network refusal; the handoff cannot be used again), INVALID_HANDOFF 400, NATIVE_HANDOFF_DISABLED 403, RATE_LIMITED 429 (IP limits as for log-in). Retry: for 2 minutes after a successful finish the same handoff_id, secret and network return the same session, only while that session still exists. NATIVE_HANDOFF_ENABLED=false turns the installed-app path off, including existing native sessions. Browser continuation uses explicit action modes on this same route. create_browser_handoff requires a valid native sid session with its csrf cookie and X-CSRF-Token; JSON has only action,target_app=certifications,study_id. It binds the trusted source user/session, purpose and opaque study reference. It returns launch_url (<configured auth app>/continue?handoff_id=<opaque id>) and expires_at; this URL has no reusable credentials or source data. Validity is HANDOFF_VALID_SECONDS (300), record retention HANDOFF_RECORD_TTL_SECONDS (1800); its namespace is separate from native login. The target is constructed from the registered Certifications origin as /studies/<study_id>. Certifications independently checks study ownership; a continuation never grants resource access. The auth_apps continuation page first uses GET on this route with only handoff_id. Preview creates a host-only HttpOnly browser_handoff cookie, reuses or sets the shared csrf cookie, and returns browser_state and account/target metadata. Preview does not consume the continuation. Retain cookies with credentials on every call. Browser Origin must be the configured auth-app origin or a registered origin of the bound target app. Redeem/cancel also match the exact preview Origin, browser cookie, browser_state, csrf cookie and X-CSRF-Token, and the browser session seen at preview. A fresh preview in the same cookie store rotates browser_state; another cookie store cannot rebind it. redeem_browser_handoff takes handoff_id,browser_state and optional confirm_account_switch. A different current browser account returns BROWSER_HANDOFF_ACCOUNT_MISMATCH409 without consuming or switching. Only an explicit confirm_account_switch:true permits that switch. A same-account web session is reused; otherwise the gateway atomically consumes the continuation and creates the normal25-hour web session with Set-Cookie, returning only target_url in data. No session credentials are returned in JSON or URLs. A revoked/expired source native session refuses redemption; the native session is not copied or restored. Redemption is strictly one-use, with no saved-result retry. cancel_browser_handoff takes handoff_id and either the source native session plus CSRF, or browser_state plus the same browser binding. Cancelled continuations cannot be redeemed. All continuation responses use Cache-Control:no-store and Referrer-Policy:no-referrer. Codes: INVALID_BROWSER_HANDOFF400; BROWSER_HANDOFF_AUTH_REQUIRED401; BROWSER_HANDOFF_ORIGIN_REFUSED403; BROWSER_HANDOFF_BINDING_REFUSED403; BROWSER_HANDOFF_ACCOUNT_MISMATCH409; BROWSER_HANDOFF_USED409; BROWSER_HANDOFF_CANCELLED409; BROWSER_HANDOFF_EXPIRED410; NATIVE_HANDOFF_DISABLED403; SERVICE_UNAVAILABLE503. No polling or additional auth provider is introduced. Installed-app additions: success message is Logged in from <city, country>, country only when city is absent, or Logged in when both are absent. Optional data.location has city and/or country (ISO country code). It comes from CF-IPCity/CF-IPCountry at browser login only for a loopback tunnel peer, under the cf-connecting-ip trust rule. Unknown country XX or T1 is omitted. Retry preserves the same location. Send {app,handoff_id,secret,cancel:true} to cancel before or after browser completion. It returns {status:cancelled}; repeats are idempotent. Cancel atomically prevents future Finish and late browser login for the retained handoff. A handoff already used cannot be cancelled. A cancelled handoff returns HANDOFF_CANCELLED 409 to Finish and browser login. The browser can send {app,handoff_id,challenge,status:true} once when the page regains focus (no polling) to show cancellation after completion. Status returns only status/expires_at, never credentials. Wrong challenge or app returns INVALID_HANDOFF. cancel and status are mutually exclusive booleans. All modes use the existing exchange rate limit and native feature switch. Clients display a localized country name when the platform provides one; otherwise display the ISO country code.",
         "operationId": "gateway_post__apps_api_v1_exchange",
         "parameters": [
           {
-            "description": "Required for the web artifact branch: must identify the registered application that receives the session. Not used by the installed-app branch. Continuation preview/redeem/browser-cancel require the configured auth-app origin or a registered bound-target origin; redeem/cancel must equal preview Origin.",
+            "description": "Required for the web artifact branch: must identify the registered application that receives the session (canonical defaults include https://annotations.asodya.com, https://asodya.com, https://www.asodya.com, https://certifications.asodya.com, https://cortex.asodya.com, https://reports.asodya.com, https://tasks.asodya.com, https://supports.asodya.com, https://profile.asodya.com, https://admin.asodya.com, and https://oryzelo.asodya.com). Not used by the installed-app branch. Continuation preview/redeem/browser-cancel require the configured auth-app origin or a registered bound-target origin; redeem/cancel must equal preview Origin.",
             "example": "https://reports.asodya.com",
             "in": "header",
             "name": "Origin",
@@ -101942,6 +102512,382 @@
         "x-source-tree-sha256": "1b28f6b6d0fe3fbb0018abee0bb9953317caf6d50f8737606b5a6b987fd84edc"
       }
     },
+    "/user/avatar/v1/": {
+      "delete": {
+        "description": "Remove the authenticated user's avatar. Deletes the stored FSM object from the isolated profile namespace using PROFILE_FSM_APP_KEY and clears avatar_reference in user_profile_details. Idempotent when no avatar is set. Requires sid cookie and matching csrf cookie plus X-CSRF-Token header.",
+        "operationId": "gateway_delete__user_avatar_v1_",
+        "parameters": [
+          {
+            "description": "Required for authenticated cookie mutations; must match the csrf cookie and active session CSRF token.",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AvatarDeleteResponse"
+                }
+              }
+            },
+            "description": "Avatar removed or already absent."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileErrorEnvelope"
+                }
+              }
+            },
+            "description": "Valid authenticated user session is required."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileErrorEnvelope"
+                }
+              }
+            },
+            "description": "Valid csrf cookie and matching X-CSRF-Token header are required."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileErrorEnvelope"
+                }
+              }
+            },
+            "description": "User account record was not found."
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileErrorEnvelope"
+                }
+              }
+            },
+            "description": "FSM avatar deletion failed."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileErrorEnvelope"
+                }
+              }
+            },
+            "description": "PROFILE_FSM_APP_KEY or profile database storage is unavailable."
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "Delete User Avatar",
+        "tags": [
+          "gateway"
+        ],
+        "x-access-level": "session",
+        "x-codeSamples": [
+          {
+            "label": "cURL",
+            "lang": "Shell",
+            "source": "curl --request DELETE 'https://api.asodya.com/user/avatar/v1/' \\\n  --cookie 'sid=<session>; csrf=<csrf>' \\\n  --header 'X-CSRF-Token: <csrf>'"
+          }
+        ],
+        "x-source": "api_for_apps/src/presentation/profile.rs"
+      },
+      "post": {
+        "description": "Upload or replace the authenticated user's avatar image. Accepts multipart/form-data with field file up to 5 MiB (5,242,880 bytes) validated strictly by PNG, JPEG, or WebP magic bytes. Stores the object in the isolated FSM profile namespace using PROFILE_FSM_APP_KEY, persists avatar_reference in user_profile_details, and removes any previous FSM avatar object. Requires sid cookie and matching csrf cookie plus X-CSRF-Token header.",
+        "operationId": "gateway_post__user_avatar_v1_",
+        "parameters": [
+          {
+            "description": "Required for authenticated cookie mutations; must match the csrf cookie and active session CSRF token.",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "description": "PNG, JPEG, or WebP image bytes up to 5 MiB.",
+                    "format": "binary",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AvatarUploadResponse"
+                }
+              }
+            },
+            "description": "Avatar uploaded and persisted."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileErrorEnvelope"
+                }
+              }
+            },
+            "description": "Valid authenticated user session is required."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileErrorEnvelope"
+                }
+              }
+            },
+            "description": "Valid csrf cookie and matching X-CSRF-Token header are required."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileErrorEnvelope"
+                }
+              }
+            },
+            "description": "User account record was not found."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileErrorEnvelope"
+                }
+              }
+            },
+            "description": "Avatar file exceeds the 5 MiB limit."
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileErrorEnvelope"
+                }
+              }
+            },
+            "description": "File magic bytes do not match PNG, JPEG, or WebP."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileErrorEnvelope"
+                }
+              }
+            },
+            "description": "Malformed multipart request, missing file field, or empty file."
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileErrorEnvelope"
+                }
+              }
+            },
+            "description": "FSM avatar upload failed."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileErrorEnvelope"
+                }
+              }
+            },
+            "description": "PROFILE_FSM_APP_KEY or profile database storage is unavailable."
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "Upload User Avatar",
+        "tags": [
+          "gateway"
+        ],
+        "x-access-level": "session",
+        "x-codeSamples": [
+          {
+            "label": "cURL",
+            "lang": "Shell",
+            "source": "curl --request POST 'https://api.asodya.com/user/avatar/v1/' \\\n  --cookie 'sid=<session>; csrf=<csrf>' \\\n  --header 'X-CSRF-Token: <csrf>' \\\n  --form 'file=@avatar.png'"
+          }
+        ],
+        "x-source": "api_for_apps/src/presentation/profile.rs"
+      }
+    },
+    "/user/avatar/v1/{user_uuid_id}": {
+      "get": {
+        "description": "Stream a user's shared avatar image bytes from the isolated FSM profile namespace. Public read-only route so every Asodya app renders the same avatar. Returns Cache-Control: public, max-age=300 and ETag, supports conditional If-None-Match (HTTP 304), and returns HTTP 404 when no avatar is configured.",
+        "operationId": "gateway_get__user_avatar_v1__user_uuid_id_",
+        "parameters": [
+          {
+            "description": "Target user account UUID (defaultdb_user.uuid_id).",
+            "in": "path",
+            "name": "user_uuid_id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Optional previously received ETag for conditional revalidation.",
+            "in": "header",
+            "name": "If-None-Match",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Avatar image bytes.",
+            "headers": {
+              "Cache-Control": {
+                "description": "public, max-age=300",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "description": "Quoted strong content digest for conditional caching.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Content-Type-Options": {
+                "description": "nosniff",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Avatar has not changed since the provided ETag.",
+            "headers": {
+              "Cache-Control": {
+                "description": "public, max-age=300",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "description": "Quoted strong content digest.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileErrorEnvelope"
+                }
+              }
+            },
+            "description": "No avatar is configured for this user."
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileErrorEnvelope"
+                }
+              }
+            },
+            "description": "FSM avatar download failed."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileErrorEnvelope"
+                }
+              }
+            },
+            "description": "PROFILE_FSM_APP_KEY or profile database storage is unavailable."
+          }
+        },
+        "security": [],
+        "summary": "Get User Avatar Image",
+        "tags": [
+          "gateway"
+        ],
+        "x-access-level": "public",
+        "x-codeSamples": [
+          {
+            "label": "cURL",
+            "lang": "Shell",
+            "source": "curl --request GET 'https://api.asodya.com/user/avatar/v1/<user_uuid_id>' --output avatar.png"
+          }
+        ],
+        "x-source": "api_for_apps/src/presentation/profile.rs"
+      }
+    },
     "/user/info/v1/": {
       "get": {
         "description": "Get User Info. This operation belongs to gateway. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nThis endpoint returns user information.",
@@ -102147,6 +103093,190 @@
         "x-source": "api_for_apps/src/presentation/auth_routes.rs"
       }
     },
+    "/user/profile/v1/": {
+      "get": {
+        "description": "Read the authenticated user's unified profile under /user/. Merges safe account fields from defaultdb_user with normalized 1-to-1 user_profile_details fields, the shared avatar_url when an avatar exists, and the connected Asodya apps summary. Requires a valid sid session cookie. Responses use Option 2 JSON envelope and disable caching.",
+        "operationId": "gateway_get__user_profile_v1_",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserProfileResponse"
+                }
+              }
+            },
+            "description": "Merged user profile retrieved successfully."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileErrorEnvelope"
+                }
+              }
+            },
+            "description": "Valid authenticated user session is required."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileErrorEnvelope"
+                }
+              }
+            },
+            "description": "User account record was not found."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileErrorEnvelope"
+                }
+              }
+            },
+            "description": "Profile storage or session lookup is unavailable."
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "Get Unified User Profile",
+        "tags": [
+          "gateway"
+        ],
+        "x-access-level": "session",
+        "x-codeSamples": [
+          {
+            "label": "cURL",
+            "lang": "Shell",
+            "source": "curl --request GET 'https://api.asodya.com/user/profile/v1/' \\\n  --cookie \"sid=<session>; csrf=<csrf>\""
+          }
+        ],
+        "x-source": "api_for_apps/src/presentation/profile.rs"
+      },
+      "patch": {
+        "description": "Update allowed account fields (first_name, last_name, phone_number) on defaultdb_user and upsert normalized fields on user_profile_details. Omitted fields remain unchanged; explicit null clears nullable fields; unknown fields are rejected. Requires an authenticated user session cookie and matching csrf cookie plus X-CSRF-Token header. Responses use Option 2 JSON envelope.",
+        "operationId": "gateway_patch__user_profile_v1_",
+        "parameters": [
+          {
+            "description": "Required for authenticated cookie mutations; must match the csrf cookie and active session CSRF token.",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "bio": "Systems engineer.",
+                "city": "Bangkok",
+                "country_code": "TH",
+                "first_name": "Ada",
+                "last_name": "Lovelace",
+                "locale": "en-US",
+                "minimal_3d_mode": false,
+                "phone_number": "+66812345678",
+                "theme_mode": "dark",
+                "timezone": "Asia/Bangkok"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/UserProfilePatchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserProfileResponse"
+                }
+              }
+            },
+            "description": "Updated merged user profile."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileErrorEnvelope"
+                }
+              }
+            },
+            "description": "Valid authenticated user session is required."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileErrorEnvelope"
+                }
+              }
+            },
+            "description": "Valid csrf cookie and matching X-CSRF-Token header are required."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileErrorEnvelope"
+                }
+              }
+            },
+            "description": "User account record was not found."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileErrorEnvelope"
+                }
+              }
+            },
+            "description": "Invalid JSON, unknown fields, or field validation failure."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileErrorEnvelope"
+                }
+              }
+            },
+            "description": "Profile storage or session lookup is unavailable."
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "Update Unified User Profile",
+        "tags": [
+          "gateway"
+        ],
+        "x-access-level": "session",
+        "x-codeSamples": [
+          {
+            "label": "cURL",
+            "lang": "Shell",
+            "source": "curl --request PATCH 'https://api.asodya.com/user/profile/v1/' \\\n  --header 'Content-Type: application/json' \\\n  --cookie 'sid=<session>; csrf=<csrf>' \\\n  --header 'X-CSRF-Token: <csrf>' \\\n  --data '{\"first_name\":\"Ada\",\"theme_mode\":\"dark\"}'"
+          }
+        ],
+        "x-source": "api_for_apps/src/presentation/profile.rs"
+      }
+    },
     "/user/sync/v1/email-confirmation-resend": {
       "post": {
         "description": "Resend Signup Confirmation Email. This operation belongs to gateway. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nThis endpoint resends the signup confirmation email using the active auth provider.",
@@ -102205,7 +103335,7 @@
     },
     "/user/sync/v1/log-in": {
       "patch": {
-        "description": "Sign in through the gateway using email and password, or an authenticated provider access token supplied by the Auth flow. The response data is a short-lived opaque exchange artifact, not a session cookie or a user profile. Pass that artifact to the registered application exchange endpoint. The optional app identifies the initiating application and defaults to certifications. Email and IP limits apply, with progressive delay for repeated attempts. Invalid credentials return 401. Installed apps (handoff mode): send the optional handoff_id, challenge and platform with app. handoff_id and challenge are base64url without padding of 32 bytes; challenge is base64url(SHA256(the 32 raw secret bytes)); the secret never leaves the device. platform must be listed in the effective NATIVE_APP_PLATFORMS setting. Built-in defaults are annotations: linux, macos, android, ios, ipados cortex: android, cli, linux, macos, ios and certifications: android, linux, macos, ios (including iPad); a runtime NATIVE_APP_PLATFORMS JSON value can override these defaults, so the built-in lists do not establish deployment availability. After the normal user check the gateway stores the handoff (one login per handoff_id, valid 5 minutes) with the browser IP and network and answers \"Login complete. Return to the app.\" with data {\"expires_at\": <unix seconds>} and no exchange artifact. Errors carry data.code: INVALID_HANDOFF (400), NATIVE_HANDOFF_DISABLED (403), HANDOFF_USED (409, handoff_id already used). Without handoff_id the response is unchanged. Installed-app cancellation returns HANDOFF_CANCELLED (409) instead of completing a cancelled login.",
+        "description": "Sign in through the gateway using email and password, or an authenticated provider access token supplied by the Auth flow. The response data is a short-lived opaque exchange artifact, not a session cookie or a user profile. Pass that artifact to the registered application exchange endpoint. The optional app identifies the initiating application and defaults to certifications. Built-in EXCHANGE_ALLOWED_APPS defaults include annotations, autodroid, certifications, cortex, asodya-domain, reports, tasks, supports, profile, admin, and oryzelo (overridable at runtime). Email and IP limits apply, with progressive delay for repeated attempts. Invalid credentials return 401. Installed apps (handoff mode): send the optional handoff_id, challenge and platform with app. handoff_id and challenge are base64url without padding of 32 bytes; challenge is base64url(SHA256(the 32 raw secret bytes)); the secret never leaves the device. platform must be listed in the effective NATIVE_APP_PLATFORMS setting. Built-in defaults are annotations: linux, macos, android, ios, ipados cortex: android, cli, linux, macos, ios and certifications: android, linux, macos, ios (including iPad); a runtime NATIVE_APP_PLATFORMS JSON value can override these defaults, so the built-in lists do not establish deployment availability. After the normal user check the gateway stores the handoff (one login per handoff_id, valid 5 minutes) with the browser IP and network and answers \"Login complete. Return to the app.\" with data {\"expires_at\": <unix seconds>} and no exchange artifact. Errors carry data.code: INVALID_HANDOFF (400), NATIVE_HANDOFF_DISABLED (403), HANDOFF_USED (409, handoff_id already used). Without handoff_id the response is unchanged. Installed-app cancellation returns HANDOFF_CANCELLED (409) instead of completing a cancelled login.",
         "operationId": "gateway_patch__user_sync_v1_log_in",
         "parameters": [],
         "requestBody": {
@@ -102395,7 +103525,7 @@
     },
     "/user/sync/v1/oauth/start": {
       "post": {
-        "description": "Start backend-driven OAuth for the initiating application. Supported configured providers include Google, GitHub, and Microsoft/Azure. Microsoft is normalized to Azure. The response contains authorization_url for browser navigation. The gateway stores a short-lived state and PKCE verifier. Navigate authorization_url unchanged. The app state is carried in the redirect_to callback query; Supabase owns its separate provider-facing state and appends the PKCE code to that preserved callback URL. Submit code and the app state from the callback query together. This operation does not establish a browser session. Installed apps may add handoff_id, challenge and platform (same rules as log-in); they are kept inside the stored OAuth state.",
+        "description": "Start backend-driven OAuth for the initiating application. Built-in EXCHANGE_ALLOWED_APPS defaults include annotations, autodroid, certifications, cortex, asodya-domain, reports, tasks, supports, profile, admin, and oryzelo (overridable at runtime). Supported configured providers include Google, GitHub, and Microsoft/Azure. Microsoft is normalized to Azure. The response contains authorization_url for browser navigation. The gateway stores a short-lived state and PKCE verifier. Navigate authorization_url unchanged. The app state is carried in the redirect_to callback query; Supabase owns its separate provider-facing state and appends the PKCE code to that preserved callback URL. Submit code and the app state from the callback query together. This operation does not establish a browser session. Installed apps may add handoff_id, challenge and platform (same rules as log-in); they are kept inside the stored OAuth state.",
         "operationId": "gateway_post__user_sync_v1_oauth_start",
         "parameters": [],
         "requestBody": {
@@ -102566,7 +103696,7 @@
     },
     "/user/sync/v1/sign-up": {
       "post": {
-        "description": "Create an account through the configured identity provider. Send email, password, optional display_name, and the initiating app. If the provider establishes a session immediately, data contains an exchange artifact. If email confirmation is required, the response is still 201 but data is null and the message explains the confirmation requirement. Use password sign-in after confirmation. Requests are limited by IP and email. Installed apps (handoff mode): send the optional handoff_id, challenge and platform with app. handoff_id and challenge are base64url without padding of 32 bytes; challenge is base64url(SHA256(the 32 raw secret bytes)); the secret never leaves the device. platform must be listed in the effective NATIVE_APP_PLATFORMS setting. Built-in defaults are annotations: linux, macos, android, ios, ipados cortex: android, cli, linux, macos, ios and certifications: android, linux, macos, ios (including iPad); a runtime NATIVE_APP_PLATFORMS JSON value can override these defaults, so the built-in lists do not establish deployment availability. When the provider returns a session immediately, the gateway stores the handoff (one login per handoff_id, valid 5 minutes) with the browser IP and network and answers \"Login complete. Return to the app.\" with data {\"expires_at\": <unix seconds>} and no exchange artifact. Errors carry data.code: INVALID_HANDOFF (400), NATIVE_HANDOFF_DISABLED (403), HANDOFF_USED (409, handoff_id already used). Without handoff_id the response is unchanged. When email confirmation is required no handoff is stored; the user confirms, then logs in again in the same browser with the same fields. Installed-app cancellation returns HANDOFF_CANCELLED (409) instead of completing a cancelled login.",
+        "description": "Create an account through the configured identity provider. Send email, password, optional display_name, and the initiating app. Built-in EXCHANGE_ALLOWED_APPS defaults include annotations, autodroid, certifications, cortex, asodya-domain, reports, tasks, supports, profile, admin, and oryzelo (overridable at runtime). If the provider establishes a session immediately, data contains an exchange artifact. If email confirmation is required, the response is still 201 but data is null and the message explains the confirmation requirement. Use password sign-in after confirmation. Requests are limited by IP and email. Installed apps (handoff mode): send the optional handoff_id, challenge and platform with app. handoff_id and challenge are base64url without padding of 32 bytes; challenge is base64url(SHA256(the 32 raw secret bytes)); the secret never leaves the device. platform must be listed in the effective NATIVE_APP_PLATFORMS setting. Built-in defaults are annotations: linux, macos, android, ios, ipados cortex: android, cli, linux, macos, ios and certifications: android, linux, macos, ios (including iPad); a runtime NATIVE_APP_PLATFORMS JSON value can override these defaults, so the built-in lists do not establish deployment availability. When the provider returns a session immediately, the gateway stores the handoff (one login per handoff_id, valid 5 minutes) with the browser IP and network and answers \"Login complete. Return to the app.\" with data {\"expires_at\": <unix seconds>} and no exchange artifact. Errors carry data.code: INVALID_HANDOFF (400), NATIVE_HANDOFF_DISABLED (403), HANDOFF_USED (409, handoff_id already used). Without handoff_id the response is unchanged. When email confirmation is required no handoff is stored; the user confirms, then logs in again in the same browser with the same fields. Installed-app cancellation returns HANDOFF_CANCELLED (409) instead of completing a cancelled login.",
         "operationId": "gateway_post__user_sync_v1_sign_up",
         "parameters": [],
         "requestBody": {

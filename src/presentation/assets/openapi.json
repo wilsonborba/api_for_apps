@@ -7458,6 +7458,7 @@
             "type": "string"
           },
           "avatar_url": {
+            "description": "Versioned public gateway URL path (/user/avatar/v1/{user_uuid_id}?v={avatar_reference}).",
             "type": "string"
           },
           "content_type": {
@@ -29501,7 +29502,7 @@
                 "type": "null"
               }
             ],
-            "description": "Public gateway URL path (/user/avatar/v1/{user_uuid_id}) when an avatar is set, or null."
+            "description": "Versioned public gateway URL path (/user/avatar/v1/{user_uuid_id}?v={avatar_reference}) when an avatar is set, or null."
           },
           "bio": {
             "anyOf": [
@@ -106529,7 +106530,7 @@
     },
     "/user/avatar/v1/": {
       "delete": {
-        "description": "Remove the authenticated user's avatar. Deletes the stored FSM object from the isolated profile namespace using PROFILE_FSM_APP_KEY and clears avatar_reference in user_profile_details. Idempotent when no avatar is set. Requires sid cookie and matching csrf cookie plus X-CSRF-Token header.",
+        "description": "Remove the authenticated user's avatar. Deletes the stored FSM object from the isolated profile namespace using PROFILE_FSM_APP_KEY, clears avatar_reference in user_profile_details, and immediately invalidates the cached avatar entry in Redis. Idempotent when no avatar is set. Requires sid cookie and matching csrf cookie plus X-CSRF-Token header.",
         "operationId": "gateway_delete__user_avatar_v1_",
         "parameters": [
           {
@@ -106624,7 +106625,7 @@
         "x-source": "api_for_apps/src/presentation/profile.rs"
       },
       "post": {
-        "description": "Upload or replace the authenticated user's avatar image. Accepts multipart/form-data with field file up to 5 MiB (5,242,880 bytes) validated strictly by PNG, JPEG, or WebP magic bytes. Stores the object in the isolated FSM profile namespace using PROFILE_FSM_APP_KEY, persists avatar_reference in user_profile_details, and removes any previous FSM avatar object. Requires sid cookie and matching csrf cookie plus X-CSRF-Token header.",
+        "description": "Upload or replace the authenticated user's avatar image. Accepts multipart/form-data with field file up to 5 MiB (5,242,880 bytes) validated strictly by PNG, JPEG, or WebP magic bytes. Stores the object in the isolated FSM profile namespace using PROFILE_FSM_APP_KEY, persists avatar_reference in user_profile_details, immediately invalidates the cached avatar entry in Redis, and removes any previous FSM avatar object. Requires sid cookie and matching csrf cookie plus X-CSRF-Token header.",
         "operationId": "gateway_post__user_avatar_v1_",
         "parameters": [
           {
@@ -106771,7 +106772,7 @@
     },
     "/user/avatar/v1/{user_uuid_id}": {
       "get": {
-        "description": "Stream a user's shared avatar image bytes from the isolated FSM profile namespace. Public read-only route so every Asodya app renders the same avatar. Returns Cache-Control: public, max-age=300 and ETag, supports conditional If-None-Match (HTTP 304), and returns HTTP 404 when no avatar is configured.",
+        "description": "Stream a user's shared avatar image bytes from Redis cache ({REDIS_NAMESPACE}avatar:{user_uuid_id}, TTL 3600s) with fail-open fallback to the isolated FSM profile namespace. Public read-only route so every Asodya app renders the same avatar. Supports optional query parameter v matching avatar_reference for immutable browser caching (Cache-Control: public, max-age=31536000, immutable; otherwise public, max-age=60, must-revalidate), conditional If-None-Match (HTTP 304), CORS/CORP headers (Access-Control-Allow-Origin, Vary: Origin, Access-Control-Expose-Headers: ETag, Cross-Origin-Resource-Policy: cross-origin), and HTTP 404 when no avatar is configured.",
         "operationId": "gateway_get__user_avatar_v1__user_uuid_id_",
         "parameters": [
           {
@@ -106782,6 +106783,15 @@
             "schema": {
               "maxLength": 64,
               "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Optional avatar_reference version token for immutable browser caching.",
+            "in": "query",
+            "name": "v",
+            "required": false,
+            "schema": {
               "type": "string"
             }
           },
@@ -106819,14 +106829,38 @@
             },
             "description": "Avatar image bytes.",
             "headers": {
+              "Access-Control-Allow-Origin": {
+                "description": "Allowed request Origin when matched, or * for public uncredentialed reads.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Access-Control-Expose-Headers": {
+                "description": "ETag",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Cache-Control": {
-                "description": "public, max-age=300",
+                "description": "public, max-age=31536000, immutable when v matches current avatar_reference; otherwise public, max-age=60, must-revalidate",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cross-Origin-Resource-Policy": {
+                "description": "cross-origin",
                 "schema": {
                   "type": "string"
                 }
               },
               "ETag": {
                 "description": "Quoted strong content digest for conditional caching.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Origin",
                 "schema": {
                   "type": "string"
                 }
@@ -106842,14 +106876,38 @@
           "304": {
             "description": "Avatar has not changed since the provided ETag.",
             "headers": {
+              "Access-Control-Allow-Origin": {
+                "description": "Allowed request Origin when matched, or * for public uncredentialed reads.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Access-Control-Expose-Headers": {
+                "description": "ETag",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Cache-Control": {
-                "description": "public, max-age=300",
+                "description": "public, max-age=31536000, immutable when v matches current avatar_reference; otherwise public, max-age=60, must-revalidate",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cross-Origin-Resource-Policy": {
+                "description": "cross-origin",
                 "schema": {
                   "type": "string"
                 }
               },
               "ETag": {
                 "description": "Quoted strong content digest.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Vary": {
+                "description": "Origin",
                 "schema": {
                   "type": "string"
                 }

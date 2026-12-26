@@ -182,6 +182,7 @@ pub struct AvatarDeleteResult {
 /// Verified image payload returned by `GET /user/avatar/v1/{user_uuid_id}`.
 #[derive(Debug, Clone)]
 pub struct AvatarStream {
+    pub reference: String,
     pub bytes: Vec<u8>,
     pub content_type: String,
     pub etag: String,

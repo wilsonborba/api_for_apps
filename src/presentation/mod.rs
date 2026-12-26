@@ -165,6 +165,7 @@ fn allowed_origin(s: &State, origin: &str) -> bool {
             | "https://profile.asodya.com"
             | "https://admin.asodya.com"
             | "https://oryzelo.asodya.com"
+            | "https://parallax.asodya.com"
             | "https://wilson.asodya.com"
             | "https://wilsonborba.asodya.com"
             | "https://asodya.com"

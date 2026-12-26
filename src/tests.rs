@@ -11262,6 +11262,7 @@ async fn v3_portal_and_oryzelo_exchange_origin_and_cors_validation() {
         ("profile", "https://profile.asodya.com"),
         ("admin", "https://admin.asodya.com"),
         ("oryzelo", "https://oryzelo.asodya.com"),
+        ("parallax", "https://parallax.asodya.com"),
     ];
     let exchange_origins = s.settings.value("APP_EXCHANGE_ORIGINS");
 
@@ -11419,36 +11420,42 @@ async fn v3_portal_and_oryzelo_exchange_origin_and_cors_validation() {
         );
     }
 
-    // CORS preflight permits all 4 canonical origins and preserves legacy oryza-elo.asodya.com.
+    // CORS preflight permits all 5 canonical origins and preserves legacy oryza-elo.asodya.com.
     for cors_origin in [
         "https://supports.asodya.com",
         "https://profile.asodya.com",
         "https://admin.asodya.com",
         "https://oryzelo.asodya.com",
+        "https://parallax.asodya.com",
         "https://oryza-elo.asodya.com",
     ] {
-        let mut req = Request::builder()
-            .method("OPTIONS")
-            .uri("/apps/api/v1/exchange")
-            .header("origin", cors_origin)
-            .header("access-control-request-method", "POST")
-            .body(Body::empty())
-            .unwrap();
-        req.extensions_mut().insert(ConnectInfo(
-            "127.0.0.1:5000".parse::<std::net::SocketAddr>().unwrap(),
-        ));
-        let res = presentation::router(s.clone()).oneshot(req).await.unwrap();
-        assert_eq!(
-            res.status(),
-            StatusCode::OK,
-            "CORS preflight failed for {cors_origin}"
-        );
-        assert_eq!(
-            res.headers()
-                .get("access-control-allow-origin")
-                .and_then(|v| v.to_str().ok()),
-            Some(cors_origin)
-        );
+        for (method, path) in [
+            ("POST", "/apps/api/v1/exchange"),
+            ("GET", "/user/profile/v1/"),
+        ] {
+            let mut req = Request::builder()
+                .method("OPTIONS")
+                .uri(path)
+                .header("origin", cors_origin)
+                .header("access-control-request-method", method)
+                .body(Body::empty())
+                .unwrap();
+            req.extensions_mut().insert(ConnectInfo(
+                "127.0.0.1:5000".parse::<std::net::SocketAddr>().unwrap(),
+            ));
+            let res = presentation::router(s.clone()).oneshot(req).await.unwrap();
+            assert_eq!(
+                res.status(),
+                StatusCode::OK,
+                "CORS preflight failed for {cors_origin} on {method} {path}"
+            );
+            assert_eq!(
+                res.headers()
+                    .get("access-control-allow-origin")
+                    .and_then(|v| v.to_str().ok()),
+                Some(cors_origin)
+            );
+        }
     }
 }
 
@@ -11460,7 +11467,7 @@ async fn v3_portal_and_oryzelo_catalog_sync_and_openapi_registration() {
         .unwrap();
 
     let user = json!({"user_uuid_id": "catalog-user-1", "access_level": 3});
-    for app in ["supports", "profile", "admin", "oryzelo", "oryzaelo"] {
+    for app in ["supports", "profile", "admin", "oryzelo", "oryzaelo", "parallax"] {
         assert!(
             s.db.log_app_active(app).await.unwrap(),
             "catalog app {app} must be active after sync"
@@ -11507,7 +11514,7 @@ async fn v3_portal_and_oryzelo_catalog_sync_and_openapi_registration() {
     assert!(s.db.log_app_active("oryzelo").await.unwrap());
 
     // Portal apps without separate backends must not expose upstream log streams.
-    for portal in ["supports", "profile", "admin", "oryzelo", "oryzaelo"] {
+    for portal in ["supports", "profile", "admin", "oryzelo", "oryzaelo", "parallax"] {
         let (status, _) = call(
             s.clone(),
             "GET",
@@ -11534,6 +11541,7 @@ async fn v3_portal_and_oryzelo_catalog_sync_and_openapi_registration() {
         "https://profile.asodya.com",
         "https://admin.asodya.com",
         "https://oryzelo.asodya.com",
+        "https://parallax.asodya.com",
     ] {
         assert!(
             exchange_desc.contains(origin),
@@ -11548,7 +11556,7 @@ async fn v3_portal_and_oryzelo_catalog_sync_and_openapi_registration() {
         ["app_id"]["description"]
         .as_str()
         .unwrap();
-    for slug in ["supports", "profile", "admin", "oryzelo"] {
+    for slug in ["supports", "profile", "admin", "oryzelo", "parallax"] {
         assert!(
             exchange_app_desc.contains(slug),
             "ExchangeRequest.app missing {slug}"

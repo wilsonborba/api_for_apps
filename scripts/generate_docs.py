@@ -2827,6 +2827,206 @@ def rust_autodroid(repo):
    op['description']=f"{summary}. This operation belongs to autodroid. Send requests through the Asodya gateway at the path shown here. Provide a non-empty Authorization: Bearer <engine_token> header. The gateway strips forged identity headers and forwards Authorization directly to autodroid-cloud for verification.\n\n{desc}"
   op['x-codeSamples']=[{'lang':'Shell','label':'cURL','source':f"curl --request POST 'https://api.asodya.com{full}' \\\n  --header \"Authorization: Bearer <engine_token>\" \\\n  --header \"Content-Type: application/json\" \\\n  --data '{{}}'"}]
 
+def resolve_app_repo(workspace,app,source_name):
+ direct=workspace/source_name
+ if direct.exists():return direct
+ grouped=workspace/app/source_name
+ if grouped.exists():return grouped
+ return direct
+
+
+def rust_tasks(repo):
+ routes_file=repo/'src/presentation/api/mod.rs'
+ if not routes_file.exists():return
+ def sref(name):
+  return {'$ref':'#/components/schemas/'+name}
+ def nullable(sc):
+  return {'anyOf':[sc,{'type':'null'}]}
+ def envelope(data_schema, code_const=None):
+  msg_props={
+   'code':{'type':'string',**({'const':code_const} if code_const else {})},
+   'text':{'type':'string'},
+   'details':nullable({'type':'object','additionalProperties':True}),
+  }
+  return {
+   'type':'object',
+   'required':['message','data'],
+   'properties':{
+    'message':{'type':'object','required':['code','text'],'properties':msg_props},
+    'data':data_schema,
+   },
+  }
+ def obj_schema(props, required=None):
+  out={'type':'object','properties':props}
+  if required:out['required']=required
+  return out
+ s_str={'type':'string'}
+ s_nstr=nullable(s_str)
+ s_int={'type':'integer'}
+ s_nint=nullable(s_int)
+ s_bool={'type':'boolean'}
+ components['TasksErrorEnvelope']=envelope({'type':'null'})
+ components['TasksHealthData']=obj_schema({
+  'status':{'type':'string','const':'ok'},
+  'app_id':{'type':'string','const':'tasks'},
+  'version':s_str,
+ },['status','app_id','version'])
+ components['TasksStoreCheckOutcome']=obj_schema({
+  'configured':s_bool,
+  'ready':s_bool,
+  'status':s_str,
+  'detail':s_str,
+ },['configured','ready','status','detail'])
+ components['TasksStoreChecks']=obj_schema({
+  'postgres':sref('TasksStoreCheckOutcome'),
+  'couchdb':sref('TasksStoreCheckOutcome'),
+  'redis':sref('TasksStoreCheckOutcome'),
+  'fsm':sref('TasksStoreCheckOutcome'),
+ },['postgres','couchdb','redis','fsm'])
+ components['TasksReadyData']=obj_schema({
+  'status':s_str,
+  'app_id':{'type':'string','const':'tasks'},
+  'checks':sref('TasksStoreChecks'),
+ },['status','app_id','checks'])
+ components['TasksVersionData']=obj_schema({
+  'app_id':{'type':'string','const':'tasks'},
+  'version':s_str,
+  'deployed_at':{'type':'string','format':'date-time','description':'Deployment timestamp formatted in ICT (UTC+07:00).'},
+ },['app_id','version','deployed_at'])
+ components['TasksPublicSubtaskView']=obj_schema({
+  'title':s_str,
+  'status':s_str,
+  'is_completed':s_bool,
+ },['title','status','is_completed'])
+ components['TasksPublicTaskView']=obj_schema({
+  'public_share_id':s_str,
+  'title':s_str,
+  'status':s_str,
+  'updated_at':s_str,
+  'due_date':s_nstr,
+  'priority':s_nint,
+  'workflow_flag_name':s_nstr,
+  'tags':{'type':'array','items':s_str},
+  'description':s_nstr,
+  'subtasks':{'type':'array','items':sref('TasksPublicSubtaskView')},
+ },['public_share_id','title','status','updated_at'])
+ components['TasksPublicTaskPayload']=obj_schema({
+  'public_task':sref('TasksPublicTaskView'),
+ },['public_task'])
+ components['TasksPayloadObject']={'type':'object','additionalProperties':True}
+ err_ref=sref('TasksErrorEnvelope')
+ def json_resp(desc,sc):
+  return {'description':desc,'content':{'application/json':{'schema':sc}}}
+ def standard_responses(method, path):
+  ok_code='201' if method=='post' and not path.endswith(('/accept','/promote','/apply','/discard','/rotate','/revoke','/complete-occurrence')) else '200'
+  resp={
+   ok_code:json_resp('Successful Tasks response.',envelope(sref('TasksPayloadObject'))),
+   '401':json_resp('Missing or invalid authentication credential.',err_ref),
+   '403':json_resp('Caller lacks permission for this workspace or resource.',err_ref),
+   '404':json_resp('Requested resource was not found.',err_ref),
+   '409':json_resp('Conflict such as task revision mismatch or duplicate item.',err_ref),
+   '422':json_resp('Input validation or payload schema guardrail failed.',err_ref),
+  }
+  return resp
+
+ # Collect handler signatures from src/presentation/api/*.rs for query/body inference.
+ handler_sigs={}
+ struct_fields={}
+ for f in sorted((repo/'src/presentation/api').glob('*.rs')):
+  t=f.read_text()
+  for m in re.finditer(r'pub\s+(?:async\s+)?fn\s+(\w+)\s*\((.*?)\)\s*->',t,re.S):
+   handler_sigs[f"{f.stem}::{m.group(1)}"]=m.group(2)
+  for m in re.finditer(r'pub\s+struct\s+(\w+)\s*\{(.*?)\n\}',t,re.S):
+   fields=[]
+   for line in m.group(2).splitlines():
+    fm=re.match(r'\s*pub\s+(\w+)\s*:\s*([^,]+)',line)
+    if fm:fields.append((fm.group(1),fm.group(2).strip()))
+   struct_fields[m.group(1)]=fields
+
+ def field_type_schema(raw):
+  raw=raw.strip()
+  if raw.startswith('Option<'):
+   inner=raw[7:-1].strip()
+   if inner.startswith('Option<'):inner=inner[7:-1].strip()
+   return nullable(field_type_schema(inner))
+  if raw.startswith('Vec<'):return {'type':'array','items':field_type_schema(raw[4:-1])}
+  if raw in ('String','&str'):return s_str
+  if raw in ('i32','i64','u32','u64','usize'):return s_int
+  if raw in ('f32','f64'):return {'type':'number'}
+  if raw=='bool':return s_bool
+  return {'type':'object','additionalProperties':True}
+
+ def struct_schema(name):
+  fields=struct_fields.get(name,[])
+  props={};req=[]
+  for fname,ftype in fields:
+   props[fname]=field_type_schema(ftype)
+   if not ftype.startswith('Option<') and not ftype.startswith('Vec<'):req.append(fname)
+  return obj_schema(props,req or None)
+
+ text=routes_file.read_text()
+ boundary=text.find('pub fn router(')
+ if boundary<0:return
+ router_body=text[boundary:]
+ for match in re.finditer(r'\.route\(\s*"([^"]+)"\s*,',router_body):
+  path=match.group(1)
+  i=match.end();start=i;depth=1;quote=False
+  while i<len(router_body) and depth:
+   if router_body[i]=='"' and (i==0 or router_body[i-1]!='\\'):quote=not quote
+   if not quote:
+    if router_body[i]=='(':depth+=1
+    elif router_body[i]==')':depth-=1
+   i+=1
+  expr=router_body[start:i-1]
+  src_line=text[:boundary+match.start()].count('\n')+1
+  src_loc=(str(routes_file.relative_to(a.workspace)) if routes_file.is_relative_to(a.workspace) else 'tasks/tasks_api/src/presentation/api/mod.rs')+':'+str(src_line)
+  for method in re.findall(r'\b(get|post|put|patch|delete|head|options)\(',expr):
+   hm=re.search(r'\b'+method+r'\((?:(\w+)::)?([a-zA-Z_]\w*)',expr)
+   hkey=f"{hm.group(1)}::{hm.group(2)}" if hm and hm.group(1) else ''
+   sig=handler_sigs.get(hkey,'')
+   params=[]
+   qm=re.search(r'Query<(\w+)>',sig)
+   if qm and qm.group(1) in struct_fields:
+    for qname,qtype in struct_fields[qm.group(1)]:
+     params.append({'name':qname,'in':'query','required':False,'schema':field_type_schema(qtype)})
+   body=None
+   bm=re.search(r'Json<(\w+)>',sig)
+   if method in ('post','put','patch'):
+    if bm and bm.group(1) in struct_fields:
+     schema_name='Tasks_'+bm.group(1)
+     components[schema_name]=struct_schema(bm.group(1))
+     body={'required':True,'content':{'application/json':{'schema':sref(schema_name)}}}
+    elif path!='/invites/{token}/accept' and not path.endswith(('/rotate','/revoke','/discard','/complete-occurrence','/promote')):
+     body={'required':'Option<Json<' not in sig,'content':{'application/json':{'schema':sref('TasksPayloadObject')}}}
+
+   if path=='/health' and method=='get':
+    responses={'200':json_resp('Tasks API service is healthy.',envelope(sref('TasksHealthData'),'health_ok'))}
+    summary='Check Tasks API health'
+    desc='Read-only liveness check returning a Rule 28 Option 2 envelope.'
+   elif path=='/ready' and method=='get':
+    responses={'200':json_resp('Tasks API stores are ready.',envelope(sref('TasksReadyData'),'ready')),'503':json_resp('One or more configured backing stores are unavailable.',envelope(sref('TasksReadyData'),'not_ready'))}
+    summary='Check Tasks API readiness'
+    desc='Read-only readiness probe verifying configured backing stores (PostgreSQL, CouchDB, Redis, FSM).'
+   elif path=='/version' and method=='get':
+    responses={'200':json_resp('Tasks API version metadata.',envelope(sref('TasksVersionData'),'version_retrieved'))}
+    summary='Read running Tasks API version'
+    desc='Read-only package version and ICT (+07:00) deployment timestamp without querying the database.'
+   elif path=='/logs/stream' and method=='get':
+    params=[{'name':'limit','in':'query','required':False,'schema':{'type':'integer','minimum':0,'maximum':256},'description':'Optional replay line count (0 to 256).'}]
+    responses={'200':{'description':'Live SSE log stream.','content':{'text/event-stream':{'schema':{'type':'string'},'example':'event: log\ndata: 2026-12-26T09:00:00Z INFO tasks main Tasks API ready\n\n'}}},'403':json_resp('Administrator authorization required.',err_ref)}
+    summary='Stream Tasks API logs'
+    desc='Administrator-only Server-Sent Events log stream.'
+   elif path=='/public/tasks/{public_share_id}' and method=='get':
+    responses={'200':json_resp('Minimal public-safe task projection.',envelope(sref('TasksPublicTaskPayload'),'public_task_retrieved')),'404':json_resp('Public share not found, revoked, private, or workspace sharing disabled.',err_ref)}
+    summary='Get anonymous public shared task card'
+    desc='Read-only strict minimal public allowlist projection (T2.25). Private fields and identifiers are never exposed.'
+   else:
+    responses=standard_responses(method,path)
+    summary=f'{method.upper()} {path}'
+    desc='Tasks API operation proxied through /apps/tasks/v1.'
+   operation('tasks',path,method,summary,desc,params,body,responses,src_loc)
+
+
 registry=json.loads((ROOT/'src/core/apps.json').read_text())
 for app,folder in [('gateway','api_for_apps')]+[(app,v['source']) for app,v in registry.items() if v['language']=='python']:
  repo=a.workspace/folder
@@ -2838,6 +3038,7 @@ rust_reports(a.workspace/'reports')
 rust_annotations(a.workspace/'annotations_api')
 rust_autodroid(a.workspace/'autodroid')
 rust_certifications(a.workspace/'certifications_api')
+rust_tasks(resolve_app_repo(a.workspace,'tasks','tasks_api'))
 cortex_new,cortex_old=rust_cortex(a.workspace/'cortex_api')
 
 def apple_download_contract(app, repo):
@@ -2942,8 +3143,8 @@ if OVERRIDE.exists():
 CENTRAL_OUT=pathlib.Path(__file__).resolve().parents[1]/'src/presentation/assets/openapi.json'
 previous=json.loads(OUT.read_text()) if OUT.exists() else json.loads(CENTRAL_OUT.read_text()) if CENTRAL_OUT.exists() else {}
 for app,entry in registry.items():
- repo=a.workspace/entry['source']
- if not repo.exists() or entry['language']=='rust' and not (repo/('src/presentation' if app=='cortex' else 'lib/presentation/mod.rs' if app in ('annotations','autodroid','certifications') else 'engine/src/presentation/api/server.rs')).exists():
+ repo=resolve_app_repo(a.workspace,app,entry['source'])
+ if not repo.exists() or entry['language']=='rust' and not (repo/('src/presentation' if app in ('cortex','tasks') else 'lib/presentation/mod.rs' if app in ('annotations','autodroid','certifications') else 'engine/src/presentation/api/server.rs')).exists():
   for path,ms in previous.get('paths',{}).items():
    for method,op in ms.items():
     if op.get('tags')==[app]:operations.setdefault(path,{})[method]=op

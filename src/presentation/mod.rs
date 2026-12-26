@@ -134,6 +134,7 @@ fn allowed_origin(s: &State, origin: &str) -> bool {
             | "https://cortex.asodya.com"
             | "https://reports.asodya.com"
             | "https://annotations.asodya.com"
+            | "https://tasks.asodya.com"
             | "https://wilson.asodya.com"
             | "https://wilsonborba.asodya.com"
             | "https://asodya.com"

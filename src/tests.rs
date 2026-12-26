@@ -8980,3 +8980,277 @@ async fn optional_auth_proxy_routes_strip_spoofed_headers_and_attach_verified_se
 
     server.abort();
 }
+
+#[tokio::test]
+async fn tasks_gateway_proxy_auth_public_logs_and_openapi() {
+    use axum::{
+        Router,
+        extract::Request as Incoming,
+        response::{IntoResponse, Response},
+        routing::any,
+    };
+    use std::sync::Mutex as StdMutex;
+
+    let logs_query = Arc::new(StdMutex::new(None::<String>));
+    let logs_query_ref = logs_query.clone();
+
+    let upstream = Router::new().fallback(any(move |req: Incoming| {
+        let logs_query_ref = logs_query_ref.clone();
+        async move {
+            let path = req.uri().path().to_owned();
+            if path == "/logs/stream" {
+                *logs_query_ref.lock().unwrap() = req.uri().query().map(str::to_owned);
+                return Response::builder()
+                    .status(StatusCode::OK)
+                    .header("content-type", "text/event-stream")
+                    .body(Body::from(
+                        "event: log\ndata: 2026-12-26T09:00:00Z INFO tasks main ready\n\n",
+                    ))
+                    .unwrap();
+            }
+            let x_uuid = req
+                .headers()
+                .get("x-uuid")
+                .and_then(|v| v.to_str().ok())
+                .map(str::to_owned);
+            let x_access_level = req
+                .headers()
+                .get("x-access-level")
+                .and_then(|v| v.to_str().ok())
+                .map(str::to_owned);
+            let has_cookie = req.headers().contains_key("cookie");
+            let has_auth = req.headers().contains_key("authorization");
+            axum::Json(json!({
+                "message": { "code": "ok", "text": "Upstream ok." },
+                "data": {
+                    "app_id": "tasks",
+                    "path": path,
+                    "x_uuid": x_uuid,
+                    "x_access_level": x_access_level,
+                    "has_cookie": has_cookie,
+                    "has_auth": has_auth
+                }
+            }))
+            .into_response()
+        }
+    }));
+
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let server = tokio::spawn(async move { axum::serve(listener, upstream).await.unwrap() });
+
+    let mut s = state().await;
+    assert!(s.settings.allowed_app("tasks"));
+    assert_eq!(
+        s.settings.origin_app("https://tasks.asodya.com").as_deref(),
+        Some("tasks")
+    );
+    let values = Arc::make_mut(&mut s.settings.values);
+    values.insert("TASKS_UPSTREAM".into(), format!("http://{addr}"));
+
+    // Public routes succeed without auth and strip spoofed identity headers.
+    for path in [
+        "/apps/tasks/v1/health",
+        "/apps/tasks/v1/ready",
+        "/apps/tasks/v1/version",
+        "/apps/tasks/v1/public/tasks/share-abc-123",
+    ] {
+        let (status, body) = call(
+            s.clone(),
+            "GET",
+            path,
+            json!({}),
+            &[("x-uuid", "forged-uuid")],
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "expected 200 on {path}: {body}");
+        assert!(body["data"]["x_uuid"].is_null(), "spoofed uuid on {path}");
+        assert!(!body["data"]["has_auth"].as_bool().unwrap());
+    }
+
+    // Protected routes require authenticated session and enforce CSRF on mutations.
+    for (method, path) in [
+        ("GET", "/apps/tasks/v1/workspaces"),
+        ("POST", "/apps/tasks/v1/workspaces"),
+        ("GET", "/apps/tasks/v1/tasks"),
+        ("PATCH", "/apps/tasks/v1/tasks/t1/visibility"),
+        ("GET", "/apps/tasks/v1/roles"),
+        ("GET", "/apps/tasks/v1/goals"),
+        ("GET", "/apps/tasks/v1/drafts"),
+        ("POST", "/apps/tasks/v1/invites/tok123/accept"),
+        ("GET", "/apps/tasks/v1/workspaces/ws1/views/v1/execute"),
+    ] {
+        assert_eq!(
+            call(
+                s.clone(),
+                method,
+                path,
+                json!({}),
+                &[("x-uuid", "forged-uuid")]
+            )
+            .await
+            .0,
+            StatusCode::FORBIDDEN,
+            "anonymous caller must be rejected on {method} {path}"
+        );
+    }
+
+    s.cache
+        .set(
+            "exchange_auth_app:tasks-user-sid",
+            json!({"user_uuid_id":"tasks-user-uuid","access_level":3,"csrf_token":"tasks-csrf"}),
+            60,
+            false,
+        )
+        .await
+        .unwrap();
+    s.cache
+        .set(
+            "exchange_auth_app:tasks-admin-sid",
+            json!({"user_uuid_id":"tasks-admin-uuid","access_level":1,"csrf_token":"admin-csrf"}),
+            60,
+            false,
+        )
+        .await
+        .unwrap();
+
+    // Missing CSRF header rejected on authenticated POST.
+    assert_eq!(
+        call(
+            s.clone(),
+            "POST",
+            "/apps/tasks/v1/workspaces",
+            json!({"name": "Team"}),
+            &[("cookie", "sid=tasks-user-sid; csrf=tasks-csrf")]
+        )
+        .await
+        .0,
+        StatusCode::FORBIDDEN
+    );
+
+    // Valid authenticated GET + POST inject verified x-uuid and strip cookie/forged x-uuid.
+    let (status, body) = call(
+        s.clone(),
+        "GET",
+        "/apps/tasks/v1/tasks",
+        json!({}),
+        &[("cookie", "sid=tasks-user-sid"), ("x-uuid", "forged-uuid")],
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["data"]["x_uuid"], "tasks-user-uuid");
+    assert_eq!(body["data"]["x_access_level"], "3");
+    assert!(!body["data"]["has_cookie"].as_bool().unwrap());
+
+    let (status, body) = call(
+        s.clone(),
+        "POST",
+        "/apps/tasks/v1/workspaces",
+        json!({"name": "Team"}),
+        &[
+            ("cookie", "sid=tasks-user-sid; csrf=tasks-csrf"),
+            ("x-csrf-token", "tasks-csrf"),
+            ("x-uuid", "forged-uuid"),
+        ],
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["data"]["x_uuid"], "tasks-user-uuid");
+
+    // Admin routes and /logs/stream deny anonymous and standard users, allow admin.
+    assert_eq!(
+        call(
+            s.clone(),
+            "GET",
+            "/apps/tasks/v1/logs/stream",
+            json!({}),
+            &[]
+        )
+        .await
+        .0,
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(
+        call(
+            s.clone(),
+            "GET",
+            "/apps/tasks/v1/logs/stream",
+            json!({}),
+            &[("cookie", "sid=tasks-user-sid")]
+        )
+        .await
+        .0,
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(
+        call(
+            s.clone(),
+            "GET",
+            "/apps/tasks/v1/admin/status",
+            json!({}),
+            &[("cookie", "sid=tasks-user-sid")]
+        )
+        .await
+        .0,
+        StatusCode::FORBIDDEN
+    );
+
+    let req = Request::builder()
+        .method("GET")
+        .uri("/apps/tasks/v1/logs/stream?limit=15")
+        .header("cookie", "sid=tasks-admin-sid")
+        .extension(ConnectInfo(
+            "127.0.0.1:5000".parse::<std::net::SocketAddr>().unwrap(),
+        ))
+        .body(Body::empty())
+        .unwrap();
+    let resp = presentation::router(s.clone()).oneshot(req).await.unwrap();
+    assert_eq!(resp.status(), StatusCode::OK);
+    assert!(
+        resp.headers()["content-type"]
+            .to_str()
+            .unwrap()
+            .starts_with("text/event-stream")
+    );
+    assert_eq!(logs_query.lock().unwrap().as_deref(), Some("limit=15"));
+    drop(resp);
+
+    // Central OpenAPI contract includes Tasks operations, TasksVersionData app_id const, and zero /me/ routes.
+    let spec: Value =
+        serde_json::from_str(include_str!("presentation/assets/openapi.json")).unwrap();
+    for path in [
+        "/apps/tasks/v1/health",
+        "/apps/tasks/v1/ready",
+        "/apps/tasks/v1/version",
+        "/apps/tasks/v1/logs/stream",
+        "/apps/tasks/v1/public/tasks/{public_share_id}",
+        "/apps/tasks/v1/workspaces",
+        "/apps/tasks/v1/tasks",
+        "/apps/tasks/v1/cycles/{cycle_id}/tasks",
+        "/apps/tasks/v1/milestones/{milestone_id}/tasks",
+        "/apps/tasks/v1/workspaces/{workspace_id}/views/{view_id}/execute",
+        "/apps/tasks/v1/workspaces/{workspace_id}/webhooks",
+    ] {
+        assert!(
+            spec["paths"][path].is_object(),
+            "missing tasks openapi path {path}"
+        );
+    }
+    assert_eq!(
+        spec["components"]["schemas"]["TasksVersionData"]["properties"]["app_id"]["const"],
+        "tasks"
+    );
+    assert_eq!(
+        spec["paths"]["/apps/tasks/v1/public/tasks/{public_share_id}"]["get"]["security"],
+        json!([])
+    );
+    assert!(
+        !spec["paths"]
+            .as_object()
+            .unwrap()
+            .keys()
+            .any(|p| p.starts_with("/apps/tasks/v1/") && (p.ends_with("/me") || p.contains("/me/")))
+    );
+
+    server.abort();
+}

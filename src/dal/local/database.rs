@@ -140,9 +140,12 @@ impl Database {
         }
     }
     pub async fn find(&self, table: &str, key: &str, v: &Value) -> Result<Option<Value>> {
-        if !matches!(table, "defaultdb_user" | "defaultdb_support_ticket")
-            || !matches!(key, "id" | "email")
-        {
+        let valid = matches!(
+            (table, key),
+            ("defaultdb_user", "id" | "email" | "uuid_id")
+                | ("defaultdb_support_ticket", "id" | "email")
+        );
+        if !valid {
             bail!("Unsupported lookup")
         }
         if let Self::Pg(p) = self {

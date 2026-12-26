@@ -3967,6 +3967,169 @@
         ],
         "x-source": "api_for_apps/src/presentation/waitlist.rs",
         "x-access-level": "administrator"
+      },
+      "post": {
+        "operationId": "gateway_post__apps_api_v1_admin_waitlist",
+        "tags": [
+          "gateway"
+        ],
+        "summary": "Create a waitlist entry",
+        "description": "Administrator manual waitlist entry creation. Validates app_id, target_type, target, email, status, and optional user_uuid_id. Requires administrator session (access_level == 1) with CSRF token or AdminKey. Returns Rule 28 Option 2 JSON envelope with cache-control: no-store.",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CentralWaitlistAdminCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Waitlist entry created.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "message": {
+                      "$ref": "#/components/schemas/Option2Message"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/CentralWaitlistEntry"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "message": {
+                      "$ref": "#/components/schemas/Option2Message"
+                    },
+                    "data": {
+                      "type": "null"
+                    }
+                  }
+                }
+              }
+            },
+            "description": "invalid_waitlist_data: unknown fields or invalid values."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "message": {
+                      "$ref": "#/components/schemas/Option2Message"
+                    },
+                    "data": {
+                      "type": "null"
+                    }
+                  }
+                }
+              }
+            },
+            "description": "auth_required or admin_required."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "message": {
+                      "$ref": "#/components/schemas/Option2Message"
+                    },
+                    "data": {
+                      "type": "null"
+                    }
+                  }
+                }
+              }
+            },
+            "description": "waitlist_app_not_found or waitlist_target_not_found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "message": {
+                      "$ref": "#/components/schemas/Option2Message"
+                    },
+                    "data": {
+                      "type": "null"
+                    }
+                  }
+                }
+              }
+            },
+            "description": "waitlist_entry_conflict: entry already exists for this app, target, and email."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "message": {
+                      "$ref": "#/components/schemas/Option2Message"
+                    },
+                    "data": {
+                      "type": "null"
+                    }
+                  }
+                }
+              }
+            },
+            "description": "waitlist_service_unavailable."
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "AdminKey": []
+          }
+        ],
+        "x-source": "api_for_apps/src/presentation/waitlist.rs",
+        "x-access-level": "administrator"
       }
     },
     "/apps/api/v1/admin/waitlist/{entry_id}": {
@@ -3976,7 +4139,7 @@
           "gateway"
         ],
         "summary": "Update a waitlist entry status",
-        "description": "Central administrator operation. Changes only status. Entries are never deleted by this API.",
+        "description": "Central administrator operation. Updates waitlist entry status.",
         "parameters": [
           {
             "name": "entry_id",
@@ -4043,6 +4206,1247 @@
           }
         ],
         "x-source": "api_for_apps/src/presentation/waitlist.rs",
+        "x-access-level": "administrator"
+      },
+      "delete": {
+        "operationId": "gateway_delete__apps_api_v1_admin_waitlist_entry_id",
+        "tags": [
+          "gateway"
+        ],
+        "summary": "Delete a waitlist entry",
+        "description": "Administrator deletion of a single waitlist entry by entry_id. Requires administrator session (access_level == 1) with CSRF token or AdminKey. Returns Rule 28 Option 2 JSON envelope with cache-control: no-store.",
+        "parameters": [
+          {
+            "name": "entry_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Waitlist entry deleted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "message": {
+                      "$ref": "#/components/schemas/Option2Message"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/AdminDeleteResult"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "message": {
+                      "$ref": "#/components/schemas/Option2Message"
+                    },
+                    "data": {
+                      "type": "null"
+                    }
+                  }
+                }
+              }
+            },
+            "description": "invalid_waitlist_data."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "message": {
+                      "$ref": "#/components/schemas/Option2Message"
+                    },
+                    "data": {
+                      "type": "null"
+                    }
+                  }
+                }
+              }
+            },
+            "description": "auth_required or admin_required."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "message": {
+                      "$ref": "#/components/schemas/Option2Message"
+                    },
+                    "data": {
+                      "type": "null"
+                    }
+                  }
+                }
+              }
+            },
+            "description": "waitlist_entry_not_found."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "message": {
+                      "$ref": "#/components/schemas/Option2Message"
+                    },
+                    "data": {
+                      "type": "null"
+                    }
+                  }
+                }
+              }
+            },
+            "description": "waitlist_service_unavailable."
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "AdminKey": []
+          }
+        ],
+        "x-source": "api_for_apps/src/presentation/waitlist.rs",
+        "x-access-level": "administrator"
+      }
+    },
+    "/apps/api/v1/admin/waitlist/import": {
+      "post": {
+        "operationId": "gateway_post__apps_api_v1_admin_waitlist_import",
+        "tags": [
+          "gateway"
+        ],
+        "summary": "Bulk import waitlist entries",
+        "description": "Administrator bulk import of waitlist entries from a JSON array (application/json), CSV body (text/csv), or multipart file upload (multipart/form-data field 'file'). Pass ?dry_run=true to validate every row without persisting changes. When dry_run=false, valid rows are inserted safely while duplicates are skipped via ON CONFLICT DO NOTHING. Requires administrator session (access_level == 1) with CSRF token or AdminKey.",
+        "parameters": [
+          {
+            "name": "dry_run",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "description": "When true, validates rows and returns preview counts and errors without writing to the database."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/CentralWaitlistAdminCreate"
+                }
+              }
+            },
+            "text/csv": {
+              "schema": {
+                "type": "string"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Waitlist import preview or commit summary.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "message": {
+                      "$ref": "#/components/schemas/Option2Message"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/AdminBulkImportSummary"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "message": {
+                      "$ref": "#/components/schemas/Option2Message"
+                    },
+                    "data": {
+                      "type": "null"
+                    }
+                  }
+                }
+              }
+            },
+            "description": "invalid_waitlist_import or invalid_waitlist_data."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "message": {
+                      "$ref": "#/components/schemas/Option2Message"
+                    },
+                    "data": {
+                      "type": "null"
+                    }
+                  }
+                }
+              }
+            },
+            "description": "auth_required or admin_required."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "message": {
+                      "$ref": "#/components/schemas/Option2Message"
+                    },
+                    "data": {
+                      "type": "null"
+                    }
+                  }
+                }
+              }
+            },
+            "description": "waitlist_service_unavailable."
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "AdminKey": []
+          }
+        ],
+        "x-source": "api_for_apps/src/presentation/waitlist.rs",
+        "x-access-level": "administrator"
+      }
+    },
+    "/apps/api/v1/admin/users/{uuid_id}": {
+      "patch": {
+        "operationId": "gateway_patch__apps_api_v1_admin_users_uuid_id",
+        "tags": [
+          "gateway"
+        ],
+        "summary": "Update a user account as administrator",
+        "description": "Administrator user account update for is_active, access_level (1, 2, or 3), first_name, last_name, and phone_number. Strictly blocks self-deactivation (is_active=false on own uuid_id) and self-demotion (access_level!=1 on own uuid_id) with HTTP 400. Password is never returned. Requires administrator session (access_level == 1) with CSRF token or AdminKey.",
+        "parameters": [
+          {
+            "name": "uuid_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminUserPatchRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "User account updated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "message": {
+                      "$ref": "#/components/schemas/Option2Message"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/AdminUserAccount"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "message": {
+                      "$ref": "#/components/schemas/Option2Message"
+                    },
+                    "data": {
+                      "type": "null"
+                    }
+                  }
+                }
+              }
+            },
+            "description": "invalid_user_update, self_deactivation_forbidden, or self_demotion_forbidden."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "message": {
+                      "$ref": "#/components/schemas/Option2Message"
+                    },
+                    "data": {
+                      "type": "null"
+                    }
+                  }
+                }
+              }
+            },
+            "description": "auth_required or admin_required."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "message": {
+                      "$ref": "#/components/schemas/Option2Message"
+                    },
+                    "data": {
+                      "type": "null"
+                    }
+                  }
+                }
+              }
+            },
+            "description": "user_not_found."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "message": {
+                      "$ref": "#/components/schemas/Option2Message"
+                    },
+                    "data": {
+                      "type": "null"
+                    }
+                  }
+                }
+              }
+            },
+            "description": "admin_user_service_unavailable."
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "AdminKey": []
+          }
+        ],
+        "x-source": "api_for_apps/src/presentation/admin_users.rs",
+        "x-access-level": "administrator"
+      }
+    },
+    "/apps/api/v1/admin/rules": {
+      "get": {
+        "operationId": "gateway_get__apps_api_v1_admin_rules",
+        "tags": [
+          "gateway"
+        ],
+        "summary": "List dynamic platform rules",
+        "description": "Administrator read of dynamic platform rules with optional scope_app_id (use __global__ for global-only rules), is_enabled, limit, and offset filters. Requires administrator session (access_level == 1) or AdminKey. Returns Rule 28 Option 2 JSON envelope with cache-control: no-store.",
+        "parameters": [
+          {
+            "name": "scope_app_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "description": "Application id to filter by, or __global__ for global rules only."
+          },
+          {
+            "name": "is_enabled",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 100
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10000,
+              "default": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Platform rules retrieved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "message": {
+                      "$ref": "#/components/schemas/Option2Message"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/PlatformRule"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "message": {
+                      "$ref": "#/components/schemas/Option2Message"
+                    },
+                    "data": {
+                      "type": "null"
+                    }
+                  }
+                }
+              }
+            },
+            "description": "invalid_platform_rule."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "message": {
+                      "$ref": "#/components/schemas/Option2Message"
+                    },
+                    "data": {
+                      "type": "null"
+                    }
+                  }
+                }
+              }
+            },
+            "description": "auth_required or admin_required."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "message": {
+                      "$ref": "#/components/schemas/Option2Message"
+                    },
+                    "data": {
+                      "type": "null"
+                    }
+                  }
+                }
+              }
+            },
+            "description": "platform_rules_service_unavailable."
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "AdminKey": []
+          }
+        ],
+        "x-source": "api_for_apps/src/presentation/platform_rules.rs",
+        "x-access-level": "administrator"
+      },
+      "post": {
+        "operationId": "gateway_post__apps_api_v1_admin_rules",
+        "tags": [
+          "gateway"
+        ],
+        "summary": "Create a dynamic platform rule",
+        "description": "Administrator creation of a global or app-scoped dynamic platform rule. Validates rule_key, value_type (string, boolean, integer, decimal), typed rule_value, and registered scope_app_id. Requires administrator session (access_level == 1) with CSRF token or AdminKey.",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlatformRuleCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Platform rule created.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "message": {
+                      "$ref": "#/components/schemas/Option2Message"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/PlatformRule"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "message": {
+                      "$ref": "#/components/schemas/Option2Message"
+                    },
+                    "data": {
+                      "type": "null"
+                    }
+                  }
+                }
+              }
+            },
+            "description": "invalid_platform_rule."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "message": {
+                      "$ref": "#/components/schemas/Option2Message"
+                    },
+                    "data": {
+                      "type": "null"
+                    }
+                  }
+                }
+              }
+            },
+            "description": "auth_required or admin_required."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "message": {
+                      "$ref": "#/components/schemas/Option2Message"
+                    },
+                    "data": {
+                      "type": "null"
+                    }
+                  }
+                }
+              }
+            },
+            "description": "platform_rule_app_not_found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "message": {
+                      "$ref": "#/components/schemas/Option2Message"
+                    },
+                    "data": {
+                      "type": "null"
+                    }
+                  }
+                }
+              }
+            },
+            "description": "platform_rule_conflict."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "message": {
+                      "$ref": "#/components/schemas/Option2Message"
+                    },
+                    "data": {
+                      "type": "null"
+                    }
+                  }
+                }
+              }
+            },
+            "description": "platform_rules_service_unavailable."
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "AdminKey": []
+          }
+        ],
+        "x-source": "api_for_apps/src/presentation/platform_rules.rs",
+        "x-access-level": "administrator"
+      }
+    },
+    "/apps/api/v1/admin/rules/{rule_id}": {
+      "patch": {
+        "operationId": "gateway_patch__apps_api_v1_admin_rules_rule_id",
+        "tags": [
+          "gateway"
+        ],
+        "summary": "Update a dynamic platform rule",
+        "description": "Administrator partial update of an existing platform rule. Validates resulting value_type and rule_value pair. Requires administrator session (access_level == 1) with CSRF token or AdminKey.",
+        "parameters": [
+          {
+            "name": "rule_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlatformRuleUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Platform rule updated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "message": {
+                      "$ref": "#/components/schemas/Option2Message"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/PlatformRule"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "message": {
+                      "$ref": "#/components/schemas/Option2Message"
+                    },
+                    "data": {
+                      "type": "null"
+                    }
+                  }
+                }
+              }
+            },
+            "description": "invalid_platform_rule."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "message": {
+                      "$ref": "#/components/schemas/Option2Message"
+                    },
+                    "data": {
+                      "type": "null"
+                    }
+                  }
+                }
+              }
+            },
+            "description": "auth_required or admin_required."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "message": {
+                      "$ref": "#/components/schemas/Option2Message"
+                    },
+                    "data": {
+                      "type": "null"
+                    }
+                  }
+                }
+              }
+            },
+            "description": "platform_rule_not_found or platform_rule_app_not_found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "message": {
+                      "$ref": "#/components/schemas/Option2Message"
+                    },
+                    "data": {
+                      "type": "null"
+                    }
+                  }
+                }
+              }
+            },
+            "description": "platform_rule_conflict."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "message": {
+                      "$ref": "#/components/schemas/Option2Message"
+                    },
+                    "data": {
+                      "type": "null"
+                    }
+                  }
+                }
+              }
+            },
+            "description": "platform_rules_service_unavailable."
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "AdminKey": []
+          }
+        ],
+        "x-source": "api_for_apps/src/presentation/platform_rules.rs",
+        "x-access-level": "administrator"
+      },
+      "delete": {
+        "operationId": "gateway_delete__apps_api_v1_admin_rules_rule_id",
+        "tags": [
+          "gateway"
+        ],
+        "summary": "Delete a dynamic platform rule",
+        "description": "Administrator deletion of a platform rule by rule_id. Requires administrator session (access_level == 1) with CSRF token or AdminKey.",
+        "parameters": [
+          {
+            "name": "rule_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Platform rule deleted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "message": {
+                      "$ref": "#/components/schemas/Option2Message"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/AdminDeleteResult"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "message": {
+                      "$ref": "#/components/schemas/Option2Message"
+                    },
+                    "data": {
+                      "type": "null"
+                    }
+                  }
+                }
+              }
+            },
+            "description": "invalid_platform_rule."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "message": {
+                      "$ref": "#/components/schemas/Option2Message"
+                    },
+                    "data": {
+                      "type": "null"
+                    }
+                  }
+                }
+              }
+            },
+            "description": "auth_required or admin_required."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "message": {
+                      "$ref": "#/components/schemas/Option2Message"
+                    },
+                    "data": {
+                      "type": "null"
+                    }
+                  }
+                }
+              }
+            },
+            "description": "platform_rule_not_found."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "message": {
+                      "$ref": "#/components/schemas/Option2Message"
+                    },
+                    "data": {
+                      "type": "null"
+                    }
+                  }
+                }
+              }
+            },
+            "description": "platform_rules_service_unavailable."
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "AdminKey": []
+          }
+        ],
+        "x-source": "api_for_apps/src/presentation/platform_rules.rs",
+        "x-access-level": "administrator"
+      }
+    },
+    "/apps/api/v1/admin/rules/import": {
+      "post": {
+        "operationId": "gateway_post__apps_api_v1_admin_rules_import",
+        "tags": [
+          "gateway"
+        ],
+        "summary": "Bulk import or update dynamic platform rules",
+        "description": "Administrator bulk import of dynamic platform rules from a JSON array (application/json), CSV body (text/csv), or multipart file upload (multipart/form-data field 'file'). Pass ?dry_run=true to validate rows without persisting changes. When dry_run=false, valid rows are upserted by (COALESCE(scope_app_id, '__global__'), rule_key). Requires administrator session (access_level == 1) with CSRF token or AdminKey.",
+        "parameters": [
+          {
+            "name": "dry_run",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "description": "When true, validates rows and returns preview counts and errors without writing to the database."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PlatformRuleCreate"
+                }
+              }
+            },
+            "text/csv": {
+              "schema": {
+                "type": "string"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Platform rules import preview or commit summary.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "message": {
+                      "$ref": "#/components/schemas/Option2Message"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/AdminBulkImportSummary"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "message": {
+                      "$ref": "#/components/schemas/Option2Message"
+                    },
+                    "data": {
+                      "type": "null"
+                    }
+                  }
+                }
+              }
+            },
+            "description": "invalid_platform_rules_import or invalid_platform_rule."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "message": {
+                      "$ref": "#/components/schemas/Option2Message"
+                    },
+                    "data": {
+                      "type": "null"
+                    }
+                  }
+                }
+              }
+            },
+            "description": "auth_required or admin_required."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "message": {
+                      "$ref": "#/components/schemas/Option2Message"
+                    },
+                    "data": {
+                      "type": "null"
+                    }
+                  }
+                }
+              }
+            },
+            "description": "platform_rules_service_unavailable."
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          },
+          {
+            "AdminKey": []
+          }
+        ],
+        "x-source": "api_for_apps/src/presentation/platform_rules.rs",
         "x-access-level": "administrator"
       }
     },
@@ -17260,7 +18664,8 @@
         "user_id",
         "status",
         "created_at",
-        "updated_at"
+        "updated_at",
+        "user_uuid_id"
       ],
       "properties": {
         "id": {
@@ -17354,6 +18759,525 @@
         "updated_at": {
           "type": "string",
           "format": "date-time"
+        },
+        "user_uuid_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Canonical account UUID (Rule 25) mirroring user_id when linked."
+        }
+      }
+    },
+    "Option2Message": {
+      "type": "object",
+      "required": [
+        "code",
+        "text"
+      ],
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "details": {
+          "type": "object",
+          "additionalProperties": true
+        }
+      }
+    },
+    "AdminDeleteResult": {
+      "type": "object",
+      "required": [
+        "id",
+        "deleted"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "deleted": {
+          "type": "boolean"
+        }
+      }
+    },
+    "AdminBulkImportRowError": {
+      "type": "object",
+      "required": [
+        "row",
+        "field",
+        "code",
+        "message"
+      ],
+      "properties": {
+        "row": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "field": {
+          "type": "string"
+        },
+        "code": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        }
+      }
+    },
+    "AdminBulkImportSummary": {
+      "type": "object",
+      "required": [
+        "dry_run",
+        "total_rows",
+        "valid_count",
+        "invalid_count",
+        "imported_count",
+        "errors"
+      ],
+      "properties": {
+        "dry_run": {
+          "type": "boolean"
+        },
+        "total_rows": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "valid_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "invalid_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "imported_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "errors": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/AdminBulkImportRowError"
+          }
+        }
+      }
+    },
+    "CentralWaitlistAdminCreate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "app_id",
+        "target_type",
+        "target",
+        "email"
+      ],
+      "properties": {
+        "app_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-z][a-z0-9_-]*$",
+          "description": "Registered application identifier."
+        },
+        "target_type": {
+          "type": "string",
+          "enum": [
+            "plan",
+            "feature",
+            "interest"
+          ]
+        },
+        "target": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-z][a-z0-9_-]*$",
+          "description": "Plan code, feature code, or interest code."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 320
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "contacted",
+            "converted",
+            "declined"
+          ],
+          "default": "pending"
+        },
+        "user_uuid_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 64
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Optional existing Asodya user UUID to link."
+        }
+      }
+    },
+    "AdminUserPatchRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "description": "At least one mutable field is required. Self-deactivation (is_active=false) and self-demotion (access_level!=1) are rejected with HTTP 400.",
+      "properties": {
+        "is_active": {
+          "type": "boolean"
+        },
+        "access_level": {
+          "type": "integer",
+          "enum": [
+            1,
+            2,
+            3
+          ]
+        },
+        "first_name": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 150
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "last_name": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 150
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "phone_number": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 50
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "AdminUserAccount": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "integer"
+        },
+        "uuid_id": {
+          "type": "string"
+        },
+        "user_uuid_id": {
+          "type": "string"
+        },
+        "email": {
+          "type": "string",
+          "format": "email"
+        },
+        "username": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "first_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "last_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "phone_number": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "access_level": {
+          "type": "integer",
+          "enum": [
+            1,
+            2,
+            3
+          ]
+        },
+        "is_active": {
+          "type": "boolean"
+        },
+        "last_login": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "date_joined": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "supabase_user_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "PlatformRule": {
+      "type": "object",
+      "required": [
+        "id",
+        "scope_app_id",
+        "rule_key",
+        "rule_value",
+        "value_type",
+        "description",
+        "is_enabled",
+        "updated_by_uuid_id",
+        "created_at",
+        "updated_at"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "scope_app_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^[a-z][a-z0-9_-]*$"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Null for global platform rules or one registered application id."
+        },
+        "rule_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:-]*$"
+        },
+        "rule_value": {
+          "type": "string",
+          "maxLength": 4096
+        },
+        "value_type": {
+          "type": "string",
+          "enum": [
+            "string",
+            "boolean",
+            "integer",
+            "decimal"
+          ]
+        },
+        "description": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 2048
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "is_enabled": {
+          "type": "boolean"
+        },
+        "updated_by_uuid_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 64
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "PlatformRuleCreate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rule_key",
+        "rule_value"
+      ],
+      "properties": {
+        "scope_app_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^[a-z][a-z0-9_-]*$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "rule_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:-]*$"
+        },
+        "rule_value": {
+          "type": "string",
+          "maxLength": 4096
+        },
+        "value_type": {
+          "type": "string",
+          "enum": [
+            "string",
+            "boolean",
+            "integer",
+            "decimal"
+          ],
+          "default": "string"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 2048
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "is_enabled": {
+          "type": "boolean",
+          "default": true
+        }
+      }
+    },
+    "PlatformRuleUpdate": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "description": "At least one mutable field is required.",
+      "properties": {
+        "scope_app_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^[a-z][a-z0-9_-]*$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "rule_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:-]*$"
+        },
+        "rule_value": {
+          "type": "string",
+          "maxLength": 4096
+        },
+        "value_type": {
+          "type": "string",
+          "enum": [
+            "string",
+            "boolean",
+            "integer",
+            "decimal"
+          ]
+        },
+        "description": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 2048
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "is_enabled": {
+          "type": "boolean"
         }
       }
     },

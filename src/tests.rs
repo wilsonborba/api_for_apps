@@ -9377,3 +9377,314 @@ async fn annotations_tasks_post_subroutes_require_auth_and_sync_openapi() {
 
     server.abort();
 }
+
+#[tokio::test]
+async fn v3_portal_and_oryzelo_exchange_origin_and_cors_validation() {
+    let mut s = state().await;
+    Arc::make_mut(&mut s.settings.values).insert(
+        "SUPABASE_URL".into(),
+        "https://supabase.example.test".into(),
+    );
+    let fernet = fernet::Fernet::new(&s.settings.get("FERNET_KEY_SECRET")).unwrap();
+    let registered = [
+        ("supports", "https://supports.asodya.com"),
+        ("profile", "https://profile.asodya.com"),
+        ("admin", "https://admin.asodya.com"),
+        ("oryzelo", "https://oryzelo.asodya.com"),
+    ];
+    let exchange_origins = s.settings.value("APP_EXCHANGE_ORIGINS");
+
+    for (app, origin) in registered {
+        assert!(s.settings.allowed_app(app), "expected allowed_app({app})");
+        assert_eq!(
+            s.settings.origin_app(origin).as_deref(),
+            Some(app),
+            "expected origin_app({origin}) == Some({app})"
+        );
+        let configured = exchange_origins[app]
+            .as_array()
+            .expect("app exchange origins array")
+            .iter()
+            .filter_map(Value::as_str)
+            .collect::<Vec<_>>();
+        assert!(
+            configured.contains(&origin),
+            "missing canonical origin {origin} for {app}"
+        );
+        for entry in &configured {
+            let parsed = url::Url::parse(entry).expect("valid origin url");
+            if let Some(host) = parsed.host_str()
+                && let Ok(ipv4) = host.parse::<std::net::Ipv4Addr>()
+            {
+                let octets = ipv4.octets();
+                let is_cgnat = octets[0] == 100 && (64..=127).contains(&octets[1]);
+                assert!(
+                    ipv4.is_loopback() && !ipv4.is_private() && !ipv4.is_link_local() && !is_cgnat,
+                    "default origin must not expose private/CGNAT IPv4: {entry}"
+                );
+            }
+        }
+
+        // OAuth start accepts each new app as initiating application.
+        let (oauth_status, oauth_body) = call(
+            s.clone(),
+            "POST",
+            "/user/sync/v1/oauth/start",
+            json!({"provider": "github", "app": app, "intent": "login"}),
+            &[],
+        )
+        .await;
+        assert_eq!(
+            oauth_status,
+            StatusCode::OK,
+            "oauth/start failed for {app}: {oauth_body}"
+        );
+        assert!(oauth_body["data"]["authorization_url"].is_string());
+
+        let jti = format!("jti-v3-{app}-{}", uuid::Uuid::new_v4());
+        let payload = json!({
+            "jti": jti,
+            "app": app,
+            "uuid_id": format!("user-{app}-1"),
+            "email": format!("{app}@example.test"),
+            "access_level": if app == "admin" { 1 } else { 3 },
+            "is_active": true,
+            "id": 99,
+            "provider_user_id": format!("sub-{app}-1"),
+            "provider": "supabase",
+            "exp": domain::auth::now() + 60,
+        });
+        let artifact = fernet.encrypt(&serde_json::to_vec(&payload).unwrap());
+        s.cache
+            .set(
+                &format!("exchange_artifact:{jti}"),
+                json!({"app": app}),
+                60,
+                true,
+            )
+            .await
+            .unwrap();
+
+        // Unregistered origin is rejected without consuming the artifact.
+        let (unreg_status, unreg_body) = call(
+            s.clone(),
+            "POST",
+            "/apps/api/v1/exchange",
+            json!({"auth_exchange_token": artifact, "app": app}),
+            &[("origin", "https://unregistered.example.com")],
+        )
+        .await;
+        assert_eq!(unreg_status, StatusCode::BAD_REQUEST);
+        assert_eq!(
+            unreg_body["message"],
+            "Exchange origin is not registered for an application"
+        );
+
+        // Mismatched registered origin is rejected without consuming the artifact.
+        let other_origin = if app == "supports" {
+            "https://profile.asodya.com"
+        } else {
+            "https://supports.asodya.com"
+        };
+        let (mismatch_status, mismatch_body) = call(
+            s.clone(),
+            "POST",
+            "/apps/api/v1/exchange",
+            json!({"auth_exchange_token": artifact, "app": app}),
+            &[("origin", other_origin)],
+        )
+        .await;
+        assert_eq!(mismatch_status, StatusCode::BAD_REQUEST);
+        assert_eq!(
+            mismatch_body["message"],
+            "Exchange application does not match its registered origin"
+        );
+
+        // Matching canonical origin succeeds and emits session cookies and CORS header.
+        let mut ok_req = Request::builder()
+            .method("POST")
+            .uri("/apps/api/v1/exchange")
+            .header("content-type", "application/json")
+            .header("origin", origin)
+            .header("host", "api.asodya.com")
+            .header("x-forwarded-proto", "https")
+            .body(Body::from(
+                serde_json::to_vec(&json!({"auth_exchange_token": artifact, "app_id": app}))
+                    .unwrap(),
+            ))
+            .unwrap();
+        ok_req.extensions_mut().insert(ConnectInfo(
+            "127.0.0.1:5000".parse::<std::net::SocketAddr>().unwrap(),
+        ));
+        let ok_res = presentation::router(s.clone())
+            .oneshot(ok_req)
+            .await
+            .unwrap();
+        assert_eq!(ok_res.status(), StatusCode::OK, "exchange failed for {app}");
+        assert_eq!(
+            ok_res
+                .headers()
+                .get("access-control-allow-origin")
+                .and_then(|v| v.to_str().ok()),
+            Some(origin)
+        );
+        let cookies: Vec<String> = ok_res
+            .headers()
+            .get_all("set-cookie")
+            .iter()
+            .filter_map(|v| v.to_str().ok().map(str::to_owned))
+            .collect();
+        assert!(
+            cookies
+                .iter()
+                .any(|c| c.starts_with("sid=") && c.contains("Domain=.asodya.com")),
+            "expected wildcard sid cookie for {app}: {cookies:?}"
+        );
+        assert!(
+            cookies
+                .iter()
+                .any(|c| c.starts_with("csrf=") && c.contains("Domain=.asodya.com")),
+            "expected wildcard csrf cookie for {app}: {cookies:?}"
+        );
+    }
+
+    // CORS preflight permits all 4 canonical origins and preserves legacy oryza-elo.asodya.com.
+    for cors_origin in [
+        "https://supports.asodya.com",
+        "https://profile.asodya.com",
+        "https://admin.asodya.com",
+        "https://oryzelo.asodya.com",
+        "https://oryza-elo.asodya.com",
+    ] {
+        let mut req = Request::builder()
+            .method("OPTIONS")
+            .uri("/apps/api/v1/exchange")
+            .header("origin", cors_origin)
+            .header("access-control-request-method", "POST")
+            .body(Body::empty())
+            .unwrap();
+        req.extensions_mut().insert(ConnectInfo(
+            "127.0.0.1:5000".parse::<std::net::SocketAddr>().unwrap(),
+        ));
+        let res = presentation::router(s.clone()).oneshot(req).await.unwrap();
+        assert_eq!(
+            res.status(),
+            StatusCode::OK,
+            "CORS preflight failed for {cors_origin}"
+        );
+        assert_eq!(
+            res.headers()
+                .get("access-control-allow-origin")
+                .and_then(|v| v.to_str().ok()),
+            Some(cors_origin)
+        );
+    }
+}
+
+#[tokio::test]
+async fn v3_portal_and_oryzelo_catalog_sync_and_openapi_registration() {
+    let s = log_state().await;
+    s.db.sync_log_apps(&core::settings::catalog_apps())
+        .await
+        .unwrap();
+
+    let user = json!({"user_uuid_id": "catalog-user-1", "access_level": 3});
+    for app in ["supports", "profile", "admin", "oryzelo", "oryzaelo"] {
+        assert!(
+            s.db.log_app_active(app).await.unwrap(),
+            "catalog app {app} must be active after sync"
+        );
+        assert!(
+            dal::local::plans::app_exists(&s.db, app).await.unwrap(),
+            "catalog app {app} must exist in defaultdb_app"
+        );
+        let ticket = domain::support::create(
+            &s,
+            &user,
+            &json!({"source_app": app, "subject": "Catalog check", "body": "Hello"}),
+        )
+        .await
+        .unwrap();
+        assert!(
+            ticket.is_some(),
+            "support ticket creation must accept registered catalog app {app}"
+        );
+        assert_eq!(ticket.unwrap()["source_app"], app);
+    }
+    assert!(
+        domain::support::create(
+            &s,
+            &user,
+            &json!({"source_app": "unknown-portal", "body": "Hello"}),
+        )
+        .await
+        .unwrap()
+        .is_none()
+    );
+
+    // Re-syncing catalog apps preserves inactive status.
+    if let dal::database::Database::Sqlite(pool) = &s.db {
+        sqlx::query("UPDATE defaultdb_app SET is_active=FALSE WHERE id='oryzaelo'")
+            .execute(pool)
+            .await
+            .unwrap();
+    }
+    s.db.sync_log_apps(&core::settings::catalog_apps())
+        .await
+        .unwrap();
+    assert!(!s.db.log_app_active("oryzaelo").await.unwrap());
+    assert!(s.db.log_app_active("oryzelo").await.unwrap());
+
+    // Portal apps without separate backends must not expose upstream log streams.
+    for portal in ["supports", "profile", "admin", "oryzelo", "oryzaelo"] {
+        let (status, _) = call(
+            s.clone(),
+            "GET",
+            &format!("/apps/{portal}/v1/logs/stream"),
+            json!({}),
+            &[("authorization", "test-admin")],
+        )
+        .await;
+        assert_eq!(
+            status,
+            StatusCode::NOT_FOUND,
+            "portal {portal} must not be registered as a backend log stream"
+        );
+    }
+
+    // Central OpenAPI contract documents all 4 new apps and their canonical origins.
+    let spec: Value =
+        serde_json::from_str(include_str!("presentation/assets/openapi.json")).unwrap();
+    let exchange_desc = spec["paths"]["/apps/api/v1/exchange"]["post"]["description"]
+        .as_str()
+        .unwrap();
+    for origin in [
+        "https://supports.asodya.com",
+        "https://profile.asodya.com",
+        "https://admin.asodya.com",
+        "https://oryzelo.asodya.com",
+    ] {
+        assert!(
+            exchange_desc.contains(origin),
+            "openapi POST /apps/api/v1/exchange missing {origin}"
+        );
+    }
+    let exchange_app_desc =
+        spec["components"]["schemas"]["ExchangeRequest"]["properties"]["app"]["description"]
+            .as_str()
+            .unwrap();
+    let oauth_app_desc = spec["components"]["schemas"]["OAuthStartRequestModel"]["properties"]
+        ["app_id"]["description"]
+        .as_str()
+        .unwrap();
+    for slug in ["supports", "profile", "admin", "oryzelo"] {
+        assert!(
+            exchange_app_desc.contains(slug),
+            "ExchangeRequest.app missing {slug}"
+        );
+        assert!(
+            oauth_app_desc.contains(slug),
+            "OAuthStartRequestModel.app_id missing {slug}"
+        );
+    }
+}

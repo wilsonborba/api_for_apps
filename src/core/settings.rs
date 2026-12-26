@@ -157,6 +157,29 @@ impl Settings {
         None
     }
 }
+pub fn registered_log_apps() -> Vec<(String, String)> {
+    let registry: Value = serde_json::from_str(include_str!("apps.json")).unwrap();
+    let mut apps: Vec<_> = registry
+        .as_object()
+        .unwrap()
+        .keys()
+        .map(|id| (id.clone(), id.clone()))
+        .collect();
+    apps.push(("api_for_apps".into(), "API for Apps".into()));
+    apps
+}
+pub fn catalog_apps() -> Vec<(String, String)> {
+    let mut apps = registered_log_apps();
+    apps.extend([
+        ("auth_apps".into(), "Asodya Authentication".into()),
+        ("supports".into(), "Asodya Support".into()),
+        ("profile".into(), "Asodya Profile".into()),
+        ("admin".into(), "Asodya Admin".into()),
+        ("oryzelo".into(), "Oryzelo".into()),
+        ("oryzaelo".into(), "Oryza-elo Cloud".into()),
+    ]);
+    apps
+}
 pub fn glob(pattern: &str, s: &str) -> bool {
     // Python fnmatch '*' includes slashes.
     let mut r = String::from("^");
@@ -253,5 +276,50 @@ mod tests {
         assert!(glob("/projects/*", "/projects/a/files/b"));
         assert!(glob("*/logs*", "/nested/logs/stream"));
         assert!(!glob("/logs*", "/catalog"));
+    }
+    #[test]
+    fn v3_portal_and_oryzelo_apps_are_registered_in_defaults_and_catalog() {
+        let defaults: Value = serde_json::from_str(include_str!("defaults.json")).unwrap();
+        let settings = Settings {
+            values: Arc::new(HashMap::new()),
+            defaults: Arc::new(defaults),
+        };
+        for (app, origin) in [
+            ("supports", "https://supports.asodya.com"),
+            ("profile", "https://profile.asodya.com"),
+            ("admin", "https://admin.asodya.com"),
+            ("oryzelo", "https://oryzelo.asodya.com"),
+        ] {
+            assert!(settings.allowed_app(app), "missing allowed_app for {app}");
+            assert_eq!(
+                settings.origin_app(origin).as_deref(),
+                Some(app),
+                "wrong origin_app for {origin}"
+            );
+        }
+        let catalog = catalog_apps();
+        for id in [
+            "supports",
+            "profile",
+            "admin",
+            "oryzelo",
+            "oryzaelo",
+            "auth_apps",
+            "tasks",
+            "annotations",
+            "api_for_apps",
+        ] {
+            assert!(
+                catalog.iter().any(|(app_id, _)| app_id == id),
+                "missing catalog app {id}"
+            );
+        }
+        let log_apps = registered_log_apps();
+        for portal in ["supports", "profile", "admin", "oryzelo", "oryzaelo"] {
+            assert!(
+                !log_apps.iter().any(|(app_id, _)| app_id == portal),
+                "portal app {portal} must not be registered as an upstream log stream"
+            );
+        }
     }
 }

@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.16.2] - 2026-12-26
+
+### Bug Fixes
+
+- *(profile)* Add Redis avatar cache, versioned URLs, and CORS/CORP headers ([`2c6e709`](https://github.com/wilsonborba/api_for_apps/commit/2c6e709c9478733de36d61669218752f84d83f1f))
+- *(docs)* Minimize gateway_contracts.json diff for profile and avatar routes ([`8ae0373`](https://github.com/wilsonborba/api_for_apps/commit/8ae037329f2edc2c0160600a79d232cdc6deaf27))
+
+### Other Changes
+
+- Merge pull request #117 from wilsonborba/feature/116-avatar-cache-cors-persistence
+
+fix(profile): add Redis avatar cache, versioned URLs, and CORS/CORP headers ([`7b48093`](https://github.com/wilsonborba/api_for_apps/commit/7b48093aabe815e9c2963745394caff5a9b7da5e))
+
+### Miscellaneous Tasks
+
+- *(gitflow)* Back-merge v1.16.1 into development ([`9499daf`](https://github.com/wilsonborba/api_for_apps/commit/9499daf1e204f8d9d8defb2d774d9ab90065fe89))
+- *(gitflow)* Back-merge v1.16.1 into feature/main ([`b110efe`](https://github.com/wilsonborba/api_for_apps/commit/b110efef8ce14f3b0bdaf6cd606b6048e2260880))
 ## [1.16.1] - 2026-12-26
 
 ### Bug Fixes
@@ -19,7 +36,10 @@ fix(catalog): register parallax app and origin in exchange allowlist ([`f421bc1`
 
 ### Miscellaneous Tasks
 
+- *(gitflow)* Back-merge v1.16.0 into development ([`bb4c0a8`](https://github.com/wilsonborba/api_for_apps/commit/bb4c0a8db69606cb0cd4f954123c55abe1e0d32b))
 - *(gitflow)* Back-merge v1.16.0 into feature/main ([`9a92b89`](https://github.com/wilsonborba/api_for_apps/commit/9a92b899a6ad289746ce70df6dac97d5016383d0))
+- *(gitflow)* Promote feature/main to development for v1.16.1 ([`42f6eff`](https://github.com/wilsonborba/api_for_apps/commit/42f6effe8818609a92e186d6872e19f93a8845b3))
+- *(release)* Publish v1.16.1 ([`119f6a2`](https://github.com/wilsonborba/api_for_apps/commit/119f6a23cbad7660c463b59bfd3f48d29fa9e99b))
 ## [1.16.0] - 2026-12-26
 
 ### Features

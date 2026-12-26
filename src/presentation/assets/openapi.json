@@ -6716,6 +6716,96 @@
         ],
         "type": "object"
       },
+      "AvatarDeleteData": {
+        "properties": {
+          "avatar_reference": {
+            "type": "null"
+          },
+          "avatar_url": {
+            "type": "null"
+          },
+          "removed": {
+            "type": "boolean"
+          },
+          "user_uuid_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_uuid_id",
+          "avatar_reference",
+          "avatar_url",
+          "removed"
+        ],
+        "type": "object"
+      },
+      "AvatarDeleteResponse": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AvatarDeleteData"
+          },
+          "message": {
+            "$ref": "#/components/schemas/ProfileEnvelopeMessage"
+          }
+        },
+        "required": [
+          "message",
+          "data"
+        ],
+        "type": "object"
+      },
+      "AvatarUploadData": {
+        "properties": {
+          "avatar_reference": {
+            "type": "string"
+          },
+          "avatar_url": {
+            "type": "string"
+          },
+          "content_type": {
+            "enum": [
+              "image/png",
+              "image/jpeg",
+              "image/webp"
+            ],
+            "type": "string"
+          },
+          "size_bytes": {
+            "type": "integer"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "user_uuid_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_uuid_id",
+          "avatar_reference",
+          "avatar_url",
+          "content_type",
+          "size_bytes",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "AvatarUploadResponse": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AvatarUploadData"
+          },
+          "message": {
+            "$ref": "#/components/schemas/ProfileEnvelopeMessage"
+          }
+        },
+        "required": [
+          "message",
+          "data"
+        ],
+        "type": "object"
+      },
       "BibleVerse": {
         "properties": {
           "reference": {
@@ -11768,6 +11858,56 @@
         "required": [
           "field",
           "op"
+        ],
+        "type": "object"
+      },
+      "ConnectedAppSummary": {
+        "properties": {
+          "app_id": {
+            "type": "string"
+          },
+          "has_activity": {
+            "type": "boolean"
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "last_seen_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "origin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "session_count": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "app_id",
+          "name",
+          "is_active",
+          "origin",
+          "has_activity",
+          "session_count",
+          "last_seen_at"
         ],
         "type": "object"
       },
@@ -20964,6 +21104,43 @@
         ],
         "type": "object"
       },
+      "ProfileEnvelopeMessage": {
+        "properties": {
+          "code": {
+            "description": "Machine-readable application outcome code.",
+            "type": "string"
+          },
+          "details": {
+            "additionalProperties": true,
+            "description": "Optional structured validation or limit context.",
+            "type": "object"
+          },
+          "text": {
+            "description": "Human-readable outcome message.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "text"
+        ],
+        "type": "object"
+      },
+      "ProfileErrorEnvelope": {
+        "properties": {
+          "data": {
+            "type": "null"
+          },
+          "message": {
+            "$ref": "#/components/schemas/ProfileEnvelopeMessage"
+          }
+        },
+        "required": [
+          "message",
+          "data"
+        ],
+        "type": "object"
+      },
       "ProfileUpdate": {
         "properties": {
           "first_name": {
@@ -27328,6 +27505,395 @@
         },
         "required": [
           "visibility"
+        ],
+        "type": "object"
+      },
+      "UserProfileData": {
+        "properties": {
+          "access_level": {
+            "type": "integer"
+          },
+          "address_line": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "avatar_reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "avatar_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Public gateway URL path (/user/avatar/v1/{user_uuid_id}) when an avatar is set, or null."
+          },
+          "bio": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "city": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "connected_apps": {
+            "items": {
+              "$ref": "#/components/schemas/ConnectedAppSummary"
+            },
+            "type": "array"
+          },
+          "country_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "date_joined": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "email": {
+            "format": "email",
+            "type": "string"
+          },
+          "first_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "last_login": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "locale": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "minimal_3d_mode": {
+            "type": "boolean"
+          },
+          "phone_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "postal_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state_region": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "theme_mode": {
+            "enum": [
+              "system",
+              "light",
+              "dark"
+            ],
+            "type": "string"
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "user_uuid_id": {
+            "type": "string"
+          },
+          "username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "user_uuid_id",
+          "email",
+          "username",
+          "first_name",
+          "last_name",
+          "phone_number",
+          "access_level",
+          "is_active",
+          "last_login",
+          "date_joined",
+          "avatar_reference",
+          "avatar_url",
+          "bio",
+          "address_line",
+          "city",
+          "state_region",
+          "postal_code",
+          "country_code",
+          "timezone",
+          "locale",
+          "theme_mode",
+          "minimal_3d_mode",
+          "updated_at",
+          "connected_apps"
+        ],
+        "type": "object"
+      },
+      "UserProfilePatchRequest": {
+        "additionalProperties": false,
+        "description": "Partial profile update. Omitted fields remain unchanged. Explicit null clears nullable text fields. Non-nullable fields (theme_mode, minimal_3d_mode) reject null.",
+        "properties": {
+          "address_line": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "bio": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "city": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "country_code": {
+            "anyOf": [
+              {
+                "maxLength": 8,
+                "minLength": 2,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "first_name": {
+            "anyOf": [
+              {
+                "maxLength": 150,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_name": {
+            "anyOf": [
+              {
+                "maxLength": 150,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "locale": {
+            "anyOf": [
+              {
+                "maxLength": 16,
+                "minLength": 2,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "minimal_3d_mode": {
+            "type": "boolean"
+          },
+          "phone_number": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "postal_code": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state_region": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "theme_mode": {
+            "enum": [
+              "system",
+              "light",
+              "dark"
+            ],
+            "type": "string"
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "UserProfileResponse": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/UserProfileData"
+          },
+          "message": {
+            "$ref": "#/components/schemas/ProfileEnvelopeMessage"
+          }
+        },
+        "required": [
+          "message",
+          "data"
         ],
         "type": "object"
       },
@@ -101265,6 +101831,382 @@
         "x-source-tree-sha256": "1b28f6b6d0fe3fbb0018abee0bb9953317caf6d50f8737606b5a6b987fd84edc"
       }
     },
+    "/user/avatar/v1/": {
+      "delete": {
+        "description": "Remove the authenticated user's avatar. Deletes the stored FSM object from the isolated profile namespace using PROFILE_FSM_APP_KEY and clears avatar_reference in user_profile_details. Idempotent when no avatar is set. Requires sid cookie and matching csrf cookie plus X-CSRF-Token header.",
+        "operationId": "gateway_delete__user_avatar_v1_",
+        "parameters": [
+          {
+            "description": "Required for authenticated cookie mutations; must match the csrf cookie and active session CSRF token.",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AvatarDeleteResponse"
+                }
+              }
+            },
+            "description": "Avatar removed or already absent."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileErrorEnvelope"
+                }
+              }
+            },
+            "description": "Valid authenticated user session is required."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileErrorEnvelope"
+                }
+              }
+            },
+            "description": "Valid csrf cookie and matching X-CSRF-Token header are required."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileErrorEnvelope"
+                }
+              }
+            },
+            "description": "User account record was not found."
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileErrorEnvelope"
+                }
+              }
+            },
+            "description": "FSM avatar deletion failed."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileErrorEnvelope"
+                }
+              }
+            },
+            "description": "PROFILE_FSM_APP_KEY or profile database storage is unavailable."
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "Delete User Avatar",
+        "tags": [
+          "gateway"
+        ],
+        "x-access-level": "session",
+        "x-codeSamples": [
+          {
+            "label": "cURL",
+            "lang": "Shell",
+            "source": "curl --request DELETE 'https://api.asodya.com/user/avatar/v1/' \\\n  --cookie 'sid=<session>; csrf=<csrf>' \\\n  --header 'X-CSRF-Token: <csrf>'"
+          }
+        ],
+        "x-source": "api_for_apps/src/presentation/profile.rs"
+      },
+      "post": {
+        "description": "Upload or replace the authenticated user's avatar image. Accepts multipart/form-data with field file up to 5 MiB (5,242,880 bytes) validated strictly by PNG, JPEG, or WebP magic bytes. Stores the object in the isolated FSM profile namespace using PROFILE_FSM_APP_KEY, persists avatar_reference in user_profile_details, and removes any previous FSM avatar object. Requires sid cookie and matching csrf cookie plus X-CSRF-Token header.",
+        "operationId": "gateway_post__user_avatar_v1_",
+        "parameters": [
+          {
+            "description": "Required for authenticated cookie mutations; must match the csrf cookie and active session CSRF token.",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "description": "PNG, JPEG, or WebP image bytes up to 5 MiB.",
+                    "format": "binary",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AvatarUploadResponse"
+                }
+              }
+            },
+            "description": "Avatar uploaded and persisted."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileErrorEnvelope"
+                }
+              }
+            },
+            "description": "Valid authenticated user session is required."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileErrorEnvelope"
+                }
+              }
+            },
+            "description": "Valid csrf cookie and matching X-CSRF-Token header are required."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileErrorEnvelope"
+                }
+              }
+            },
+            "description": "User account record was not found."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileErrorEnvelope"
+                }
+              }
+            },
+            "description": "Avatar file exceeds the 5 MiB limit."
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileErrorEnvelope"
+                }
+              }
+            },
+            "description": "File magic bytes do not match PNG, JPEG, or WebP."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileErrorEnvelope"
+                }
+              }
+            },
+            "description": "Malformed multipart request, missing file field, or empty file."
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileErrorEnvelope"
+                }
+              }
+            },
+            "description": "FSM avatar upload failed."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileErrorEnvelope"
+                }
+              }
+            },
+            "description": "PROFILE_FSM_APP_KEY or profile database storage is unavailable."
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "Upload User Avatar",
+        "tags": [
+          "gateway"
+        ],
+        "x-access-level": "session",
+        "x-codeSamples": [
+          {
+            "label": "cURL",
+            "lang": "Shell",
+            "source": "curl --request POST 'https://api.asodya.com/user/avatar/v1/' \\\n  --cookie 'sid=<session>; csrf=<csrf>' \\\n  --header 'X-CSRF-Token: <csrf>' \\\n  --form 'file=@avatar.png'"
+          }
+        ],
+        "x-source": "api_for_apps/src/presentation/profile.rs"
+      }
+    },
+    "/user/avatar/v1/{user_uuid_id}": {
+      "get": {
+        "description": "Stream a user's shared avatar image bytes from the isolated FSM profile namespace. Public read-only route so every Asodya app renders the same avatar. Returns Cache-Control: public, max-age=300 and ETag, supports conditional If-None-Match (HTTP 304), and returns HTTP 404 when no avatar is configured.",
+        "operationId": "gateway_get__user_avatar_v1__user_uuid_id_",
+        "parameters": [
+          {
+            "description": "Target user account UUID (defaultdb_user.uuid_id).",
+            "in": "path",
+            "name": "user_uuid_id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Optional previously received ETag for conditional revalidation.",
+            "in": "header",
+            "name": "If-None-Match",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Avatar image bytes.",
+            "headers": {
+              "Cache-Control": {
+                "description": "public, max-age=300",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "description": "Quoted strong content digest for conditional caching.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Content-Type-Options": {
+                "description": "nosniff",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Avatar has not changed since the provided ETag.",
+            "headers": {
+              "Cache-Control": {
+                "description": "public, max-age=300",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "description": "Quoted strong content digest.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileErrorEnvelope"
+                }
+              }
+            },
+            "description": "No avatar is configured for this user."
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileErrorEnvelope"
+                }
+              }
+            },
+            "description": "FSM avatar download failed."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileErrorEnvelope"
+                }
+              }
+            },
+            "description": "PROFILE_FSM_APP_KEY or profile database storage is unavailable."
+          }
+        },
+        "security": [],
+        "summary": "Get User Avatar Image",
+        "tags": [
+          "gateway"
+        ],
+        "x-access-level": "public",
+        "x-codeSamples": [
+          {
+            "label": "cURL",
+            "lang": "Shell",
+            "source": "curl --request GET 'https://api.asodya.com/user/avatar/v1/<user_uuid_id>' --output avatar.png"
+          }
+        ],
+        "x-source": "api_for_apps/src/presentation/profile.rs"
+      }
+    },
     "/user/info/v1/": {
       "get": {
         "description": "Get User Info. This operation belongs to gateway. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nThis endpoint returns user information.",
@@ -101468,6 +102410,190 @@
         ],
         "x-python-baseline-source": "api_for_apps/src/presentation/routes/user_route.py:164",
         "x-source": "api_for_apps/src/presentation/auth_routes.rs"
+      }
+    },
+    "/user/profile/v1/": {
+      "get": {
+        "description": "Read the authenticated user's unified profile under /user/. Merges safe account fields from defaultdb_user with normalized 1-to-1 user_profile_details fields, the shared avatar_url when an avatar exists, and the connected Asodya apps summary. Requires a valid sid session cookie. Responses use Option 2 JSON envelope and disable caching.",
+        "operationId": "gateway_get__user_profile_v1_",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserProfileResponse"
+                }
+              }
+            },
+            "description": "Merged user profile retrieved successfully."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileErrorEnvelope"
+                }
+              }
+            },
+            "description": "Valid authenticated user session is required."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileErrorEnvelope"
+                }
+              }
+            },
+            "description": "User account record was not found."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileErrorEnvelope"
+                }
+              }
+            },
+            "description": "Profile storage or session lookup is unavailable."
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "Get Unified User Profile",
+        "tags": [
+          "gateway"
+        ],
+        "x-access-level": "session",
+        "x-codeSamples": [
+          {
+            "label": "cURL",
+            "lang": "Shell",
+            "source": "curl --request GET 'https://api.asodya.com/user/profile/v1/' \\\n  --cookie \"sid=<session>; csrf=<csrf>\""
+          }
+        ],
+        "x-source": "api_for_apps/src/presentation/profile.rs"
+      },
+      "patch": {
+        "description": "Update allowed account fields (first_name, last_name, phone_number) on defaultdb_user and upsert normalized fields on user_profile_details. Omitted fields remain unchanged; explicit null clears nullable fields; unknown fields are rejected. Requires an authenticated user session cookie and matching csrf cookie plus X-CSRF-Token header. Responses use Option 2 JSON envelope.",
+        "operationId": "gateway_patch__user_profile_v1_",
+        "parameters": [
+          {
+            "description": "Required for authenticated cookie mutations; must match the csrf cookie and active session CSRF token.",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "bio": "Systems engineer.",
+                "city": "Bangkok",
+                "country_code": "TH",
+                "first_name": "Ada",
+                "last_name": "Lovelace",
+                "locale": "en-US",
+                "minimal_3d_mode": false,
+                "phone_number": "+66812345678",
+                "theme_mode": "dark",
+                "timezone": "Asia/Bangkok"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/UserProfilePatchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserProfileResponse"
+                }
+              }
+            },
+            "description": "Updated merged user profile."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileErrorEnvelope"
+                }
+              }
+            },
+            "description": "Valid authenticated user session is required."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileErrorEnvelope"
+                }
+              }
+            },
+            "description": "Valid csrf cookie and matching X-CSRF-Token header are required."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileErrorEnvelope"
+                }
+              }
+            },
+            "description": "User account record was not found."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileErrorEnvelope"
+                }
+              }
+            },
+            "description": "Invalid JSON, unknown fields, or field validation failure."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileErrorEnvelope"
+                }
+              }
+            },
+            "description": "Profile storage or session lookup is unavailable."
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "Update Unified User Profile",
+        "tags": [
+          "gateway"
+        ],
+        "x-access-level": "session",
+        "x-codeSamples": [
+          {
+            "label": "cURL",
+            "lang": "Shell",
+            "source": "curl --request PATCH 'https://api.asodya.com/user/profile/v1/' \\\n  --header 'Content-Type: application/json' \\\n  --cookie 'sid=<session>; csrf=<csrf>' \\\n  --header 'X-CSRF-Token: <csrf>' \\\n  --data '{\"first_name\":\"Ada\",\"theme_mode\":\"dark\"}'"
+          }
+        ],
+        "x-source": "api_for_apps/src/presentation/profile.rs"
       }
     },
     "/user/sync/v1/email-confirmation-resend": {

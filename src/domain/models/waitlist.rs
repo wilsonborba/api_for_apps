@@ -8,6 +8,7 @@ pub const STATUSES: [&str; 4] = ["pending", "contacted", "converted", "declined"
 pub const DEFAULT_LIMIT: i64 = 50;
 pub const MAX_LIMIT: i64 = 100;
 pub const MAX_OFFSET: i64 = 10_000;
+pub const MAX_IMPORT_ROWS: usize = 5_000;
 
 /// One stored entry. `target` is the plan code, feature code or interest code.
 #[derive(Debug, Clone, Serialize, FromRow)]
@@ -34,6 +35,7 @@ pub struct NewEntry {
     pub interest: Option<String>,
     pub email: String,
     pub user_id: Option<String>,
+    pub status: String,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -42,6 +44,18 @@ pub struct Join {
     pub target_type: String,
     pub target: String,
     pub email: String,
+}
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AdminCreate {
+    pub app_id: String,
+    pub target_type: String,
+    pub target: String,
+    pub email: String,
+    #[serde(default)]
+    pub status: Option<String>,
+    #[serde(default, alias = "user_id")]
+    pub user_uuid_id: Option<String>,
 }
 #[derive(Default, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -58,6 +72,22 @@ pub struct Filter {
 pub struct StatusUpdate {
     pub status: String,
 }
+#[derive(Debug, Clone, Serialize)]
+pub struct ImportRowError {
+    pub row: usize,
+    pub field: String,
+    pub code: String,
+    pub message: String,
+}
+#[derive(Debug, Clone, Serialize)]
+pub struct ImportSummary {
+    pub dry_run: bool,
+    pub total_rows: usize,
+    pub valid_count: usize,
+    pub invalid_count: usize,
+    pub imported_count: usize,
+    pub errors: Vec<ImportRowError>,
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Failure {
@@ -65,5 +95,6 @@ pub enum Failure {
     AppNotFound,
     TargetNotFound,
     NotFound,
+    Conflict,
     RateLimited,
 }

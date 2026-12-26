@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.16.1] - 2026-12-26
+
+### Bug Fixes
+
+- *(catalog)* Register parallax app and origin in exchange allowlist ([`00e7495`](https://github.com/wilsonborba/api_for_apps/commit/00e74951a8771b25002a35b3f652ca5facc717d3))
+
+### Other Changes
+
+- Merge pull request #115 from wilsonborba/feature/114-register-parallax-origin
+
+fix(catalog): register parallax app and origin in exchange allowlist ([`f421bc1`](https://github.com/wilsonborba/api_for_apps/commit/f421bc1a9e85a029671d41078a742d7de53db52d))
+
+### Miscellaneous Tasks
+
+- *(gitflow)* Back-merge v1.16.0 into feature/main ([`9a92b89`](https://github.com/wilsonborba/api_for_apps/commit/9a92b899a6ad289746ce70df6dac97d5016383d0))
 ## [1.16.0] - 2026-12-26
 
 ### Features
@@ -52,6 +67,7 @@ fix(gateway): allow public domain landing cache routes and sync OpenAPI ([`f91a6
 - Merge feature/main into feature/105-user-profile-avatar ([`aefa167`](https://github.com/wilsonborba/api_for_apps/commit/aefa167628180a571a19beb364dd82f798e8bb49))
 - *(support)* Sync feature/106-support-metadata-attachments with origin/feature/main ([`8b6fbf6`](https://github.com/wilsonborba/api_for_apps/commit/8b6fbf68ffb27a583d241e5582723f7917a7c3cb))
 - *(gitflow)* Promote feature/main to development for v1.16.0 ([`6baec3f`](https://github.com/wilsonborba/api_for_apps/commit/6baec3fa92c1dad85a9f02db26a686badf276d58))
+- *(release)* Publish v1.16.0 ([`51729d4`](https://github.com/wilsonborba/api_for_apps/commit/51729d4637a75c7a4e400ebc301b60567b0a7681))
 ## [1.15.1] - 2026-12-26
 
 ### Bug Fixes

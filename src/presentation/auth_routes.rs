@@ -415,6 +415,18 @@ fn append_cookie(
     r.headers_mut()
         .append("set-cookie", cookie.parse().unwrap());
 }
+pub(super) fn sync_browser_csrf_cookie(s: &State, h: &HeaderMap, r: &mut Response, user: &Value) {
+    if user["native"] == true {
+        return;
+    }
+    let session_csrf = text(user, "csrf_token");
+    let csrf_key = s.settings.get("CSRF_COOKIE_KEY_NAME");
+    if !session_csrf.is_empty() && auth::cookie(h, &csrf_key).as_deref() != Some(session_csrf) {
+        let (_, csrf_ttl) = session_cookie_ttls(s);
+        append_cookie(s, h, r, &csrf_key, session_csrf, csrf_ttl, false);
+    }
+}
+
 fn cookies(s: &State, h: &HeaderMap, r: &mut Response, u: Option<&Value>) {
     let (session_ttl, csrf_ttl) = session_cookie_ttls(s);
     for (key, field, ttl, http_only) in [

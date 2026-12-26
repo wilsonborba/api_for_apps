@@ -9254,3 +9254,126 @@ async fn tasks_gateway_proxy_auth_public_logs_and_openapi() {
 
     server.abort();
 }
+
+#[tokio::test]
+async fn annotations_tasks_post_subroutes_require_auth_and_sync_openapi() {
+    use axum::response::IntoResponse;
+
+    let upstream =
+        axum::Router::new().fallback(axum::routing::any(|req: Request<Body>| async move {
+            let path = req.uri().path().to_owned();
+            let x_uuid = req
+                .headers()
+                .get("x-uuid")
+                .and_then(|v| v.to_str().ok())
+                .map(str::to_owned);
+            let has_cookie = req.headers().contains_key("cookie");
+            axum::Json(json!({
+                "path": path,
+                "x_uuid": x_uuid,
+                "has_cookie": has_cookie,
+            }))
+            .into_response()
+        }));
+
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let server = tokio::spawn(async move { axum::serve(listener, upstream).await.unwrap() });
+
+    let mut s = state().await;
+    Arc::make_mut(&mut s.settings.values)
+        .insert("ANNOTATIONS_UPSTREAM".into(), format!("http://{addr}"));
+
+    for path in [
+        "/apps/annotations/v1/tasks/ai-extract",
+        "/apps/annotations/v1/tasks/drafts/draft-1/apply",
+        "/apps/annotations/v1/tasks/drafts/draft-1/discard",
+    ] {
+        assert_eq!(
+            call(
+                s.clone(),
+                "POST",
+                path,
+                json!({ "selection_text": "Buy milk" }),
+                &[("x-uuid", "forged-uuid")],
+            )
+            .await
+            .0,
+            StatusCode::UNAUTHORIZED,
+            "anonymous POST must be rejected on {path}"
+        );
+    }
+
+    s.cache
+        .set(
+            "exchange_auth_app:ann-user-sid",
+            json!({"user_uuid_id":"ann-user-uuid","access_level":3,"csrf_token":"ann-csrf"}),
+            60,
+            false,
+        )
+        .await
+        .unwrap();
+
+    // Missing CSRF token is denied on POST mutations.
+    assert_eq!(
+        call(
+            s.clone(),
+            "POST",
+            "/apps/annotations/v1/tasks/ai-extract",
+            json!({ "selection_text": "Buy milk" }),
+            &[("cookie", "sid=ann-user-sid; csrf=ann-csrf")],
+        )
+        .await
+        .0,
+        StatusCode::UNAUTHORIZED
+    );
+
+    for (path, expected_upstream_path) in [
+        ("/apps/annotations/v1/tasks/ai-extract", "/tasks/ai-extract"),
+        (
+            "/apps/annotations/v1/tasks/drafts/draft-1/apply",
+            "/tasks/drafts/draft-1/apply",
+        ),
+        (
+            "/apps/annotations/v1/tasks/drafts/draft-1/discard",
+            "/tasks/drafts/draft-1/discard",
+        ),
+    ] {
+        let (status, body) = call(
+            s.clone(),
+            "POST",
+            path,
+            json!({ "selection_text": "Buy milk" }),
+            &[
+                ("cookie", "sid=ann-user-sid; csrf=ann-csrf"),
+                ("x-csrf-token", "ann-csrf"),
+                ("x-uuid", "forged-uuid"),
+            ],
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "expected 200 on {path}: {body}");
+        assert_eq!(body["path"], expected_upstream_path);
+        assert_eq!(body["x_uuid"], "ann-user-uuid");
+        assert!(!body["has_cookie"].as_bool().unwrap());
+    }
+
+    let spec: Value =
+        serde_json::from_str(include_str!("presentation/assets/openapi.json")).unwrap();
+    for (path, method) in [
+        ("/apps/annotations/v1/tasks/ai-extract", "post"),
+        ("/apps/annotations/v1/tasks/drafts", "get"),
+        ("/apps/annotations/v1/tasks/drafts/{draft_id}", "get"),
+        ("/apps/annotations/v1/tasks/drafts/{draft_id}", "patch"),
+        ("/apps/annotations/v1/tasks/drafts/{draft_id}/apply", "post"),
+        (
+            "/apps/annotations/v1/tasks/drafts/{draft_id}/discard",
+            "post",
+        ),
+    ] {
+        let op = &spec["paths"][path][method];
+        assert!(op.is_object(), "missing openapi {method} {path}");
+        assert_eq!(op["security"], json!([{"SessionCookie": []}]));
+    }
+
+    server.abort();
+}

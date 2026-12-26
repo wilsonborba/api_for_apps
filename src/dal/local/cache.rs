@@ -1,4 +1,5 @@
 use anyhow::Result;
+use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64};
 use serde_json::Value;
 use std::{
     collections::HashMap,
@@ -143,6 +144,53 @@ impl Cache {
                 Ok(true)
             }
         }
+    }
+    pub async fn get_bytes(&self, key: &str) -> Result<Option<Vec<u8>>> {
+        match self {
+            Self::Redis(c, n) => {
+                let mut c = c.clone();
+                let bytes: Option<Vec<u8>> = redis::cmd("GET")
+                    .arg(format!("{n}{key}"))
+                    .query_async(&mut c)
+                    .await?;
+                Ok(bytes)
+            }
+            Self::Memory(m) => {
+                let m = m.lock().await;
+                let Some(encoded) = m
+                    .get(key)
+                    .filter(|x| x.1 > Instant::now())
+                    .and_then(|x| x.0.as_str())
+                else {
+                    return Ok(None);
+                };
+                Ok(Some(BASE64.decode(encoded)?))
+            }
+        }
+    }
+    pub async fn set_bytes(&self, key: &str, value: Vec<u8>, ttl: u64) -> Result<()> {
+        match self {
+            Self::Redis(c, n) => {
+                let mut c = c.clone();
+                let _: String = redis::cmd("SET")
+                    .arg(format!("{n}{key}"))
+                    .arg(value)
+                    .arg("EX")
+                    .arg(ttl)
+                    .query_async(&mut c)
+                    .await?;
+            }
+            Self::Memory(m) => {
+                m.lock().await.insert(
+                    key.into(),
+                    (
+                        Value::String(BASE64.encode(value)),
+                        Instant::now() + Duration::from_secs(ttl),
+                    ),
+                );
+            }
+        }
+        Ok(())
     }
     pub async fn delete(&self, key: &str) -> Result<()> {
         match self {

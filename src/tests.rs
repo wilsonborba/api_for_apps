@@ -707,6 +707,16 @@ async fn oauth_start_keeps_app_state_in_configured_callback_for_each_provider() 
             let outer: HashMap<String, String> = authorization.query_pairs().into_owned().collect();
             assert_eq!(outer["provider"], expected);
             assert!(
+                !outer.contains_key("flow_type"),
+                "PKCE uses code_challenge without leaking flow_type"
+            );
+            if expected == "google" {
+                assert_eq!(
+                    outer.get("prompt").map(String::as_str),
+                    Some("select_account")
+                );
+            }
+            assert!(
                 !outer.contains_key("state"),
                 "Provider-facing state belongs to Supabase"
             );
@@ -735,6 +745,111 @@ async fn oauth_start_keeps_app_state_in_configured_callback_for_each_provider() 
             );
         }
     }
+}
+
+#[tokio::test]
+async fn oauth_start_strips_leaked_supabase_params_from_google_redirect() {
+    use axum::{extract::Query, response::Redirect, routing::get};
+    use std::sync::Mutex;
+
+    let observed_query = Arc::new(Mutex::new(HashMap::<String, String>::new()));
+    let capture = observed_query.clone();
+    let provider = axum::Router::new().route(
+        "/auth/v1/authorize",
+        get(move |Query(q): Query<HashMap<String, String>>| {
+            let capture = capture.clone();
+            async move {
+                *capture.lock().unwrap() = q.clone();
+                let mut google =
+                    url::Url::parse("https://accounts.google.com/o/oauth2/v2/auth").unwrap();
+                google
+                    .query_pairs_mut()
+                    .append_pair("client_id", "google-client-id")
+                    .append_pair("flow_type", "pkce")
+                    .append_pair(
+                        "redirect_to",
+                        q.get("redirect_to").map(String::as_str).unwrap_or(""),
+                    )
+                    .append_pair(
+                        "redirect_uri",
+                        "https://example.supabase.co/auth/v1/callback",
+                    )
+                    .append_pair("response_type", "code")
+                    .append_pair("scope", "email profile")
+                    .append_pair("state", "supabase-flow-uuid");
+                Redirect::to(google.as_str())
+            }
+        }),
+    );
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let task = tokio::spawn(async move { axum::serve(listener, provider).await.unwrap() });
+
+    let mut s = state().await;
+    let mut values = (*s.settings.values).clone();
+    values.insert("SUPABASE_URL".into(), format!("http://{address}"));
+    values.insert("ENVIRONMENT".into(), "production".into());
+    values.insert(
+        "AUTH_APP_PROD_URL".into(),
+        "https://auth.example.test".into(),
+    );
+    s.settings.values = Arc::new(values);
+
+    let (status, body) = call(
+        s.clone(),
+        "POST",
+        "/user/sync/v1/oauth/start",
+        json!({"provider":"google","app":"annotations","intent":"login"}),
+        &[],
+    )
+    .await;
+    assert_eq!(status, 200, "{body}");
+
+    let sent = observed_query.lock().unwrap().clone();
+    assert_eq!(sent.get("provider").map(String::as_str), Some("google"));
+    assert_eq!(
+        sent.get("prompt").map(String::as_str),
+        Some("select_account")
+    );
+    assert!(!sent.contains_key("flow_type"));
+    let redirect_to = url::Url::parse(&sent["redirect_to"]).unwrap();
+    let inner_state = redirect_to
+        .query_pairs()
+        .find(|(k, _)| k == "state")
+        .map(|(_, v)| v.into_owned())
+        .unwrap();
+    assert!(
+        s.cache
+            .get(&format!("oauth_state:{inner_state}"), false)
+            .await
+            .unwrap()
+            .is_some()
+    );
+
+    let final_url = url::Url::parse(body["data"]["authorization_url"].as_str().unwrap()).unwrap();
+    assert_eq!(final_url.scheme(), "https");
+    assert_eq!(final_url.host_str(), Some("accounts.google.com"));
+    assert_eq!(final_url.path(), "/o/oauth2/v2/auth");
+    let params: HashMap<String, String> = final_url.query_pairs().into_owned().collect();
+    assert!(!params.contains_key("redirect_to"));
+    assert!(!params.contains_key("flow_type"));
+    assert_eq!(
+        params.get("prompt").map(String::as_str),
+        Some("select_account")
+    );
+    assert_eq!(
+        params.get("client_id").map(String::as_str),
+        Some("google-client-id")
+    );
+    assert_eq!(
+        params.get("redirect_uri").map(String::as_str),
+        Some("https://example.supabase.co/auth/v1/callback")
+    );
+    assert_eq!(
+        params.get("state").map(String::as_str),
+        Some("supabase-flow-uuid")
+    );
+    task.abort();
 }
 
 #[tokio::test]

@@ -177,6 +177,7 @@ pub fn catalog_apps() -> Vec<(String, String)> {
         ("admin".into(), "Asodya Admin".into()),
         ("oryzelo".into(), "Oryzelo".into()),
         ("oryzaelo".into(), "Oryza-elo Cloud".into()),
+        ("parallax".into(), "Parallax".into()),
     ]);
     apps
 }
@@ -289,6 +290,7 @@ mod tests {
             ("profile", "https://profile.asodya.com"),
             ("admin", "https://admin.asodya.com"),
             ("oryzelo", "https://oryzelo.asodya.com"),
+            ("parallax", "https://parallax.asodya.com"),
         ] {
             assert!(settings.allowed_app(app), "missing allowed_app for {app}");
             assert_eq!(
@@ -304,6 +306,7 @@ mod tests {
             "admin",
             "oryzelo",
             "oryzaelo",
+            "parallax",
             "auth_apps",
             "tasks",
             "annotations",
@@ -315,11 +318,30 @@ mod tests {
             );
         }
         let log_apps = registered_log_apps();
-        for portal in ["supports", "profile", "admin", "oryzelo", "oryzaelo"] {
+        for portal in ["supports", "profile", "admin", "oryzelo", "oryzaelo", "parallax"] {
             assert!(
                 !log_apps.iter().any(|(app_id, _)| app_id == portal),
                 "portal app {portal} must not be registered as an upstream log stream"
             );
         }
+    }
+    #[test]
+    fn parallax_is_registered_in_defaults_and_catalog() {
+        let defaults: Value = serde_json::from_str(include_str!("defaults.json")).unwrap();
+        let settings = Settings {
+            values: Arc::new(HashMap::new()),
+            defaults: Arc::new(defaults),
+        };
+        assert!(settings.allowed_app("parallax"));
+        assert_eq!(
+            settings.origin_app("https://parallax.asodya.com").as_deref(),
+            Some("parallax")
+        );
+        let catalog = catalog_apps();
+        assert!(
+            catalog
+                .iter()
+                .any(|(app_id, display)| app_id == "parallax" && display == "Parallax")
+        );
     }
 }

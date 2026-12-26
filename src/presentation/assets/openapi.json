@@ -16817,6 +16817,19 @@
         ],
         "type": "object"
       },
+      "CreateSupportInternalNoteRequestModel": {
+        "properties": {
+          "body": {
+            "maxLength": 8000,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "body"
+        ],
+        "type": "object"
+      },
       "CreateSupportTicketRequestModel": {
         "properties": {
           "attachment_reference": {
@@ -16835,6 +16848,40 @@
             "maxLength": 8000,
             "minLength": 1,
             "type": "string"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "enum": [
+                  "bug",
+                  "account",
+                  "feature",
+                  "general"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": "general"
+          },
+          "priority": {
+            "anyOf": [
+              {
+                "enum": [
+                  "low",
+                  "normal",
+                  "high",
+                  "urgent"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": "normal"
           },
           "source_app": {
             "maxLength": 64,
@@ -23925,6 +23972,59 @@
         ],
         "type": "object"
       },
+      "SupportErrorEnvelope": {
+        "properties": {
+          "data": {
+            "type": "null"
+          },
+          "message": {
+            "$ref": "#/components/schemas/SupportOption2Message"
+          }
+        },
+        "required": [
+          "message",
+          "data"
+        ],
+        "type": "object"
+      },
+      "SupportInternalNoteEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/SupportInternalNoteModel"
+          },
+          "message": {
+            "$ref": "#/components/schemas/SupportOption2Message"
+          }
+        },
+        "required": [
+          "message",
+          "data"
+        ],
+        "type": "object"
+      },
+      "SupportInternalNoteModel": {
+        "properties": {
+          "author_user_uuid_id": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "author_user_uuid_id",
+          "body",
+          "created_at"
+        ],
+        "type": "object"
+      },
       "SupportMessageModel": {
         "properties": {
           "attachment_reference": {
@@ -23963,11 +24063,44 @@
         ],
         "type": "object"
       },
+      "SupportOption2Message": {
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "details": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "text"
+        ],
+        "type": "object"
+      },
       "SupportTicketDocumentModel": {
         "properties": {
           "extra": {
             "additionalProperties": true,
             "type": "object"
+          },
+          "internal_notes": {
+            "description": "Administrator-only private staff notes. Strictly stripped from non-admin reads.",
+            "items": {
+              "$ref": "#/components/schemas/SupportInternalNoteModel"
+            },
+            "type": "array"
           },
           "messages": {
             "items": {
@@ -23995,8 +24128,44 @@
         ],
         "type": "object"
       },
+      "SupportTicketEnvelope": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/SupportTicketIndexModel"
+          },
+          "message": {
+            "$ref": "#/components/schemas/SupportOption2Message"
+          }
+        },
+        "required": [
+          "message",
+          "data"
+        ],
+        "type": "object"
+      },
       "SupportTicketIndexModel": {
         "properties": {
+          "assigned_admin_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "category": {
+            "default": "general",
+            "enum": [
+              "bug",
+              "account",
+              "feature",
+              "general"
+            ],
+            "type": "string"
+          },
           "created_at": {
             "anyOf": [
               {
@@ -24010,6 +24179,27 @@
           },
           "id": {
             "type": "string"
+          },
+          "priority": {
+            "default": "normal",
+            "enum": [
+              "low",
+              "normal",
+              "high",
+              "urgent"
+            ],
+            "type": "string"
+          },
+          "resolved_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
           },
           "source_app": {
             "type": "string"
@@ -24030,6 +24220,9 @@
             "default": null
           },
           "user_id": {
+            "type": "string"
+          },
+          "user_uuid_id": {
             "type": "string"
           }
         },
@@ -27497,6 +27690,58 @@
           "element_id",
           "element_label",
           "element_path"
+        ],
+        "type": "object"
+      },
+      "UpdateSupportTicketMetadataRequestModel": {
+        "properties": {
+          "assigned_admin_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "category": {
+            "enum": [
+              "bug",
+              "account",
+              "feature",
+              "general"
+            ],
+            "type": "string"
+          },
+          "priority": {
+            "enum": [
+              "low",
+              "normal",
+              "high",
+              "urgent"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "UpdateSupportTicketStatusRequestModel": {
+        "properties": {
+          "status": {
+            "enum": [
+              "open",
+              "pending",
+              "resolved",
+              "closed"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
         ],
         "type": "object"
       },
@@ -76210,6 +76455,134 @@
         "x-source": "api_for_apps/src/presentation/support_routes.rs"
       }
     },
+    "/apps/support/v1/attachments/{attachment_ref}": {
+      "get": {
+        "description": "Download a support ticket attachment. This operation belongs to gateway. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie.\n\nStreams attachment bytes from isolated FSM support storage using SUPPORT_FSM_APP_KEY. The caller must own a support ticket whose messages reference attachment_ref or hold administrator access (access_level 1). Active media types are downgraded to application/octet-stream, Content-Disposition is forced to attachment, and X-Content-Type-Options is set to nosniff. Error responses use the Rule 28 Option 2 envelope.",
+        "operationId": "gateway_get__apps_support_v1_attachments__attachment_ref_",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "attachment_ref",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Attachment bytes streamed from isolated FSM support storage.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Private non-cacheable directive.",
+                "schema": {
+                  "example": "private, no-store",
+                  "type": "string"
+                }
+              },
+              "Content-Disposition": {
+                "description": "Forced attachment disposition with sanitized filename.",
+                "schema": {
+                  "example": "attachment; filename=\"note.txt\"",
+                  "type": "string"
+                }
+              },
+              "Content-Type": {
+                "description": "Sanitized media type; active scriptable types are served as application/octet-stream.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Content-Type-Options": {
+                "description": "Always nosniff.",
+                "schema": {
+                  "example": "nosniff",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            },
+            "description": "Authentication required or caller does not own a ticket referencing this attachment."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            },
+            "description": "Attachment not found in storage."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            },
+            "description": "Invalid attachment reference."
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            },
+            "description": "Attachment storage upstream failed."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            },
+            "description": "Attachment storage is not configured."
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "Download a support ticket attachment",
+        "tags": [
+          "gateway"
+        ],
+        "x-access-level": "session",
+        "x-codeSamples": [
+          {
+            "label": "cURL",
+            "lang": "Shell",
+            "source": "curl --request GET 'https://api.asodya.com/apps/support/v1/attachments/{attachment_ref}' \\\n  --cookie \"sid=<session>\""
+          }
+        ],
+        "x-source": "api_for_apps/src/presentation/support_routes.rs"
+      }
+    },
     "/apps/support/v1/tickets": {
       "get": {
         "description": "List the caller's support tickets. This operation belongs to gateway. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nLists the authenticated caller's tickets (every user's, if the caller is an admin), optionally filtered by source_app and status. Filtering, ordering by latest activity and pagination run in the database: limit defaults to 50 (maximum 100) and offset to 0 (maximum 10000). Out-of-range pagination returns 422.",
@@ -76378,7 +76751,7 @@
     },
     "/apps/support/v1/tickets/{ticket_id}": {
       "get": {
-        "description": "Get a support ticket with its full thread. This operation belongs to gateway. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.",
+        "description": "Get a support ticket with its full thread. This operation belongs to gateway. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Returns ticket metadata (category, priority, assigned_admin_id, resolved_at) and messages. The internal_notes array is returned only to administrators (access_level 1) and is strictly stripped from non-admin responses.",
         "operationId": "gateway_get__apps_support_v1_tickets__ticket_id_",
         "parameters": [
           {
@@ -76426,6 +76799,212 @@
           }
         ],
         "x-python-baseline-source": "api_for_apps/src/presentation/routes/support_route.py:228",
+        "x-source": "api_for_apps/src/presentation/support_routes.rs"
+      },
+      "patch": {
+        "description": "Update support ticket metadata. This operation belongs to gateway. Send requests through the Asodya gateway at the path shown here. Administrator session access (access_level 1) is required, with the csrf cookie and matching X-CSRF-Token header.\n\nUpdates selected metadata fields on a support ticket and returns a Rule 28 Option 2 envelope. Accepted fields are category (bug, account, feature, general), priority (low, normal, high, urgent), and assigned_admin_id (string up to 64 characters, or null to unassign). Omitted fields remain unchanged. At least one accepted field is required.",
+        "operationId": "gateway_patch__apps_support_v1_tickets__ticket_id_",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ticket_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Required for cookie sessions; must equal the csrf cookie.",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "assigned_admin_id": "admin-uuid-1",
+                "category": "bug",
+                "priority": "high"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/UpdateSupportTicketMetadataRequestModel"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportTicketEnvelope"
+                }
+              }
+            },
+            "description": "Support ticket metadata updated."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            },
+            "description": "Administrator session or CSRF validation failed."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            },
+            "description": "Support ticket not found."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            },
+            "description": "Invalid metadata update payload."
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "Update support ticket metadata (Admin only)",
+        "tags": [
+          "gateway"
+        ],
+        "x-access-level": "administrator",
+        "x-codeSamples": [
+          {
+            "label": "cURL",
+            "lang": "Shell",
+            "source": "curl --request PATCH 'https://api.asodya.com/apps/support/v1/tickets/{ticket_id}' --header 'Content-Type: application/json' --cookie 'sid=<session>; csrf=<csrf>' --header 'X-CSRF-Token: <csrf>' --data '{\"category\": \"bug\", \"priority\": \"high\", \"assigned_admin_id\": \"admin-uuid-1\"}'"
+          }
+        ],
+        "x-source": "api_for_apps/src/presentation/support_routes.rs"
+      }
+    },
+    "/apps/support/v1/tickets/{ticket_id}/internal-notes": {
+      "post": {
+        "description": "Add an administrator internal note to a support ticket. This operation belongs to gateway. Send requests through the Asodya gateway at the path shown here. Administrator session access (access_level 1) is required, with the csrf cookie and matching X-CSRF-Token header.\n\nAppends a private staff note to the CouchDB support_tickets document internal_notes array and returns a Rule 28 Option 2 envelope. Internal notes are returned only to administrators on GET /apps/support/v1/tickets/{ticket_id} and are strictly stripped from non-admin reads.",
+        "operationId": "gateway_post__apps_support_v1_tickets__ticket_id__internal_notes",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ticket_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Required for cookie sessions; must equal the csrf cookie.",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "body": "Escalated to infrastructure review."
+              },
+              "schema": {
+                "$ref": "#/components/schemas/CreateSupportInternalNoteRequestModel"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportInternalNoteEnvelope"
+                }
+              }
+            },
+            "description": "Internal note created."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            },
+            "description": "Administrator session or CSRF validation failed."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            },
+            "description": "Support ticket not found."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            },
+            "description": "Invalid internal note payload."
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal note could not be stored."
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "Add an administrator internal note to a support ticket",
+        "tags": [
+          "gateway"
+        ],
+        "x-access-level": "administrator",
+        "x-codeSamples": [
+          {
+            "label": "cURL",
+            "lang": "Shell",
+            "source": "curl --request POST 'https://api.asodya.com/apps/support/v1/tickets/{ticket_id}/internal-notes' --header 'Content-Type: application/json' --cookie 'sid=<session>; csrf=<csrf>' --header 'X-CSRF-Token: <csrf>' --data '{\"body\": \"Escalated to infrastructure review.\"}'"
+          }
+        ],
         "x-source": "api_for_apps/src/presentation/support_routes.rs"
       }
     },
@@ -76634,6 +77213,104 @@
           }
         ],
         "x-python-baseline-source": "api_for_apps/src/presentation/routes/support_route.py:308",
+        "x-source": "api_for_apps/src/presentation/support_routes.rs"
+      }
+    },
+    "/apps/support/v1/tickets/{ticket_id}/status": {
+      "patch": {
+        "description": "Update a support ticket status. This operation belongs to gateway. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie with the csrf cookie and matching X-CSRF-Token header.\n\nReturns a Rule 28 Option 2 envelope. Administrators (access_level 1) may transition between open, pending, resolved, and closed. Setting resolved records resolved_at; setting open or pending clears resolved_at; setting closed preserves resolved_at. Ticket owners may only transition their own ticket to closed or open (reopen). Non-owners receive 404. Transitions to resolved or closed emit a best-effort non-blocking lifecycle event to reports.",
+        "operationId": "gateway_patch__apps_support_v1_tickets__ticket_id__status",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ticket_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Required for cookie sessions; must equal the csrf cookie.",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "status": "resolved"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/UpdateSupportTicketStatusRequestModel"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportTicketEnvelope"
+                }
+              }
+            },
+            "description": "Support ticket status updated."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            },
+            "description": "Authentication, CSRF, or role transition rule failed."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            },
+            "description": "Support ticket not found or not owned by caller."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportErrorEnvelope"
+                }
+              }
+            },
+            "description": "Invalid status value."
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "Update a support ticket status",
+        "tags": [
+          "gateway"
+        ],
+        "x-access-level": "session",
+        "x-codeSamples": [
+          {
+            "label": "cURL",
+            "lang": "Shell",
+            "source": "curl --request PATCH 'https://api.asodya.com/apps/support/v1/tickets/{ticket_id}/status' --header 'Content-Type: application/json' --cookie 'sid=<session>; csrf=<csrf>' --header 'X-CSRF-Token: <csrf>' --data '{\"status\": \"resolved\"}'"
+          }
+        ],
         "x-source": "api_for_apps/src/presentation/support_routes.rs"
       }
     },

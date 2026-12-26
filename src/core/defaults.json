@@ -216,6 +216,8 @@
     "domain": {
       "GET": [
         "/landing",
+        "/landing/catalog-snapshot",
+        "/landing/commits-over-time",
         "/projects",
         "/projects/*",
         "/search*",

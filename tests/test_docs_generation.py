@@ -1511,4 +1511,40 @@ class CortexRemoteChatBindingDocsTests(unittest.TestCase):
   for field in ('command_id','turn_id','child_running','child_complete','elapsed_ms','expected_ms','notice_number'):
    self.assertIn(field,events['post']['description'])
 
+
+class TasksDocsDiscoveryTests(unittest.TestCase):
+ def test_grouped_tasks_api_routes_and_schemas_generate_cleanly(self):
+  with tempfile.TemporaryDirectory(prefix='tasks-doc-test-') as tmp:
+   root=pathlib.Path(tmp)
+   (root/'scripts').mkdir()
+   (root/'src/core').mkdir(parents=True)
+   (root/'src/presentation/assets').mkdir(parents=True)
+   shutil.copy(ROOT/'scripts/generate_docs.py',root/'scripts/generate_docs.py')
+   shutil.copy(ROOT/'Cargo.toml',root/'Cargo.toml')
+   for f in ['defaults.json','apps.json']:shutil.copy(ROOT/'src/core'/f,root/'src/core'/f)
+   shutil.copy(ROOT/'src/presentation/assets/gateway_contracts.json',root/'src/presentation/assets/gateway_contracts.json')
+   tasks_api=root/'tasks/tasks_api/src/presentation/api'
+   tasks_api.mkdir(parents=True)
+   (tasks_api/'tasks.rs').write_text('pub struct CreateTaskRequest { pub title: String }\npub async fn create_task(Json(b): Json<CreateTaskRequest>) -> Result<(), ()> { Ok(()) }\n')
+   (tasks_api/'mod.rs').write_text('''pub fn router(state: Arc<AppState>) -> Router {
+    Router::new()
+        .route("/health", get(system::health))
+        .route("/ready", get(system::ready))
+        .route("/version", get(system::version))
+        .route("/logs/stream", get(logs::stream))
+        .route("/public/tasks/{public_share_id}", get(tasks::get_public_task))
+        .route("/workspaces/{workspace_id}/tasks", post(tasks::create_task))
+}
+''')
+   res=subprocess.run(['python3',str(root/'scripts/generate_docs.py'),'--workspace',str(root),'--path-prefix','/apps/tasks/v1'],capture_output=True,text=True)
+   self.assertEqual(res.returncode,0,res.stderr)
+   spec=json.loads((root/'src/presentation/assets/openapi.json').read_text())
+   paths=spec['paths']
+   self.assertEqual(paths['/apps/tasks/v1/version']['get']['security'],[])
+   self.assertEqual(paths['/apps/tasks/v1/public/tasks/{public_share_id}']['get']['security'],[])
+   self.assertEqual(paths['/apps/tasks/v1/logs/stream']['get']['x-access-level'],'administrator')
+   self.assertEqual(paths['/apps/tasks/v1/workspaces/{workspace_id}/tasks']['post']['x-access-level'],'session')
+   self.assertEqual(spec['components']['schemas']['TasksVersionData']['properties']['app_id']['const'],'tasks')
+
+
 if __name__=='__main__':unittest.main()

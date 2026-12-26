@@ -14,3 +14,5 @@ pub mod platform_rules;
 pub mod waitlist;
 
 pub mod instant_visitors;
+
+pub mod profile;

@@ -7,6 +7,7 @@ mod instant_visitors;
 pub mod logs;
 pub mod plans;
 pub mod platform_rules;
+pub mod profile;
 pub(crate) mod release_downloads;
 pub mod support_routes;
 pub mod telemetry;
@@ -160,6 +161,10 @@ fn allowed_origin(s: &State, origin: &str) -> bool {
             | "https://reports.asodya.com"
             | "https://annotations.asodya.com"
             | "https://tasks.asodya.com"
+            | "https://supports.asodya.com"
+            | "https://profile.asodya.com"
+            | "https://admin.asodya.com"
+            | "https://oryzelo.asodya.com"
             | "https://wilson.asodya.com"
             | "https://wilsonborba.asodya.com"
             | "https://asodya.com"
@@ -216,7 +221,11 @@ async fn handle(
 ) -> Response {
     if matches!(
         path,
-        "/user/info/v1" | "/user/info/v1/all/" | "/user/info/v1/fields/"
+        "/user/info/v1"
+            | "/user/info/v1/all/"
+            | "/user/info/v1/fields/"
+            | "/user/profile/v1"
+            | "/user/avatar/v1"
     ) {
         let target = if path.ends_with('/') {
             path.trim_end_matches('/').to_owned()
@@ -229,6 +238,9 @@ async fn handle(
             target
         };
         return (StatusCode::TEMPORARY_REDIRECT, [("location", target)]).into_response();
+    }
+    if profile::route(path) {
+        return profile::handle(s, m, path, h, b).await;
     }
     if plans::route(path) {
         return plans::handle(s, m, path, q, h, b).await;

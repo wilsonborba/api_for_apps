@@ -20,6 +20,7 @@
   "FSM_APP_NAME": "api_for_apps",
   "FSM_APP_KEY": null,
   "SUPPORT_FSM_APP_KEY": null,
+  "PROFILE_FSM_APP_KEY": null,
   "CACHE_AUTH_PREFIX": "exchange_auth_app",
   "EXCHANGE_ARTIFACT_PREFIX": "exchange_artifact",
   "OAUTH_STATE_PREFIX": "oauth_state",
@@ -64,7 +65,11 @@
     "cortex",
     "asodya-domain",
     "reports",
-    "tasks"
+    "tasks",
+    "supports",
+    "profile",
+    "admin",
+    "oryzelo"
   ],
   "APP_EXCHANGE_ORIGINS": {
     "certifications": [
@@ -113,6 +118,18 @@
       "http://localhost:8114",
       "http://127.0.0.1:8114",
       "https://tasks.asodya.com"
+    ],
+    "supports": [
+      "https://supports.asodya.com"
+    ],
+    "profile": [
+      "https://profile.asodya.com"
+    ],
+    "admin": [
+      "https://admin.asodya.com"
+    ],
+    "oryzelo": [
+      "https://oryzelo.asodya.com"
     ]
   },
   "CORTEX_WEB_LOCAL_ORIGIN": "",

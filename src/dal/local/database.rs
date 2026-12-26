@@ -122,6 +122,23 @@ impl Database {
             }
         }
     }
+    /// All ticket IDs owned by one user, used to authorize attachment downloads.
+    pub async fn support_ticket_ids_for_user(&self, user: &str) -> Result<Vec<String>> {
+        match self {
+            Self::Pg(p) => Ok(sqlx::query_scalar::<_, String>(
+                "SELECT id::text FROM defaultdb_support_ticket WHERE user_id = $1",
+            )
+            .bind(user)
+            .fetch_all(p)
+            .await?),
+            Self::Sqlite(p) => Ok(sqlx::query_scalar::<_, String>(
+                "SELECT id FROM defaultdb_support_ticket WHERE user_id = $1",
+            )
+            .bind(user)
+            .fetch_all(p)
+            .await?),
+        }
+    }
     pub async fn find(&self, table: &str, key: &str, v: &Value) -> Result<Option<Value>> {
         let valid = matches!(
             (table, key),
@@ -339,11 +356,15 @@ fn sqlite_row(table: &str, r: &sqlx::sqlite::SqliteRow) -> Value {
     for c in r.columns() {
         let k = c.name();
         let v = if k == "is_active" {
-            r.try_get::<i64, _>(k)
+            r.try_get::<Option<i64>, _>(k)
+                .ok()
+                .flatten()
                 .map(|x| json!(x != 0))
                 .unwrap_or(Value::Null)
         } else if matches!(k, "id" | "access_level") && table == "defaultdb_user" {
-            r.try_get::<i64, _>(k)
+            r.try_get::<Option<i64>, _>(k)
+                .ok()
+                .flatten()
                 .map(Value::from)
                 .unwrap_or(Value::Null)
         } else {

@@ -10,15 +10,13 @@ async fn main() -> anyhow::Result<()> {
     let state = domain::State::new(settings.clone(), logs).await?;
     if matches!(
         std::env::args().nth(1).as_deref(),
-        Some("sync-log-apps" | "sync-telemetry-apps")
+        Some("sync-log-apps" | "sync-telemetry-apps" | "sync-catalog-apps")
     ) {
-        let mut apps = dal::remote::log_source::registered_apps();
-        if std::env::args().nth(1).as_deref() == Some("sync-telemetry-apps") {
-            apps.extend([
-                ("auth_apps".into(), "Asodya Authentication".into()),
-                ("oryzaelo".into(), "Oryza-elo Cloud".into()),
-            ]);
-        }
+        let apps = if std::env::args().nth(1).as_deref() == Some("sync-log-apps") {
+            dal::remote::log_source::registered_apps()
+        } else {
+            core::settings::catalog_apps()
+        };
         state.db.sync_log_apps(&apps).await?;
         println!("Registered app catalog synchronized. Existing inactive apps stay inactive.");
         return Ok(());

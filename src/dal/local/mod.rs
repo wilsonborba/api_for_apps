@@ -9,6 +9,8 @@ pub mod telemetry;
 
 pub mod plans;
 
+pub mod platform_rules;
+
 pub mod waitlist;
 
 pub mod instant_visitors;

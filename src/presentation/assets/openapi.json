@@ -776,6 +776,21 @@
         ],
         "type": "object"
       },
+      "AnnotationsErrorEnvelope": {
+        "properties": {
+          "data": {
+            "type": "null"
+          },
+          "message": {
+            "$ref": "#/components/schemas/AnnotationsOption2Message"
+          }
+        },
+        "required": [
+          "message",
+          "data"
+        ],
+        "type": "object"
+      },
       "AnnotationsFailedReportDeletion": {
         "properties": {
           "error": {
@@ -836,6 +851,32 @@
         "required": [
           "expected_revision",
           "item"
+        ],
+        "type": "object"
+      },
+      "AnnotationsOption2Message": {
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "details": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "text"
         ],
         "type": "object"
       },
@@ -1111,6 +1152,413 @@
         ],
         "type": "object"
       },
+      "AnnotationsTaskAiExtractRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "draft_kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": "simple_tasks"
+          },
+          "selection_text": {
+            "maxLength": 20000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "source_note_id": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "selection_text"
+        ],
+        "type": "object"
+      },
+      "AnnotationsTaskDraftApplyData": {
+        "additionalProperties": true,
+        "properties": {
+          "created_tasks": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "draft": {
+            "$ref": "#/components/schemas/AnnotationsTaskDraftSummary"
+          },
+          "external_links": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "draft",
+          "created_tasks"
+        ],
+        "type": "object"
+      },
+      "AnnotationsTaskDraftApplyRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "list_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "selected_indices": {
+            "anyOf": [
+              {
+                "items": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "workspace_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "AnnotationsTaskDraftDetail": {
+        "additionalProperties": true,
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "draft_kind": {
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AnnotationsTaskDraftItem"
+            },
+            "type": "array"
+          },
+          "model_id": {
+            "type": "string"
+          },
+          "owner_app_id": {
+            "type": "string"
+          },
+          "schema_name": {
+            "type": "string"
+          },
+          "schema_version": {
+            "type": "integer"
+          },
+          "source_excerpt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source_note_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "enum": [
+              "pending_review",
+              "applied",
+              "discarded",
+              "expired"
+            ],
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "user_uuid_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "owner_app_id",
+          "user_uuid_id",
+          "status",
+          "draft_kind",
+          "model_id",
+          "items"
+        ],
+        "type": "object"
+      },
+      "AnnotationsTaskDraftItem": {
+        "additionalProperties": false,
+        "properties": {
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "is_important": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "priority": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source_excerpt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "suggested_due_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "suggested_start_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "type": "object"
+      },
+      "AnnotationsTaskDraftListData": {
+        "additionalProperties": true,
+        "properties": {
+          "drafts": {
+            "items": {
+              "$ref": "#/components/schemas/AnnotationsTaskDraftSummary"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "drafts"
+        ],
+        "type": "object"
+      },
+      "AnnotationsTaskDraftSingleData": {
+        "additionalProperties": true,
+        "properties": {
+          "draft": {
+            "$ref": "#/components/schemas/AnnotationsTaskDraftDetail"
+          }
+        },
+        "required": [
+          "draft"
+        ],
+        "type": "object"
+      },
+      "AnnotationsTaskDraftSummary": {
+        "additionalProperties": true,
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "owner_app_id": {
+            "type": "string"
+          },
+          "schema_name": {
+            "type": "string"
+          },
+          "schema_version": {
+            "type": "integer"
+          },
+          "source_note_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "enum": [
+              "pending_review",
+              "applied",
+              "discarded",
+              "expired"
+            ],
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "user_uuid_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "owner_app_id",
+          "user_uuid_id",
+          "status"
+        ],
+        "type": "object"
+      },
+      "AnnotationsTaskDraftUpdateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "draft_kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "items": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/AnnotationsTaskDraftItem"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "model_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source_excerpt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object"
+      },
       "AnnotationsTranslation": {
         "additionalProperties": false,
         "properties": {
@@ -1142,6 +1590,28 @@
           "language",
           "title",
           "body"
+        ],
+        "type": "object"
+      },
+      "AnnotationsVersionData": {
+        "properties": {
+          "app_id": {
+            "const": "annotations",
+            "type": "string"
+          },
+          "deployed_at": {
+            "description": "Deployment timestamp formatted in ICT (UTC+07:00).",
+            "format": "date-time",
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "app_id",
+          "version",
+          "deployed_at"
         ],
         "type": "object"
       },
@@ -18308,6 +18778,120 @@
         ],
         "type": "object"
       },
+      "DomainAvailabilityMetric": {
+        "properties": {
+          "availability": {
+            "enum": [
+              "available",
+              "unavailable"
+            ],
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "value",
+          "availability"
+        ],
+        "type": "object"
+      },
+      "DomainCatalogSnapshotData": {
+        "properties": {
+          "availability": {
+            "enum": [
+              "available",
+              "unavailable"
+            ],
+            "type": "string"
+          },
+          "categories_distribution": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object"
+          },
+          "languages_distribution": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object"
+          },
+          "observed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "project_languages": {
+            "items": {
+              "$ref": "#/components/schemas/DomainProjectLanguageSnapshot"
+            },
+            "type": "array"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/DomainSnapshotRow"
+            },
+            "type": "array"
+          },
+          "schema_version": {
+            "const": "domain_catalog_snapshot_v1",
+            "type": "string"
+          },
+          "stale": {
+            "type": "boolean"
+          },
+          "summary": {
+            "properties": {
+              "open_issues": {
+                "$ref": "#/components/schemas/DomainAvailabilityMetric"
+              },
+              "projects_by_status": {
+                "$ref": "#/components/schemas/DomainProjectsByStatus"
+              },
+              "repository_stars": {
+                "$ref": "#/components/schemas/DomainAvailabilityMetric"
+              },
+              "total_projects": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "total_projects",
+              "projects_by_status",
+              "repository_stars",
+              "open_issues"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "schema_version",
+          "availability",
+          "observed_at",
+          "stale",
+          "summary",
+          "categories_distribution",
+          "languages_distribution",
+          "project_languages",
+          "rows"
+        ],
+        "type": "object"
+      },
       "DomainCategory": {
         "properties": {
           "category": {
@@ -18361,6 +18945,89 @@
         },
         "required": [
           "name"
+        ],
+        "type": "object"
+      },
+      "DomainCommitsOverTimeData": {
+        "properties": {
+          "availability": {
+            "enum": [
+              "available",
+              "unavailable"
+            ],
+            "type": "string"
+          },
+          "daily_commits": {
+            "items": {
+              "$ref": "#/components/schemas/DomainSnapshotRow"
+            },
+            "type": "array"
+          },
+          "days_with_commits": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "monthly_activity": {
+            "$ref": "#/components/schemas/DomainMonthlyActivity"
+          },
+          "observed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "period_end_exclusive": {
+            "format": "date",
+            "type": "string"
+          },
+          "period_start": {
+            "format": "date",
+            "type": "string"
+          },
+          "schema_version": {
+            "const": "domain_homepage_commits_over_time_v1",
+            "type": "string"
+          },
+          "stale": {
+            "type": "boolean"
+          },
+          "total_commits": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "window_days": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "schema_version",
+          "availability",
+          "period_start",
+          "period_end_exclusive",
+          "window_days",
+          "total_commits",
+          "days_with_commits",
+          "daily_commits",
+          "monthly_activity",
+          "observed_at",
+          "stale"
         ],
         "type": "object"
       },
@@ -18427,6 +19094,267 @@
         ],
         "type": "object"
       },
+      "DomainLandingData": {
+        "properties": {
+          "activity_trend": {
+            "items": {
+              "properties": {
+                "period": {
+                  "type": "string"
+                },
+                "value": {
+                  "anyOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "period",
+                "value"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "categories_distribution": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object"
+          },
+          "ecosystem_summary": {
+            "properties": {
+              "protected_files_count": {
+                "type": "integer"
+              },
+              "total_categories": {
+                "type": "integer"
+              },
+              "total_commits": {
+                "type": "integer"
+              },
+              "total_contributors": {
+                "type": "integer"
+              },
+              "total_issues": {
+                "type": "integer"
+              },
+              "total_stars": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "total_stars",
+              "total_issues",
+              "total_contributors",
+              "total_commits",
+              "protected_files_count",
+              "total_categories"
+            ],
+            "type": "object"
+          },
+          "featured_projects": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "historical_time_series": {
+            "properties": {
+              "active_contributors": {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "commits": {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "loc_growth": {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "telemetry_requests": {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "commits",
+              "loc_growth",
+              "telemetry_requests",
+              "active_contributors"
+            ],
+            "type": "object"
+          },
+          "homepage_commit_activity": {
+            "properties": {
+              "availability": {
+                "enum": [
+                  "available",
+                  "unavailable"
+                ],
+                "type": "string"
+              },
+              "days_with_commits": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "observed_at": {
+                "anyOf": [
+                  {
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "period_end_exclusive": {
+                "anyOf": [
+                  {
+                    "format": "date",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "period_start": {
+                "anyOf": [
+                  {
+                    "format": "date",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "schema_version": {
+                "const": "domain_homepage_commit_activity_v1",
+                "type": "string"
+              },
+              "total_commits": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "window_days": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "schema_version",
+              "availability",
+              "period_start",
+              "period_end_exclusive",
+              "window_days",
+              "total_commits",
+              "days_with_commits",
+              "observed_at"
+            ],
+            "type": "object"
+          },
+          "languages_distribution": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object"
+          },
+          "monthly_activity": {
+            "$ref": "#/components/schemas/DomainMonthlyActivity"
+          },
+          "observed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "projects_by_status": {
+            "$ref": "#/components/schemas/DomainProjectsByStatus"
+          },
+          "stale": {
+            "type": "boolean"
+          },
+          "timeline_milestones": {
+            "items": {
+              "properties": {
+                "description": {
+                  "type": "string"
+                },
+                "period": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "period",
+                "title",
+                "description"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "total_projects": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total_projects",
+          "projects_by_status",
+          "featured_projects",
+          "categories_distribution",
+          "languages_distribution",
+          "timeline_milestones",
+          "activity_trend",
+          "historical_time_series",
+          "monthly_activity",
+          "homepage_commit_activity",
+          "ecosystem_summary",
+          "observed_at",
+          "stale"
+        ],
+        "type": "object"
+      },
       "DomainLanguageBytes": {
         "properties": {
           "bytes": {
@@ -18464,6 +19392,178 @@
         "required": [
           "link_type",
           "url"
+        ],
+        "type": "object"
+      },
+      "DomainMonthlyActivity": {
+        "properties": {
+          "eligible_scope": {
+            "properties": {
+              "fingerprint_sha256": {
+                "type": "string"
+              },
+              "identity": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string"
+              },
+              "project_count": {
+                "type": "integer"
+              },
+              "projects": {
+                "items": {
+                  "properties": {
+                    "github_repo": {
+                      "type": "string"
+                    },
+                    "slug": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "slug",
+                    "github_repo"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "kind",
+              "identity",
+              "projects",
+              "project_count",
+              "fingerprint_sha256"
+            ],
+            "type": "object"
+          },
+          "period_window": {
+            "properties": {
+              "from": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "through": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "from",
+              "through"
+            ],
+            "type": "object"
+          },
+          "schema_version": {
+            "const": "domain_monthly_activity_v1",
+            "type": "string"
+          },
+          "series": {
+            "items": {
+              "properties": {
+                "group_key": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "metric": {
+                  "type": "string"
+                },
+                "unit": {
+                  "type": "string"
+                },
+                "values": {
+                  "items": {
+                    "properties": {
+                      "availability": {
+                        "enum": [
+                          "available",
+                          "unavailable"
+                        ],
+                        "type": "string"
+                      },
+                      "period": {
+                        "type": "string"
+                      },
+                      "value": {
+                        "anyOf": [
+                          {
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "period",
+                      "value",
+                      "availability"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "metric",
+                "label",
+                "unit",
+                "group_key",
+                "values"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "schema_version",
+          "period_window",
+          "eligible_scope",
+          "series"
+        ],
+        "type": "object"
+      },
+      "DomainOption2Message": {
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "details": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "text"
         ],
         "type": "object"
       },
@@ -18646,6 +19746,67 @@
         ],
         "type": "object"
       },
+      "DomainProjectsByStatus": {
+        "properties": {
+          "idea": {
+            "type": "integer"
+          },
+          "on_development": {
+            "type": "integer"
+          },
+          "released": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "idea",
+          "on_development",
+          "released"
+        ],
+        "type": "object"
+      },
+      "DomainSnapshotRow": {
+        "properties": {
+          "availability": {
+            "enum": [
+              "available",
+              "unavailable",
+              "empty"
+            ],
+            "type": "string"
+          },
+          "denominator": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "group_key": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "metric": {
+            "type": "string"
+          },
+          "value": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "metric",
+          "group_key",
+          "key",
+          "value",
+          "availability"
+        ],
+        "type": "object"
+      },
       "DomainStatistic": {
         "properties": {
           "name": {
@@ -18658,6 +19819,35 @@
         "required": [
           "name",
           "value"
+        ],
+        "type": "object"
+      },
+      "DomainVersionData": {
+        "properties": {
+          "app_id": {
+            "const": "domain",
+            "type": "string"
+          },
+          "deployed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Deployment timestamp formatted in ICT (UTC+07:00), or null when unset."
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "app_id",
+          "version",
+          "deployed_at"
         ],
         "type": "object"
       },
@@ -36510,7 +37700,7 @@
     },
     "/apps/annotations/v1/tasks/ai-extract": {
       "post": {
-        "description": "POST /tasks/ai-extract. This operation belongs to annotations. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nAnnotations v2 service. Public discovery lives under /public/*; root resource routes (/notes*, /projects*, /files*, /models*, /model_downloads*, /transcriptions*, /content_jobs*, /tasks*, /reports/destination, /instant/{code}/manager, /instant/{code}/visitors) require a signed-in session; /admin/* and /logs/stream require administrator access. Note mutations support study_links and transcription_run_id. Direct trusted LAN calls have no service authentication.",
+        "description": "Extract simple tasks from selected note text using Cortex cortex-t0 and create a synchronized draft in Tasks. This operation belongs to annotations. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nReturns HTTP 201 with a Rule 28 Option 2 envelope containing the created draft.",
         "operationId": "annotations_post__tasks_ai_extract",
         "parameters": [
           {
@@ -36527,33 +37717,118 @@
           "content": {
             "application/json": {
               "schema": {
-                "additionalProperties": true,
-                "type": "object"
+                "$ref": "#/components/schemas/AnnotationsTaskAiExtractRequest"
               }
             }
           },
           "required": true
         },
         "responses": {
-          "200": {
+          "201": {
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AnnotationsTaskDraftSingleData"
+                    },
+                    "message": {
+                      "properties": {
+                        "code": {
+                          "const": "draft_created",
+                          "type": "string"
+                        },
+                        "details": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": true,
+                              "type": "object"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "text": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "text"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "message",
+                    "data"
+                  ],
                   "type": "object"
                 }
               }
             },
-            "description": "Current resource or operation result."
+            "description": "AI task draft created."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnotationsErrorEnvelope"
+                }
+              }
+            },
+            "description": "A signed-in account is required."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnotationsErrorEnvelope"
+                }
+              }
+            },
+            "description": "Complex draft generation is disabled or gateway authorization failed."
           },
           "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnotationsErrorEnvelope"
+                }
+              }
+            },
             "description": "Resource missing, private, unpublished or expired."
           },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnotationsErrorEnvelope"
+                }
+              }
+            },
+            "description": "The request body is larger than allowed."
+          },
           "422": {
-            "description": "Input or registered document schema validation failed."
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnotationsErrorEnvelope"
+                }
+              }
+            },
+            "description": "Input validation or AI extraction failed."
           },
           "503": {
-            "description": "A required storage or adapter service is unavailable."
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnotationsErrorEnvelope"
+                }
+              }
+            },
+            "description": "A required storage, Cortex, or Tasks service is unavailable."
           }
         },
         "security": [
@@ -36570,38 +37845,120 @@
           {
             "label": "cURL",
             "lang": "Shell",
-            "source": "curl --request POST 'https://api.asodya.com/apps/annotations/v1/tasks/ai-extract' \\\n  --cookie \"sid=<session>; csrf=<csrf>\" \\\n  --header \"X-CSRF-Token: <csrf>\" \\\n  --header \"Content-Type: application/json\" \\\n  --data '{}'"
+            "source": "curl --request POST 'https://api.asodya.com/apps/annotations/v1/tasks/ai-extract' \\\n  --cookie \"sid=<session>; csrf=<csrf>\" \\\n  --header \"X-CSRF-Token: <csrf>\" \\\n  --header \"Content-Type: application/json\" \\\n  --data '{\"selection_text\": \"Review architecture notes by Friday\"}'"
           }
         ],
-        "x-source": "annotations/annotations_api/lib/presentation/task_cards.rs:19",
+        "x-source": "annotations/annotations_api/lib/presentation/task_cards.rs:21",
         "x-source-tree-sha256": "c5ac517c97ae13aaf0038b4d96c07b809151f2293bced06fb36e3e91fca67947"
       }
     },
     "/apps/annotations/v1/tasks/drafts": {
       "get": {
-        "description": "GET /tasks/drafts. This operation belongs to annotations. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nAnnotations v2 service. Public discovery lives under /public/*; root resource routes (/notes*, /projects*, /files*, /models*, /model_downloads*, /transcriptions*, /content_jobs*, /tasks*, /reports/destination, /instant/{code}/manager, /instant/{code}/visitors) require a signed-in session; /admin/* and /logs/stream require administrator access. Note mutations support study_links and transcription_run_id. Direct trusted LAN calls have no service authentication.",
+        "description": "List synchronized AI task drafts owned by the signed-in user. This operation belongs to annotations. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie.\n\nReturns a Rule 28 Option 2 envelope containing the matching drafts.",
         "operationId": "annotations_get__tasks_drafts",
-        "parameters": [],
+        "parameters": [
+          {
+            "description": "Optional draft status filter.",
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "enum": [
+                "pending_review",
+                "applied",
+                "discarded",
+                "expired"
+              ],
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AnnotationsTaskDraftListData"
+                    },
+                    "message": {
+                      "properties": {
+                        "code": {
+                          "const": "drafts_listed",
+                          "type": "string"
+                        },
+                        "details": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": true,
+                              "type": "object"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "text": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "text"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "message",
+                    "data"
+                  ],
                   "type": "object"
                 }
               }
             },
-            "description": "Current resource or operation result."
+            "description": "AI task drafts retrieved."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnotationsErrorEnvelope"
+                }
+              }
+            },
+            "description": "A signed-in account is required."
           },
           "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnotationsErrorEnvelope"
+                }
+              }
+            },
             "description": "Resource missing, private, unpublished or expired."
           },
           "422": {
-            "description": "Input or registered document schema validation failed."
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnotationsErrorEnvelope"
+                }
+              }
+            },
+            "description": "Query parameters or validation failed."
           },
           "503": {
-            "description": "A required storage or adapter service is unavailable."
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnotationsErrorEnvelope"
+                }
+              }
+            },
+            "description": "A required storage or Tasks service is unavailable."
           }
         },
         "security": [
@@ -36621,13 +37978,13 @@
             "source": "curl --request GET 'https://api.asodya.com/apps/annotations/v1/tasks/drafts' \\\n  --cookie \"sid=<session>; csrf=<csrf>\""
           }
         ],
-        "x-source": "annotations/annotations_api/lib/presentation/task_cards.rs:20",
+        "x-source": "annotations/annotations_api/lib/presentation/task_cards.rs:22",
         "x-source-tree-sha256": "c5ac517c97ae13aaf0038b4d96c07b809151f2293bced06fb36e3e91fca67947"
       }
     },
     "/apps/annotations/v1/tasks/drafts/{draft_id}": {
       "get": {
-        "description": "GET /tasks/drafts/{draft_id}. This operation belongs to annotations. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nAnnotations v2 service. Public discovery lives under /public/*; root resource routes (/notes*, /projects*, /files*, /models*, /model_downloads*, /transcriptions*, /content_jobs*, /tasks*, /reports/destination, /instant/{code}/manager, /instant/{code}/visitors) require a signed-in session; /admin/* and /logs/stream require administrator access. Note mutations support study_links and transcription_run_id. Direct trusted LAN calls have no service authentication.",
+        "description": "Read one synchronized AI task draft owned by the signed-in user. This operation belongs to annotations. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie.\n\nReturns a Rule 28 Option 2 envelope containing the hydrated draft detail.",
         "operationId": "annotations_get__tasks_drafts__draft_id_",
         "parameters": [
           {
@@ -36644,21 +38001,87 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AnnotationsTaskDraftSingleData"
+                    },
+                    "message": {
+                      "properties": {
+                        "code": {
+                          "const": "draft_retrieved",
+                          "type": "string"
+                        },
+                        "details": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": true,
+                              "type": "object"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "text": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "text"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "message",
+                    "data"
+                  ],
                   "type": "object"
                 }
               }
             },
-            "description": "Current resource or operation result."
+            "description": "AI task draft retrieved."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnotationsErrorEnvelope"
+                }
+              }
+            },
+            "description": "A signed-in account is required."
           },
           "404": {
-            "description": "Resource missing, private, unpublished or expired."
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnotationsErrorEnvelope"
+                }
+              }
+            },
+            "description": "Draft missing, private, unpublished or expired."
           },
           "422": {
-            "description": "Input or registered document schema validation failed."
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnotationsErrorEnvelope"
+                }
+              }
+            },
+            "description": "Input validation failed."
           },
           "503": {
-            "description": "A required storage or adapter service is unavailable."
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnotationsErrorEnvelope"
+                }
+              }
+            },
+            "description": "A required storage or Tasks service is unavailable."
           }
         },
         "security": [
@@ -36678,11 +38101,11 @@
             "source": "curl --request GET 'https://api.asodya.com/apps/annotations/v1/tasks/drafts/{draft_id}' \\\n  --cookie \"sid=<session>; csrf=<csrf>\""
           }
         ],
-        "x-source": "annotations/annotations_api/lib/presentation/task_cards.rs:21",
+        "x-source": "annotations/annotations_api/lib/presentation/task_cards.rs:23",
         "x-source-tree-sha256": "c5ac517c97ae13aaf0038b4d96c07b809151f2293bced06fb36e3e91fca67947"
       },
       "patch": {
-        "description": "PATCH /tasks/drafts/{draft_id}. This operation belongs to annotations. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nAnnotations v2 service. Public discovery lives under /public/*; root resource routes (/notes*, /projects*, /files*, /models*, /model_downloads*, /transcriptions*, /content_jobs*, /tasks*, /reports/destination, /instant/{code}/manager, /instant/{code}/visitors) require a signed-in session; /admin/* and /logs/stream require administrator access. Note mutations support study_links and transcription_run_id. Direct trusted LAN calls have no service authentication.",
+        "description": "Edit a pending synchronized AI task draft owned by the signed-in user. This operation belongs to annotations. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nReturns a Rule 28 Option 2 envelope containing the updated draft.",
         "operationId": "annotations_patch__tasks_drafts__draft_id_",
         "parameters": [
           {
@@ -36707,8 +38130,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "additionalProperties": true,
-                "type": "object"
+                "$ref": "#/components/schemas/AnnotationsTaskDraftUpdateRequest"
               }
             }
           },
@@ -36719,21 +38141,107 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AnnotationsTaskDraftSingleData"
+                    },
+                    "message": {
+                      "properties": {
+                        "code": {
+                          "const": "draft_updated",
+                          "type": "string"
+                        },
+                        "details": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": true,
+                              "type": "object"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "text": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "text"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "message",
+                    "data"
+                  ],
                   "type": "object"
                 }
               }
             },
-            "description": "Current resource or operation result."
+            "description": "AI task draft updated."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnotationsErrorEnvelope"
+                }
+              }
+            },
+            "description": "A signed-in account is required."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnotationsErrorEnvelope"
+                }
+              }
+            },
+            "description": "Complex draft generation is disabled or gateway authorization failed."
           },
           "404": {
-            "description": "Resource missing, private, unpublished or expired."
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnotationsErrorEnvelope"
+                }
+              }
+            },
+            "description": "Draft missing, private, unpublished or expired."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnotationsErrorEnvelope"
+                }
+              }
+            },
+            "description": "The request body is larger than allowed."
           },
           "422": {
-            "description": "Input or registered document schema validation failed."
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnotationsErrorEnvelope"
+                }
+              }
+            },
+            "description": "Input validation failed."
           },
           "503": {
-            "description": "A required storage or adapter service is unavailable."
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnotationsErrorEnvelope"
+                }
+              }
+            },
+            "description": "A required storage or Tasks service is unavailable."
           }
         },
         "security": [
@@ -36750,16 +38258,16 @@
           {
             "label": "cURL",
             "lang": "Shell",
-            "source": "curl --request PATCH 'https://api.asodya.com/apps/annotations/v1/tasks/drafts/{draft_id}' \\\n  --cookie \"sid=<session>; csrf=<csrf>\" \\\n  --header \"X-CSRF-Token: <csrf>\" \\\n  --header \"Content-Type: application/json\" \\\n  --data '{}'"
+            "source": "curl --request PATCH 'https://api.asodya.com/apps/annotations/v1/tasks/drafts/{draft_id}' \\\n  --cookie \"sid=<session>; csrf=<csrf>\" \\\n  --header \"X-CSRF-Token: <csrf>\" \\\n  --header \"Content-Type: application/json\" \\\n  --data '{\"items\": [{\"title\": \"Updated task\"}]}'"
           }
         ],
-        "x-source": "annotations/annotations_api/lib/presentation/task_cards.rs:21",
+        "x-source": "annotations/annotations_api/lib/presentation/task_cards.rs:23",
         "x-source-tree-sha256": "c5ac517c97ae13aaf0038b4d96c07b809151f2293bced06fb36e3e91fca67947"
       }
     },
     "/apps/annotations/v1/tasks/drafts/{draft_id}/apply": {
       "post": {
-        "description": "POST /tasks/drafts/{draft_id}/apply. This operation belongs to annotations. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nAnnotations v2 service. Public discovery lives under /public/*; root resource routes (/notes*, /projects*, /files*, /models*, /model_downloads*, /transcriptions*, /content_jobs*, /tasks*, /reports/destination, /instant/{code}/manager, /instant/{code}/visitors) require a signed-in session; /admin/* and /logs/stream require administrator access. Note mutations support study_links and transcription_run_id. Direct trusted LAN calls have no service authentication.",
+        "description": "Apply all or selected items from a pending AI task draft into real tasks. This operation belongs to annotations. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nReturns a Rule 28 Option 2 envelope containing the updated draft and created tasks.",
         "operationId": "annotations_post__tasks_drafts__draft_id__apply",
         "parameters": [
           {
@@ -36784,33 +38292,108 @@
           "content": {
             "application/json": {
               "schema": {
-                "additionalProperties": true,
-                "type": "object"
+                "$ref": "#/components/schemas/AnnotationsTaskDraftApplyRequest"
               }
             }
           },
-          "required": true
+          "required": false
         },
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AnnotationsTaskDraftApplyData"
+                    },
+                    "message": {
+                      "properties": {
+                        "code": {
+                          "const": "draft_applied",
+                          "type": "string"
+                        },
+                        "details": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": true,
+                              "type": "object"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "text": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "text"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "message",
+                    "data"
+                  ],
                   "type": "object"
                 }
               }
             },
-            "description": "Current resource or operation result."
+            "description": "AI task draft applied."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnotationsErrorEnvelope"
+                }
+              }
+            },
+            "description": "A signed-in account is required."
           },
           "404": {
-            "description": "Resource missing, private, unpublished or expired."
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnotationsErrorEnvelope"
+                }
+              }
+            },
+            "description": "Draft missing, private, unpublished or expired."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnotationsErrorEnvelope"
+                }
+              }
+            },
+            "description": "The request body is larger than allowed."
           },
           "422": {
-            "description": "Input or registered document schema validation failed."
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnotationsErrorEnvelope"
+                }
+              }
+            },
+            "description": "Input validation failed."
           },
           "503": {
-            "description": "A required storage or adapter service is unavailable."
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnotationsErrorEnvelope"
+                }
+              }
+            },
+            "description": "A required storage or Tasks service is unavailable."
           }
         },
         "security": [
@@ -36830,13 +38413,13 @@
             "source": "curl --request POST 'https://api.asodya.com/apps/annotations/v1/tasks/drafts/{draft_id}/apply' \\\n  --cookie \"sid=<session>; csrf=<csrf>\" \\\n  --header \"X-CSRF-Token: <csrf>\" \\\n  --header \"Content-Type: application/json\" \\\n  --data '{}'"
           }
         ],
-        "x-source": "annotations/annotations_api/lib/presentation/task_cards.rs:25",
+        "x-source": "annotations/annotations_api/lib/presentation/task_cards.rs:27",
         "x-source-tree-sha256": "c5ac517c97ae13aaf0038b4d96c07b809151f2293bced06fb36e3e91fca67947"
       }
     },
     "/apps/annotations/v1/tasks/drafts/{draft_id}/discard": {
       "post": {
-        "description": "POST /tasks/drafts/{draft_id}/discard. This operation belongs to annotations. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nAnnotations v2 service. Public discovery lives under /public/*; root resource routes (/notes*, /projects*, /files*, /models*, /model_downloads*, /transcriptions*, /content_jobs*, /tasks*, /reports/destination, /instant/{code}/manager, /instant/{code}/visitors) require a signed-in session; /admin/* and /logs/stream require administrator access. Note mutations support study_links and transcription_run_id. Direct trusted LAN calls have no service authentication.",
+        "description": "Discard a pending AI task draft owned by the signed-in user. This operation belongs to annotations. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nReturns a Rule 28 Option 2 envelope containing the discarded draft.",
         "operationId": "annotations_post__tasks_drafts__draft_id__discard",
         "parameters": [
           {
@@ -36857,37 +38440,92 @@
             }
           }
         ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "additionalProperties": true,
-                "type": "object"
-              }
-            }
-          },
-          "required": true
-        },
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AnnotationsTaskDraftSingleData"
+                    },
+                    "message": {
+                      "properties": {
+                        "code": {
+                          "const": "draft_discarded",
+                          "type": "string"
+                        },
+                        "details": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": true,
+                              "type": "object"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "text": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "text"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "message",
+                    "data"
+                  ],
                   "type": "object"
                 }
               }
             },
-            "description": "Current resource or operation result."
+            "description": "AI task draft discarded."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnotationsErrorEnvelope"
+                }
+              }
+            },
+            "description": "A signed-in account is required."
           },
           "404": {
-            "description": "Resource missing, private, unpublished or expired."
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnotationsErrorEnvelope"
+                }
+              }
+            },
+            "description": "Draft missing, private, unpublished or expired."
           },
           "422": {
-            "description": "Input or registered document schema validation failed."
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnotationsErrorEnvelope"
+                }
+              }
+            },
+            "description": "Input validation failed."
           },
           "503": {
-            "description": "A required storage or adapter service is unavailable."
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnotationsErrorEnvelope"
+                }
+              }
+            },
+            "description": "A required storage or Tasks service is unavailable."
           }
         },
         "security": [
@@ -36904,10 +38542,10 @@
           {
             "label": "cURL",
             "lang": "Shell",
-            "source": "curl --request POST 'https://api.asodya.com/apps/annotations/v1/tasks/drafts/{draft_id}/discard' \\\n  --cookie \"sid=<session>; csrf=<csrf>\" \\\n  --header \"X-CSRF-Token: <csrf>\" \\\n  --header \"Content-Type: application/json\" \\\n  --data '{}'"
+            "source": "curl --request POST 'https://api.asodya.com/apps/annotations/v1/tasks/drafts/{draft_id}/discard' \\\n  --cookie \"sid=<session>; csrf=<csrf>\" \\\n  --header \"X-CSRF-Token: <csrf>\""
           }
         ],
-        "x-source": "annotations/annotations_api/lib/presentation/task_cards.rs:26",
+        "x-source": "annotations/annotations_api/lib/presentation/task_cards.rs:28",
         "x-source-tree-sha256": "c5ac517c97ae13aaf0038b4d96c07b809151f2293bced06fb36e3e91fca67947"
       }
     },
@@ -37653,6 +39291,75 @@
         ],
         "x-source": "annotations_api/lib/presentation/transcriptions.rs:33",
         "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
+      }
+    },
+    "/apps/annotations/v1/version": {
+      "get": {
+        "description": "Read running Annotations API version. This operation belongs to annotations. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nRead-only package version and ICT (UTC+07:00) deployment timestamp without querying the database.",
+        "operationId": "annotations_get__version",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AnnotationsVersionData"
+                    },
+                    "message": {
+                      "properties": {
+                        "code": {
+                          "const": "version_retrieved",
+                          "type": "string"
+                        },
+                        "details": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": true,
+                              "type": "object"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "text": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "text"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "message",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Annotations backend version metadata."
+          }
+        },
+        "security": [],
+        "summary": "Read running Annotations API version",
+        "tags": [
+          "annotations"
+        ],
+        "x-access-level": "public",
+        "x-codeSamples": [
+          {
+            "label": "cURL",
+            "lang": "Shell",
+            "source": "curl --request GET 'https://api.asodya.com/apps/annotations/v1/version'"
+          }
+        ],
+        "x-source": "annotations/annotations_api/lib/presentation/mod.rs:30"
       }
     },
     "/apps/annotations/v1/waitlist": {
@@ -68546,19 +70253,98 @@
     },
     "/apps/domain/v1/landing": {
       "get": {
-        "description": "Get landing. This operation belongs to domain. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.",
+        "description": "Get cached landing data. This operation belongs to domain. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nReturns a Rule 28 Option 2 envelope with Cache-Control and ETag headers and supports conditional If-None-Match revalidation (HTTP 304).",
         "operationId": "domain_get__landing",
-        "parameters": [],
+        "parameters": [
+          {
+            "description": "Optional previously received ETag for conditional revalidation.",
+            "in": "header",
+            "name": "If-None-Match",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MyResponse"
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/DomainLandingData"
+                    },
+                    "message": {
+                      "properties": {
+                        "code": {
+                          "const": "landing_retrieved",
+                          "type": "string"
+                        },
+                        "details": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": true,
+                              "type": "object"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "text": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "text"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "message",
+                    "data"
+                  ],
+                  "type": "object"
                 }
               }
             },
-            "description": "Successful operation."
+            "description": "Landing data retrieved.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Browser cache directive with stale-while-revalidate.",
+                "schema": {
+                  "example": "public, max-age=300, stale-while-revalidate=900",
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "description": "Quoted strong SHA-256 content digest for conditional caching.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Landing data has not changed since the provided ETag.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Browser cache directive with stale-while-revalidate.",
+                "schema": {
+                  "example": "public, max-age=300, stale-while-revalidate=900",
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "description": "Quoted strong SHA-256 content digest.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "403": {
             "description": "Authentication or permission requirement not satisfied."
@@ -68580,8 +70366,244 @@
             "source": "curl --request GET 'https://api.asodya.com/apps/domain/v1/landing'"
           }
         ],
-        "x-source": "domain_api/src/presentation/routes/landing_route.py:10",
+        "x-source": "domain_api/src/presentation/routes/landing_route.py:9",
         "x-source-tree-sha256": "9cfa2249f7af47114743e03c375b5db67bdd30e232680ab87904eb34945801b5"
+      }
+    },
+    "/apps/domain/v1/landing/catalog-snapshot": {
+      "get": {
+        "description": "Get cached homepage catalog snapshot. This operation belongs to domain. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nReturns a Rule 28 Option 2 envelope backed by Redis and last-good fallback with Cache-Control and ETag headers, and supports conditional If-None-Match revalidation (HTTP 304).",
+        "operationId": "domain_get__landing_catalog_snapshot",
+        "parameters": [
+          {
+            "description": "Optional previously received ETag for conditional revalidation.",
+            "in": "header",
+            "name": "If-None-Match",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/DomainCatalogSnapshotData"
+                    },
+                    "message": {
+                      "properties": {
+                        "code": {
+                          "const": "catalog_snapshot_retrieved",
+                          "type": "string"
+                        },
+                        "details": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": true,
+                              "type": "object"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "text": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "text"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "message",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Catalog snapshot retrieved.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Browser cache directive with stale-while-revalidate.",
+                "schema": {
+                  "example": "public, max-age=300, stale-while-revalidate=900",
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "description": "Quoted strong SHA-256 content digest for conditional caching.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Catalog snapshot has not changed since the provided ETag.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Browser cache directive with stale-while-revalidate.",
+                "schema": {
+                  "example": "public, max-age=300, stale-while-revalidate=900",
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "description": "Quoted strong SHA-256 content digest.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authentication or permission requirement not satisfied."
+          },
+          "422": {
+            "description": "Request validation failed."
+          }
+        },
+        "security": [],
+        "summary": "Get catalog snapshot",
+        "tags": [
+          "domain"
+        ],
+        "x-access-level": "public",
+        "x-codeSamples": [
+          {
+            "label": "cURL",
+            "lang": "Shell",
+            "source": "curl --request GET 'https://api.asodya.com/apps/domain/v1/landing/catalog-snapshot'"
+          }
+        ],
+        "x-source": "domain_api/src/presentation/routes/landing_route.py:22"
+      }
+    },
+    "/apps/domain/v1/landing/commits-over-time": {
+      "get": {
+        "description": "Get cached homepage commits over time. This operation belongs to domain. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nReturns a Rule 28 Option 2 envelope backed by Redis and last-good fallback with Cache-Control and ETag headers, and supports conditional If-None-Match revalidation (HTTP 304).",
+        "operationId": "domain_get__landing_commits_over_time",
+        "parameters": [
+          {
+            "description": "Optional previously received ETag for conditional revalidation.",
+            "in": "header",
+            "name": "If-None-Match",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/DomainCommitsOverTimeData"
+                    },
+                    "message": {
+                      "properties": {
+                        "code": {
+                          "const": "commits_over_time_retrieved",
+                          "type": "string"
+                        },
+                        "details": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": true,
+                              "type": "object"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "text": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "text"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "message",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Commits over time retrieved.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Browser cache directive with stale-while-revalidate.",
+                "schema": {
+                  "example": "public, max-age=300, stale-while-revalidate=900",
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "description": "Quoted strong SHA-256 content digest for conditional caching.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Commits over time data has not changed since the provided ETag.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Browser cache directive with stale-while-revalidate.",
+                "schema": {
+                  "example": "public, max-age=300, stale-while-revalidate=900",
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "description": "Quoted strong SHA-256 content digest.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authentication or permission requirement not satisfied."
+          },
+          "422": {
+            "description": "Request validation failed."
+          }
+        },
+        "security": [],
+        "summary": "Get commits over time",
+        "tags": [
+          "domain"
+        ],
+        "x-access-level": "public",
+        "x-codeSamples": [
+          {
+            "label": "cURL",
+            "lang": "Shell",
+            "source": "curl --request GET 'https://api.asodya.com/apps/domain/v1/landing/commits-over-time'"
+          }
+        ],
+        "x-source": "domain_api/src/presentation/routes/landing_route.py:35"
       }
     },
     "/apps/domain/v1/legal/accept": {
@@ -69744,6 +71766,75 @@
         ],
         "x-source": "domain_api/src/presentation/routes/system_route.py:21",
         "x-source-tree-sha256": "9cfa2249f7af47114743e03c375b5db67bdd30e232680ab87904eb34945801b5"
+      }
+    },
+    "/apps/domain/v1/version": {
+      "get": {
+        "description": "Read running Domain API version. This operation belongs to domain. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nRead-only package version and ICT (UTC+07:00) deployment timestamp without querying the database.",
+        "operationId": "domain_get__version",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/DomainVersionData"
+                    },
+                    "message": {
+                      "properties": {
+                        "code": {
+                          "const": "version_retrieved",
+                          "type": "string"
+                        },
+                        "details": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": true,
+                              "type": "object"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "text": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "text"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "message",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Domain backend version metadata."
+          }
+        },
+        "security": [],
+        "summary": "Read running Domain API version",
+        "tags": [
+          "domain"
+        ],
+        "x-access-level": "public",
+        "x-codeSamples": [
+          {
+            "label": "cURL",
+            "lang": "Shell",
+            "source": "curl --request GET 'https://api.asodya.com/apps/domain/v1/version'"
+          }
+        ],
+        "x-source": "domain_api/main.py:65"
       }
     },
     "/apps/reports/v1/": {

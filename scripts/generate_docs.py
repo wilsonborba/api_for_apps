@@ -3035,7 +3035,7 @@ for app,folder in [('gateway','api_for_apps')]+[(app,v['source']) for app,v in r
  elif repo.exists():python_app(app,repo)
  else:gaps.append({'app':app,'gaps':['Source repository not available']})
 rust_reports(a.workspace/'reports')
-rust_annotations(a.workspace/'annotations_api')
+rust_annotations(resolve_app_repo(a.workspace,'annotations','annotations_api'))
 rust_autodroid(a.workspace/'autodroid')
 rust_certifications(a.workspace/'certifications_api')
 rust_tasks(resolve_app_repo(a.workspace,'tasks','tasks_api'))

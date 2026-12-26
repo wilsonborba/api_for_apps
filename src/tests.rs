@@ -12582,3 +12582,323 @@ mod admin_waitlist_users_rules {
         }
     }
 }
+
+#[tokio::test]
+async fn domain_landing_cache_routes_are_public_and_forward_cache_headers() {
+    use axum::{Router, extract::Request as Incoming, response::IntoResponse, routing::any};
+
+    let upstream = Router::new().fallback(any(|req: Incoming| async move {
+        let path = req.uri().path().to_owned();
+        let etag = format!(
+            "\"etag-{}\"",
+            path.trim_start_matches('/').replace('/', "-")
+        );
+        let cache_control = "public, max-age=300, stale-while-revalidate=900";
+        if req
+            .headers()
+            .get("if-none-match")
+            .and_then(|v| v.to_str().ok())
+            == Some(etag.as_str())
+        {
+            return axum::response::Response::builder()
+                .status(StatusCode::NOT_MODIFIED)
+                .header("cache-control", cache_control)
+                .header("etag", &etag)
+                .body(Body::empty())
+                .unwrap();
+        }
+        let x_uuid = req
+            .headers()
+            .get("x-uuid")
+            .and_then(|v| v.to_str().ok())
+            .map(str::to_owned);
+        (
+            StatusCode::OK,
+            [("cache-control", cache_control.to_owned()), ("etag", etag)],
+            axum::Json(json!({
+                "message": { "code": "ok", "text": "Upstream served." },
+                "data": { "path": path, "x_uuid": x_uuid }
+            })),
+        )
+            .into_response()
+    }));
+
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let server = tokio::spawn(async move { axum::serve(listener, upstream).await.unwrap() });
+
+    let mut s = state().await;
+    Arc::make_mut(&mut s.settings.values)
+        .insert("DOMAIN_UPSTREAM".into(), format!("http://{addr}"));
+
+    for suffix in [
+        "/landing",
+        "/landing/catalog-snapshot",
+        "/landing/commits-over-time",
+        "/version",
+    ] {
+        assert!(
+            s.settings
+                .matches("PUBLIC_PROXY_ROUTES", "domain", "GET", suffix),
+            "domain GET {suffix} must match PUBLIC_PROXY_ROUTES"
+        );
+        for method in ["POST", "PUT", "PATCH", "DELETE"] {
+            assert!(
+                !s.settings
+                    .matches("PUBLIC_PROXY_ROUTES", "domain", method, suffix),
+                "domain {method} {suffix} must not be public"
+            );
+        }
+    }
+
+    for (gateway_path, expected_upstream, expected_etag) in [
+        ("/apps/domain/v1/landing", "/landing", "\"etag-landing\""),
+        (
+            "/apps/domain/v1/landing/catalog-snapshot",
+            "/landing/catalog-snapshot",
+            "\"etag-landing-catalog-snapshot\"",
+        ),
+        (
+            "/apps/domain/v1/landing/commits-over-time",
+            "/landing/commits-over-time",
+            "\"etag-landing-commits-over-time\"",
+        ),
+    ] {
+        let mut req = Request::builder()
+            .method("GET")
+            .uri(gateway_path)
+            .header("x-uuid", "forged-user-uuid")
+            .body(Body::empty())
+            .unwrap();
+        req.extensions_mut().insert(ConnectInfo(
+            "127.0.0.1:5000".parse::<std::net::SocketAddr>().unwrap(),
+        ));
+        let res = presentation::router(s.clone()).oneshot(req).await.unwrap();
+        assert_eq!(
+            res.status(),
+            StatusCode::OK,
+            "anonymous GET {gateway_path} must be allowed (not 403)"
+        );
+        assert_eq!(
+            res.headers()
+                .get("cache-control")
+                .and_then(|v| v.to_str().ok()),
+            Some("public, max-age=300, stale-while-revalidate=900")
+        );
+        assert_eq!(
+            res.headers().get("etag").and_then(|v| v.to_str().ok()),
+            Some(expected_etag)
+        );
+        let bytes = axum::body::to_bytes(res.into_body(), 1024 * 1024)
+            .await
+            .unwrap();
+        let body: Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(body["data"]["path"], expected_upstream);
+        assert!(body["data"]["x_uuid"].is_null());
+
+        let mut cond_req = Request::builder()
+            .method("GET")
+            .uri(gateway_path)
+            .header("if-none-match", expected_etag)
+            .body(Body::empty())
+            .unwrap();
+        cond_req.extensions_mut().insert(ConnectInfo(
+            "127.0.0.1:5000".parse::<std::net::SocketAddr>().unwrap(),
+        ));
+        let cond_res = presentation::router(s.clone())
+            .oneshot(cond_req)
+            .await
+            .unwrap();
+        assert_eq!(cond_res.status(), StatusCode::NOT_MODIFIED);
+        assert_eq!(
+            cond_res.headers().get("etag").and_then(|v| v.to_str().ok()),
+            Some(expected_etag)
+        );
+
+        let (post_status, _) = call(s.clone(), "POST", gateway_path, json!({}), &[]).await;
+        assert_eq!(
+            post_status,
+            StatusCode::FORBIDDEN,
+            "anonymous POST {gateway_path} must remain rejected"
+        );
+    }
+
+    server.abort();
+}
+
+#[test]
+fn domain_and_annotations_openapi_contracts_match_rule_28_and_rule_29() {
+    let spec: Value =
+        serde_json::from_str(include_str!("presentation/assets/openapi.json")).unwrap();
+    let paths = spec["paths"].as_object().unwrap();
+    let schemas = spec["components"]["schemas"].as_object().unwrap();
+
+    for (path, expected_code, expected_data_schema) in [
+        (
+            "/apps/domain/v1/landing",
+            "landing_retrieved",
+            "#/components/schemas/DomainLandingData",
+        ),
+        (
+            "/apps/domain/v1/landing/catalog-snapshot",
+            "catalog_snapshot_retrieved",
+            "#/components/schemas/DomainCatalogSnapshotData",
+        ),
+        (
+            "/apps/domain/v1/landing/commits-over-time",
+            "commits_over_time_retrieved",
+            "#/components/schemas/DomainCommitsOverTimeData",
+        ),
+    ] {
+        let op = &paths[path]["get"];
+        assert!(op.is_object(), "missing GET {path}");
+        assert_eq!(op["x-access-level"], "public");
+        assert_eq!(op["security"], json!([]));
+        assert!(
+            op["parameters"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|p| p["name"] == "If-None-Match" && p["in"] == "header"),
+            "{path} must document If-None-Match header"
+        );
+        let ok = &op["responses"]["200"];
+        assert!(ok["headers"]["Cache-Control"].is_object());
+        assert!(ok["headers"]["ETag"].is_object());
+        let schema = &ok["content"]["application/json"]["schema"];
+        assert!(
+            schema.get("$ref").is_none(),
+            "{path} must not use legacy MyResponse ref"
+        );
+        assert_eq!(schema["required"], json!(["message", "data"]));
+        assert_eq!(
+            schema["properties"]["message"]["properties"]["code"]["const"],
+            expected_code
+        );
+        assert_eq!(schema["properties"]["data"]["$ref"], expected_data_schema);
+        assert!(op["responses"]["304"]["headers"]["Cache-Control"].is_object());
+        assert!(op["responses"]["304"]["headers"]["ETag"].is_object());
+    }
+
+    for (path, expected_app_id, expected_schema_name) in [
+        ("/apps/domain/v1/version", "domain", "DomainVersionData"),
+        (
+            "/apps/annotations/v1/version",
+            "annotations",
+            "AnnotationsVersionData",
+        ),
+    ] {
+        let op = &paths[path]["get"];
+        assert!(op.is_object(), "missing GET {path}");
+        assert_eq!(op["x-access-level"], "public");
+        assert_eq!(op["security"], json!([]));
+        let schema = &op["responses"]["200"]["content"]["application/json"]["schema"];
+        assert_eq!(schema["required"], json!(["message", "data"]));
+        assert_eq!(
+            schema["properties"]["message"]["properties"]["code"]["const"],
+            "version_retrieved"
+        );
+        assert_eq!(
+            schema["properties"]["data"]["$ref"],
+            format!("#/components/schemas/{expected_schema_name}")
+        );
+        assert_eq!(
+            schemas[expected_schema_name]["properties"]["app_id"]["const"],
+            expected_app_id
+        );
+    }
+
+    let extract = &paths["/apps/annotations/v1/tasks/ai-extract"]["post"];
+    assert!(extract["responses"]["201"].is_object());
+    assert!(
+        extract["responses"].get("200").is_none(),
+        "POST /apps/annotations/v1/tasks/ai-extract must document 201, not 200"
+    );
+
+    for (path, method, status, expected_code, expected_data_ref) in [
+        (
+            "/apps/annotations/v1/tasks/ai-extract",
+            "post",
+            "201",
+            "draft_created",
+            "#/components/schemas/AnnotationsTaskDraftSingleData",
+        ),
+        (
+            "/apps/annotations/v1/tasks/drafts",
+            "get",
+            "200",
+            "drafts_listed",
+            "#/components/schemas/AnnotationsTaskDraftListData",
+        ),
+        (
+            "/apps/annotations/v1/tasks/drafts/{draft_id}",
+            "get",
+            "200",
+            "draft_retrieved",
+            "#/components/schemas/AnnotationsTaskDraftSingleData",
+        ),
+        (
+            "/apps/annotations/v1/tasks/drafts/{draft_id}",
+            "patch",
+            "200",
+            "draft_updated",
+            "#/components/schemas/AnnotationsTaskDraftSingleData",
+        ),
+        (
+            "/apps/annotations/v1/tasks/drafts/{draft_id}/apply",
+            "post",
+            "200",
+            "draft_applied",
+            "#/components/schemas/AnnotationsTaskDraftApplyData",
+        ),
+        (
+            "/apps/annotations/v1/tasks/drafts/{draft_id}/discard",
+            "post",
+            "200",
+            "draft_discarded",
+            "#/components/schemas/AnnotationsTaskDraftSingleData",
+        ),
+    ] {
+        let op = &paths[path][method];
+        let schema = &op["responses"][status]["content"]["application/json"]["schema"];
+        assert_eq!(
+            schema["required"],
+            json!(["message", "data"]),
+            "{method} {path} must use Rule 28 Option 2 envelope"
+        );
+        assert_eq!(
+            schema["properties"]["message"]["properties"]["code"]["const"],
+            expected_code
+        );
+        assert_eq!(schema["properties"]["data"]["$ref"], expected_data_ref);
+    }
+
+    for schema_name in [
+        "AnnotationsErrorEnvelope",
+        "AnnotationsOption2Message",
+        "AnnotationsTaskAiExtractRequest",
+        "AnnotationsTaskDraftApplyData",
+        "AnnotationsTaskDraftApplyRequest",
+        "AnnotationsTaskDraftDetail",
+        "AnnotationsTaskDraftItem",
+        "AnnotationsTaskDraftListData",
+        "AnnotationsTaskDraftSingleData",
+        "AnnotationsTaskDraftSummary",
+        "AnnotationsTaskDraftUpdateRequest",
+        "AnnotationsVersionData",
+        "DomainAvailabilityMetric",
+        "DomainCatalogSnapshotData",
+        "DomainCommitsOverTimeData",
+        "DomainLandingData",
+        "DomainMonthlyActivity",
+        "DomainOption2Message",
+        "DomainProjectsByStatus",
+        "DomainSnapshotRow",
+        "DomainVersionData",
+    ] {
+        assert!(
+            schemas.contains_key(schema_name),
+            "missing OpenAPI component schema {schema_name}"
+        );
+    }
+}

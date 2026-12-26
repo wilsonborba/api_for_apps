@@ -5096,7 +5096,7 @@ mod central_waitlist {
             (404, Some("WAITLIST_ENTRY_NOT_FOUND"))
         );
         assert_eq!(
-            call(s.clone(), "DELETE", &path, json!({}), ADMIN_HEADERS)
+            call(s.clone(), "PUT", &path, json!({}), ADMIN_HEADERS)
                 .await
                 .0,
             405
@@ -11557,5 +11557,1028 @@ async fn v3_portal_and_oryzelo_catalog_sync_and_openapi_registration() {
             oauth_app_desc.contains(slug),
             "OAuthStartRequestModel.app_id missing {slug}"
         );
+    }
+}
+
+mod admin_waitlist_users_rules {
+    use super::*;
+
+    const WAITLIST_ADMIN: &str = "/apps/api/v1/admin/waitlist";
+    const WAITLIST_IMPORT: &str = "/apps/api/v1/admin/waitlist/import";
+    const USERS_ADMIN: &str = "/apps/api/v1/admin/users";
+    const RULES_ADMIN: &str = "/apps/api/v1/admin/rules";
+    const RULES_IMPORT: &str = "/apps/api/v1/admin/rules/import";
+    const PLAN_ID: &str = "11111111-1111-4111-8111-111111111111";
+
+    async fn setup() -> domain::State {
+        let s = state().await;
+        let dal::database::Database::Sqlite(pool) = &s.db else {
+            unreachable!()
+        };
+        sqlx::query("PRAGMA foreign_keys = ON")
+            .execute(pool)
+            .await
+            .unwrap();
+        sqlx::query("CREATE UNIQUE INDEX user_uuid_idx ON defaultdb_user(uuid_id)")
+            .execute(pool)
+            .await
+            .unwrap();
+        for schema in [
+            include_str!("../migrations/001_app_catalog.sql"),
+            include_str!("../migrations/004_app_plans.sql"),
+            include_str!("../migrations/005_central_waitlist.sql"),
+            include_str!("../migrations/009_platform_rules.sql"),
+            include_str!("../migrations/009_platform_rules.sql"),
+        ] {
+            sqlx::raw_sql(&schema.replace("public.", ""))
+                .execute(pool)
+                .await
+                .unwrap();
+        }
+        sqlx::raw_sql(&format!(
+            "INSERT INTO defaultdb_app(id,name,is_active) VALUES
+                ('certifications','Certifications',true),
+                ('annotations','Annotations',true),
+                ('supports','Supports',false);
+             INSERT INTO app_plans(id,app_id,code,name,is_active) VALUES
+                ('{PLAN_ID}','certifications','free','Free',true),
+                ('plan-pro','certifications','pro','Pro',false);
+             INSERT INTO app_features(id,app_id,code,name) VALUES
+                ('feat-search','certifications','search','Search');
+             INSERT INTO defaultdb_user(id,uuid_id,email,access_level,is_active,username,first_name,last_name,password,phone_number) VALUES
+                (1,'admin-uuid-1','admin@example.test',1,1,'admin','Ada','Admin','secret-hash-1','+1111111111'),
+                (2,'user-uuid-2','member@example.test',3,1,'member','Grace','User','secret-hash-2','+2222222222'),
+                (3,'mod-uuid-3','mod@example.test',2,1,'mod','Alan','Mod','secret-hash-3',NULL);"
+        ))
+        .execute(pool)
+        .await
+        .unwrap();
+
+        for (sid, uid, level, csrf) in [
+            ("sid-admin", "admin-uuid-1", 1, "csrf-admin"),
+            ("sid-mod", "mod-uuid-3", 2, "csrf-mod"),
+            ("sid-user", "user-uuid-2", 3, "csrf-user"),
+        ] {
+            s.cache
+                .set(
+                    &format!("exchange_auth_app:{sid}"),
+                    json!({
+                        "user_id": level,
+                        "user_uuid_id": uid,
+                        "access_level": level,
+                        "csrf_token": csrf
+                    }),
+                    120,
+                    false,
+                )
+                .await
+                .unwrap();
+        }
+        s
+    }
+
+    async fn call_raw(
+        s: domain::State,
+        method: &str,
+        path: &str,
+        body: Vec<u8>,
+        headers: &[(&str, &str)],
+    ) -> (StatusCode, Value, axum::http::HeaderMap) {
+        let mut req = Request::builder().method(method).uri(path);
+        for (k, v) in headers {
+            req = req.header(*k, *v);
+        }
+        let mut req = req.body(Body::from(body)).unwrap();
+        req.extensions_mut().insert(ConnectInfo(
+            "127.0.0.1:5000".parse::<std::net::SocketAddr>().unwrap(),
+        ));
+        let resp = presentation::router(s).oneshot(req).await.unwrap();
+        let status = resp.status();
+        let resp_headers = resp.headers().clone();
+        let bytes = to_bytes(resp.into_body(), 4 * 1024 * 1024).await.unwrap();
+        let parsed = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
+        (status, parsed, resp_headers)
+    }
+
+    fn admin_session() -> [(&'static str, &'static str); 2] {
+        [
+            ("cookie", "sid=sid-admin; csrf=csrf-admin"),
+            ("x-csrf-token", "csrf-admin"),
+        ]
+    }
+
+    fn user_session() -> [(&'static str, &'static str); 2] {
+        [
+            ("cookie", "sid=sid-user; csrf=csrf-user"),
+            ("x-csrf-token", "csrf-user"),
+        ]
+    }
+
+    fn mod_session() -> [(&'static str, &'static str); 2] {
+        [
+            ("cookie", "sid=sid-mod; csrf=csrf-mod"),
+            ("x-csrf-token", "csrf-mod"),
+        ]
+    }
+
+    fn multipart_body(
+        boundary: &str,
+        filename: &str,
+        content_type: &str,
+        content: &str,
+    ) -> Vec<u8> {
+        format!(
+            "--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{filename}\"\r\nContent-Type: {content_type}\r\n\r\n{content}\r\n--{boundary}--\r\n"
+        )
+        .into_bytes()
+    }
+
+    #[tokio::test]
+    async fn non_admin_and_missing_csrf_are_rejected_with_403_option2_envelope() {
+        let s = setup().await;
+        let sample_id = uuid::Uuid::new_v4();
+        let endpoints = [
+            ("POST", WAITLIST_ADMIN.to_owned(), true),
+            ("DELETE", format!("{WAITLIST_ADMIN}/{sample_id}"), true),
+            ("POST", WAITLIST_IMPORT.to_owned(), true),
+            ("PATCH", format!("{USERS_ADMIN}/user-uuid-2"), true),
+            ("GET", RULES_ADMIN.to_owned(), false),
+            ("POST", RULES_ADMIN.to_owned(), true),
+            ("PATCH", format!("{RULES_ADMIN}/{sample_id}"), true),
+            ("DELETE", format!("{RULES_ADMIN}/{sample_id}"), true),
+            ("POST", RULES_IMPORT.to_owned(), true),
+        ];
+
+        for (method, path, is_mutation) in &endpoints {
+            // Unauthenticated caller -> 403 auth_required
+            let (st, body, hdrs) = call_raw(s.clone(), method, path, b"{}".to_vec(), &[]).await;
+            assert_eq!(
+                st,
+                StatusCode::FORBIDDEN,
+                "guest on {method} {path}: {body}"
+            );
+            assert_eq!(body["message"]["code"], "auth_required", "{method} {path}");
+            assert!(body["message"]["text"].is_string());
+            assert!(body["data"].is_null());
+            assert_eq!(hdrs["cache-control"], "no-store");
+
+            // Non-admin standard user (access_level == 3) -> 403 admin_required
+            let (st, body, _) =
+                call_raw(s.clone(), method, path, b"{}".to_vec(), &user_session()).await;
+            assert_eq!(st, StatusCode::FORBIDDEN, "user on {method} {path}: {body}");
+            assert_eq!(body["message"]["code"], "admin_required", "{method} {path}");
+            assert!(body["data"].is_null());
+
+            // Non-admin level 2 user (access_level == 2) -> 403 admin_required
+            let (st, body, _) =
+                call_raw(s.clone(), method, path, b"{}".to_vec(), &mod_session()).await;
+            assert_eq!(st, StatusCode::FORBIDDEN, "mod on {method} {path}: {body}");
+            assert_eq!(body["message"]["code"], "admin_required", "{method} {path}");
+
+            // Admin session missing CSRF token on mutations -> 403 auth_required
+            if *is_mutation {
+                let (st, body, _) = call_raw(
+                    s.clone(),
+                    method,
+                    path,
+                    b"{}".to_vec(),
+                    &[("cookie", "sid=sid-admin; csrf=csrf-admin")],
+                )
+                .await;
+                assert_eq!(
+                    st,
+                    StatusCode::FORBIDDEN,
+                    "missing csrf on {method} {path}: {body}"
+                );
+                assert_eq!(body["message"]["code"], "auth_required", "{method} {path}");
+
+                let (st, body, _) = call_raw(
+                    s.clone(),
+                    method,
+                    path,
+                    b"{}".to_vec(),
+                    &[
+                        ("cookie", "sid=sid-admin; csrf=csrf-admin"),
+                        ("x-csrf-token", "wrong-csrf"),
+                    ],
+                )
+                .await;
+                assert_eq!(
+                    st,
+                    StatusCode::FORBIDDEN,
+                    "wrong csrf on {method} {path}: {body}"
+                );
+                assert_eq!(body["message"]["code"], "auth_required", "{method} {path}");
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn admin_waitlist_manual_create_and_delete() {
+        let s = setup().await;
+        let auth = admin_session();
+
+        // Create plan waitlist entry with explicit status and linked user_uuid_id
+        let (st, created, hdrs) = call_raw(
+            s.clone(),
+            "POST",
+            WAITLIST_ADMIN,
+            serde_json::to_vec(&json!({
+                "app_id": "certifications",
+                "target_type": "plan",
+                "target": "free",
+                "email": " Manual@Example.Test ",
+                "status": "contacted",
+                "user_uuid_id": "user-uuid-2"
+            }))
+            .unwrap(),
+            &auth,
+        )
+        .await;
+        assert_eq!(st, StatusCode::CREATED, "{created}");
+        assert_eq!(hdrs["cache-control"], "no-store");
+        assert_eq!(created["message"]["code"], "waitlist_entry_created");
+        assert_eq!(created["data"]["email"], "manual@example.test");
+        assert_eq!(created["data"]["status"], "contacted");
+        assert_eq!(created["data"]["user_id"], "user-uuid-2");
+        assert_eq!(created["data"]["user_uuid_id"], "user-uuid-2");
+        assert_eq!(created["data"]["plan_id"], PLAN_ID);
+        let entry_id = created["data"]["id"].as_str().unwrap().to_owned();
+
+        // Duplicate create returns 409 waitlist_entry_conflict
+        let (st, dup, _) = call_raw(
+            s.clone(),
+            "POST",
+            WAITLIST_ADMIN,
+            serde_json::to_vec(&json!({
+                "app_id": "certifications",
+                "target_type": "plan",
+                "target": "free",
+                "email": "manual@example.test"
+            }))
+            .unwrap(),
+            &auth,
+        )
+        .await;
+        assert_eq!(st, StatusCode::CONFLICT, "{dup}");
+        assert_eq!(dup["message"]["code"], "waitlist_entry_conflict");
+
+        // Validation errors (400 / 404)
+        let (st, bad_email, _) = call_raw(
+            s.clone(),
+            "POST",
+            WAITLIST_ADMIN,
+            serde_json::to_vec(&json!({
+                "app_id": "certifications",
+                "target_type": "interest",
+                "target": "launch",
+                "email": "not-an-email"
+            }))
+            .unwrap(),
+            &auth,
+        )
+        .await;
+        assert_eq!(st, StatusCode::BAD_REQUEST, "{bad_email}");
+        assert_eq!(bad_email["message"]["code"], "invalid_waitlist_data");
+
+        let (st, bad_status, _) = call_raw(
+            s.clone(),
+            "POST",
+            WAITLIST_ADMIN,
+            serde_json::to_vec(&json!({
+                "app_id": "certifications",
+                "target_type": "interest",
+                "target": "launch",
+                "email": "a@example.test",
+                "status": "archived"
+            }))
+            .unwrap(),
+            &auth,
+        )
+        .await;
+        assert_eq!(st, StatusCode::BAD_REQUEST, "{bad_status}");
+
+        let (st, missing_app, _) = call_raw(
+            s.clone(),
+            "POST",
+            WAITLIST_ADMIN,
+            serde_json::to_vec(&json!({
+                "app_id": "unknown-app",
+                "target_type": "interest",
+                "target": "launch",
+                "email": "a@example.test"
+            }))
+            .unwrap(),
+            &auth,
+        )
+        .await;
+        assert_eq!(st, StatusCode::NOT_FOUND, "{missing_app}");
+        assert_eq!(missing_app["message"]["code"], "waitlist_app_not_found");
+
+        let (st, missing_target, _) = call_raw(
+            s.clone(),
+            "POST",
+            WAITLIST_ADMIN,
+            serde_json::to_vec(&json!({
+                "app_id": "certifications",
+                "target_type": "feature",
+                "target": "nonexistent",
+                "email": "a@example.test"
+            }))
+            .unwrap(),
+            &auth,
+        )
+        .await;
+        assert_eq!(st, StatusCode::NOT_FOUND, "{missing_target}");
+        assert_eq!(
+            missing_target["message"]["code"],
+            "waitlist_target_not_found"
+        );
+
+        // Delete existing entry -> 200
+        let (st, deleted, _) = call_raw(
+            s.clone(),
+            "DELETE",
+            &format!("{WAITLIST_ADMIN}/{entry_id}"),
+            vec![],
+            &auth,
+        )
+        .await;
+        assert_eq!(st, StatusCode::OK, "{deleted}");
+        assert_eq!(deleted["message"]["code"], "waitlist_entry_deleted");
+        assert_eq!(deleted["data"], json!({"id": entry_id, "deleted": true}));
+
+        // Deleting the same entry again -> 404
+        let (st, missing, _) = call_raw(
+            s.clone(),
+            "DELETE",
+            &format!("{WAITLIST_ADMIN}/{entry_id}"),
+            vec![],
+            &auth,
+        )
+        .await;
+        assert_eq!(st, StatusCode::NOT_FOUND, "{missing}");
+        assert_eq!(missing["message"]["code"], "waitlist_entry_not_found");
+    }
+
+    #[tokio::test]
+    async fn admin_waitlist_import_json_csv_and_multipart_dry_run_and_commit() {
+        let s = setup().await;
+        let auth = admin_session();
+
+        let json_payload = serde_json::to_vec(&json!([
+            {"app_id": "certifications", "target_type": "plan", "target": "free", "email": "One@Example.test", "status": "pending"},
+            {"app_id": "certifications", "target_type": "feature", "target": "search", "email": "two@example.test", "status": "converted"},
+            {"app_id": "certifications", "target_type": "interest", "target": "news", "email": "bad-email"},
+            {"app_id": "missing-app", "target_type": "interest", "target": "news", "email": "three@example.test"}
+        ]))
+        .unwrap();
+
+        // JSON dry_run=true validates without mutating DB
+        let (st, preview, _) = call_raw(
+            s.clone(),
+            "POST",
+            &format!("{WAITLIST_IMPORT}?dry_run=true"),
+            json_payload.clone(),
+            &[auth[0], auth[1], ("content-type", "application/json")],
+        )
+        .await;
+        assert_eq!(st, StatusCode::OK, "{preview}");
+        assert_eq!(preview["message"]["code"], "waitlist_import_preview");
+        assert_eq!(preview["data"]["dry_run"], true);
+        assert_eq!(preview["data"]["total_rows"], 4);
+        assert_eq!(preview["data"]["valid_count"], 2);
+        assert_eq!(preview["data"]["invalid_count"], 2);
+        assert_eq!(preview["data"]["imported_count"], 0);
+        assert_eq!(preview["data"]["errors"].as_array().unwrap().len(), 2);
+        assert_eq!(preview["data"]["errors"][0]["row"], 3);
+        assert_eq!(preview["data"]["errors"][1]["row"], 4);
+
+        let dal::database::Database::Sqlite(pool) = &s.db else {
+            unreachable!()
+        };
+        let count: i64 = sqlx::query_scalar("SELECT count(*) FROM app_waitlist_entries")
+            .fetch_one(pool)
+            .await
+            .unwrap();
+        assert_eq!(count, 0, "dry run must never write rows");
+
+        // JSON dry_run=false persists valid rows cleanly
+        let (st, committed, _) = call_raw(
+            s.clone(),
+            "POST",
+            &format!("{WAITLIST_IMPORT}?dry_run=false"),
+            json_payload.clone(),
+            &[auth[0], auth[1], ("content-type", "application/json")],
+        )
+        .await;
+        assert_eq!(st, StatusCode::OK, "{committed}");
+        assert_eq!(committed["message"]["code"], "waitlist_import_completed");
+        assert_eq!(committed["data"]["dry_run"], false);
+        assert_eq!(committed["data"]["valid_count"], 2);
+        assert_eq!(committed["data"]["invalid_count"], 2);
+        assert_eq!(committed["data"]["imported_count"], 2);
+
+        // Re-importing same JSON skips duplicates safely
+        let (st, replay, _) = call_raw(
+            s.clone(),
+            "POST",
+            WAITLIST_IMPORT,
+            json_payload,
+            &[auth[0], auth[1], ("content-type", "application/json")],
+        )
+        .await;
+        assert_eq!(st, StatusCode::OK, "{replay}");
+        assert_eq!(replay["data"]["valid_count"], 2);
+        assert_eq!(replay["data"]["imported_count"], 0);
+
+        // CSV dry_run=true and commit via text/csv
+        let csv_data = "app_id,target_type,target,email,status\r\nannotations,interest,launch-updates,csv1@example.test,contacted\r\ncertifications,plan,pro,csv2@example.test,\r\ncertifications,plan,missing-plan,csv3@example.test,pending\r\n";
+        let (st, csv_dry, _) = call_raw(
+            s.clone(),
+            "POST",
+            &format!("{WAITLIST_IMPORT}?dry_run=true"),
+            csv_data.as_bytes().to_vec(),
+            &[auth[0], auth[1], ("content-type", "text/csv")],
+        )
+        .await;
+        assert_eq!(st, StatusCode::OK, "{csv_dry}");
+        assert_eq!(csv_dry["data"]["total_rows"], 3);
+        assert_eq!(csv_dry["data"]["valid_count"], 2);
+        assert_eq!(csv_dry["data"]["invalid_count"], 1);
+        assert_eq!(csv_dry["data"]["imported_count"], 0);
+
+        let (st, csv_commit, _) = call_raw(
+            s.clone(),
+            "POST",
+            WAITLIST_IMPORT,
+            csv_data.as_bytes().to_vec(),
+            &[auth[0], auth[1], ("content-type", "text/csv")],
+        )
+        .await;
+        assert_eq!(st, StatusCode::OK, "{csv_commit}");
+        assert_eq!(csv_commit["data"]["imported_count"], 2);
+
+        // Multipart CSV file upload
+        let boundary = "asodya-waitlist-boundary";
+        let mp_csv =
+            "app_id,target_type,target,email\nannotations,interest,beta,mp1@example.test\n";
+        let (st, mp_res, _) = call_raw(
+            s.clone(),
+            "POST",
+            WAITLIST_IMPORT,
+            multipart_body(boundary, "waitlist.csv", "text/csv", mp_csv),
+            &[
+                auth[0],
+                auth[1],
+                (
+                    "content-type",
+                    &format!("multipart/form-data; boundary={boundary}"),
+                ),
+            ],
+        )
+        .await;
+        assert_eq!(st, StatusCode::OK, "{mp_res}");
+        assert_eq!(mp_res["data"]["imported_count"], 1);
+
+        let total_stored: i64 = sqlx::query_scalar("SELECT count(*) FROM app_waitlist_entries")
+            .fetch_one(pool)
+            .await
+            .unwrap();
+        assert_eq!(total_stored, 5);
+    }
+
+    #[tokio::test]
+    async fn admin_user_patch_updates_target_and_blocks_self_deactivation_and_demotion() {
+        let s = setup().await;
+        let auth = admin_session();
+
+        // Block self-deactivation with HTTP 400
+        let (st, self_deact, _) = call_raw(
+            s.clone(),
+            "PATCH",
+            &format!("{USERS_ADMIN}/admin-uuid-1"),
+            serde_json::to_vec(&json!({"is_active": false})).unwrap(),
+            &auth,
+        )
+        .await;
+        assert_eq!(st, StatusCode::BAD_REQUEST, "{self_deact}");
+        assert_eq!(self_deact["message"]["code"], "self_deactivation_forbidden");
+        assert_eq!(
+            self_deact["message"]["details"]["user_uuid_id"],
+            "admin-uuid-1"
+        );
+
+        // Block self-demotion (access_level 2 and 3) with HTTP 400
+        for level in [2, 3] {
+            let (st, self_demote, _) = call_raw(
+                s.clone(),
+                "PATCH",
+                &format!("{USERS_ADMIN}/admin-uuid-1"),
+                serde_json::to_vec(&json!({"access_level": level})).unwrap(),
+                &auth,
+            )
+            .await;
+            assert_eq!(st, StatusCode::BAD_REQUEST, "{self_demote}");
+            assert_eq!(self_demote["message"]["code"], "self_demotion_forbidden");
+        }
+
+        // Verify admin is still active and access_level == 1
+        let admin_row =
+            s.db.find("defaultdb_user", "uuid_id", &json!("admin-uuid-1"))
+                .await
+                .unwrap()
+                .unwrap();
+        assert_eq!(admin_row["is_active"], true);
+        assert_eq!(admin_row["access_level"], 1);
+
+        // Admin CAN update own safe metadata while keeping is_active=true & access_level=1
+        let (st, self_meta, _) = call_raw(
+            s.clone(),
+            "PATCH",
+            &format!("{USERS_ADMIN}/admin-uuid-1"),
+            serde_json::to_vec(&json!({
+                "is_active": true,
+                "access_level": 1,
+                "first_name": "Ada Updated"
+            }))
+            .unwrap(),
+            &auth,
+        )
+        .await;
+        assert_eq!(st, StatusCode::OK, "{self_meta}");
+        assert_eq!(self_meta["message"]["code"], "admin_user_updated");
+        assert_eq!(self_meta["data"]["first_name"], "Ada Updated");
+        assert!(self_meta["data"].get("password").is_none());
+
+        // Admin updates another user: deactivate, change role, update metadata, clear phone_number
+        let (st, updated, hdrs) = call_raw(
+            s.clone(),
+            "PATCH",
+            &format!("{USERS_ADMIN}/user-uuid-2"),
+            serde_json::to_vec(&json!({
+                "is_active": false,
+                "access_level": 2,
+                "first_name": "Grace",
+                "last_name": "Hopper",
+                "phone_number": null
+            }))
+            .unwrap(),
+            &auth,
+        )
+        .await;
+        assert_eq!(st, StatusCode::OK, "{updated}");
+        assert_eq!(hdrs["cache-control"], "no-store");
+        assert_eq!(updated["message"]["code"], "admin_user_updated");
+        assert_eq!(updated["data"]["uuid_id"], "user-uuid-2");
+        assert_eq!(updated["data"]["user_uuid_id"], "user-uuid-2");
+        assert_eq!(updated["data"]["is_active"], false);
+        assert_eq!(updated["data"]["access_level"], 2);
+        assert_eq!(updated["data"]["last_name"], "Hopper");
+        assert!(updated["data"]["phone_number"].is_null());
+        assert!(updated["data"].get("password").is_none());
+
+        // Invalid payloads & missing user
+        for payload in [
+            json!({}),
+            json!({"access_level": 9}),
+            json!({"email": "hijack@example.test"}),
+        ] {
+            let (st, err, _) = call_raw(
+                s.clone(),
+                "PATCH",
+                &format!("{USERS_ADMIN}/user-uuid-2"),
+                serde_json::to_vec(&payload).unwrap(),
+                &auth,
+            )
+            .await;
+            assert_eq!(st, StatusCode::BAD_REQUEST, "{payload}: {err}");
+            assert_eq!(err["message"]["code"], "invalid_user_update");
+        }
+
+        let (st, not_found, _) = call_raw(
+            s.clone(),
+            "PATCH",
+            &format!("{USERS_ADMIN}/missing-uuid"),
+            serde_json::to_vec(&json!({"is_active": false})).unwrap(),
+            &auth,
+        )
+        .await;
+        assert_eq!(st, StatusCode::NOT_FOUND, "{not_found}");
+        assert_eq!(not_found["message"]["code"], "user_not_found");
+
+        let (st, method_err, _) = call_raw(
+            s.clone(),
+            "DELETE",
+            &format!("{USERS_ADMIN}/user-uuid-2"),
+            vec![],
+            &auth,
+        )
+        .await;
+        assert_eq!(st, StatusCode::METHOD_NOT_ALLOWED, "{method_err}");
+    }
+
+    #[tokio::test]
+    async fn platform_rules_migration_constraints_crud_and_bulk_import() {
+        let s = setup().await;
+        let auth = admin_session();
+        let dal::database::Database::Sqlite(pool) = &s.db else {
+            unreachable!()
+        };
+
+        // Verify normalized schema: zero JSON/JSONB/ARRAY columns
+        let cols: Vec<(i64, String, String)> =
+            sqlx::query_as("SELECT cid, name, type FROM pragma_table_info('platform_rules')")
+                .fetch_all(pool)
+                .await
+                .unwrap();
+        assert_eq!(cols.len(), 10);
+        for (_, name, typ) in &cols {
+            let upper = typ.to_uppercase();
+            assert!(
+                !upper.contains("JSON") && !upper.contains("ARRAY"),
+                "forbidden column type {typ} on {name}"
+            );
+        }
+
+        // SQL CHECK rejects unsupported value_type directly
+        assert!(
+            sqlx::query(
+                "INSERT INTO platform_rules(id,rule_key,rule_value,value_type) VALUES('bad-1','k','{}','jsonb')"
+            )
+            .execute(pool)
+            .await
+            .is_err()
+        );
+
+        // Create global boolean rule + app-scoped integer & decimal rules
+        let (st, g_rule, hdrs) = call_raw(
+            s.clone(),
+            "POST",
+            RULES_ADMIN,
+            serde_json::to_vec(&json!({
+                "scope_app_id": null,
+                "rule_key": "maintenance_mode",
+                "rule_value": "true",
+                "value_type": "boolean",
+                "description": "Global maintenance banner switch",
+                "is_enabled": true
+            }))
+            .unwrap(),
+            &auth,
+        )
+        .await;
+        assert_eq!(st, StatusCode::CREATED, "{g_rule}");
+        assert_eq!(hdrs["cache-control"], "no-store");
+        assert_eq!(g_rule["message"]["code"], "platform_rule_created");
+        assert!(g_rule["data"]["scope_app_id"].is_null());
+        assert_eq!(g_rule["data"]["rule_value"], "true");
+        assert_eq!(g_rule["data"]["value_type"], "boolean");
+        assert_eq!(g_rule["data"]["updated_by_uuid_id"], "admin-uuid-1");
+        let global_id = g_rule["data"]["id"].as_str().unwrap().to_owned();
+
+        // Duplicate global (NULL, maintenance_mode) fails with 409 platform_rule_conflict
+        let (st, dup, _) = call_raw(
+            s.clone(),
+            "POST",
+            RULES_ADMIN,
+            serde_json::to_vec(&json!({
+                "rule_key": "maintenance_mode",
+                "rule_value": "false",
+                "value_type": "boolean"
+            }))
+            .unwrap(),
+            &auth,
+        )
+        .await;
+        assert_eq!(st, StatusCode::CONFLICT, "{dup}");
+        assert_eq!(dup["message"]["code"], "platform_rule_conflict");
+
+        // Same rule_key on a scoped app IS allowed!
+        let (st, app_rule, _) = call_raw(
+            s.clone(),
+            "POST",
+            RULES_ADMIN,
+            serde_json::to_vec(&json!({
+                "scope_app_id": "certifications",
+                "rule_key": "maintenance_mode",
+                "rule_value": "false",
+                "value_type": "boolean"
+            }))
+            .unwrap(),
+            &auth,
+        )
+        .await;
+        assert_eq!(st, StatusCode::CREATED, "{app_rule}");
+        assert_eq!(app_rule["data"]["scope_app_id"], "certifications");
+        let app_rule_id = app_rule["data"]["id"].as_str().unwrap().to_owned();
+
+        // Typed value validation rejects invalid integer/decimal/boolean/unregistered app
+        for payload in [
+            json!({"rule_key": "max_items", "rule_value": "not-an-int", "value_type": "integer"}),
+            json!({"rule_key": "rate_ratio", "rule_value": "NaN", "value_type": "decimal"}),
+            json!({"rule_key": "flag_x", "rule_value": "yes", "value_type": "boolean"}),
+            json!({"rule_key": "bad_type", "rule_value": "x", "value_type": "json"}),
+        ] {
+            let (st, err, _) = call_raw(
+                s.clone(),
+                "POST",
+                RULES_ADMIN,
+                serde_json::to_vec(&payload).unwrap(),
+                &auth,
+            )
+            .await;
+            assert_eq!(st, StatusCode::BAD_REQUEST, "{payload}: {err}");
+            assert_eq!(err["message"]["code"], "invalid_platform_rule");
+        }
+
+        let (st, missing_app, _) = call_raw(
+            s.clone(),
+            "POST",
+            RULES_ADMIN,
+            serde_json::to_vec(&json!({
+                "scope_app_id": "no-such-app",
+                "rule_key": "k",
+                "rule_value": "v"
+            }))
+            .unwrap(),
+            &auth,
+        )
+        .await;
+        assert_eq!(st, StatusCode::NOT_FOUND, "{missing_app}");
+        assert_eq!(
+            missing_app["message"]["code"],
+            "platform_rule_app_not_found"
+        );
+
+        // GET list all, global-only, and app-filtered
+        let (st, all_rules, _) = call_raw(s.clone(), "GET", RULES_ADMIN, vec![], &auth).await;
+        assert_eq!(st, StatusCode::OK, "{all_rules}");
+        assert_eq!(all_rules["message"]["code"], "platform_rules_listed");
+        assert_eq!(all_rules["data"].as_array().unwrap().len(), 2);
+
+        let (st, global_only, _) = call_raw(
+            s.clone(),
+            "GET",
+            &format!("{RULES_ADMIN}?scope_app_id=__global__"),
+            vec![],
+            &auth,
+        )
+        .await;
+        assert_eq!(st, StatusCode::OK, "{global_only}");
+        assert_eq!(global_only["data"].as_array().unwrap().len(), 1);
+        assert_eq!(global_only["data"][0]["id"], global_id);
+
+        let (st, cert_only, _) = call_raw(
+            s.clone(),
+            "GET",
+            &format!("{RULES_ADMIN}?scope_app_id=certifications"),
+            vec![],
+            &auth,
+        )
+        .await;
+        assert_eq!(st, StatusCode::OK, "{cert_only}");
+        assert_eq!(cert_only["data"].as_array().unwrap().len(), 1);
+        assert_eq!(cert_only["data"][0]["id"], app_rule_id);
+
+        // PATCH rule value, is_enabled, description
+        let (st, patched, _) = call_raw(
+            s.clone(),
+            "PATCH",
+            &format!("{RULES_ADMIN}/{global_id}"),
+            serde_json::to_vec(&json!({
+                "rule_value": "false",
+                "is_enabled": false,
+                "description": null
+            }))
+            .unwrap(),
+            &auth,
+        )
+        .await;
+        assert_eq!(st, StatusCode::OK, "{patched}");
+        assert_eq!(patched["message"]["code"], "platform_rule_updated");
+        assert_eq!(patched["data"]["rule_value"], "false");
+        assert_eq!(patched["data"]["is_enabled"], false);
+        assert!(patched["data"]["description"].is_null());
+
+        // PATCH invalid value for existing boolean type -> 400
+        let (st, bad_patch, _) = call_raw(
+            s.clone(),
+            "PATCH",
+            &format!("{RULES_ADMIN}/{global_id}"),
+            serde_json::to_vec(&json!({"rule_value": "123"})).unwrap(),
+            &auth,
+        )
+        .await;
+        assert_eq!(st, StatusCode::BAD_REQUEST, "{bad_patch}");
+
+        // Bulk import JSON dry_run=true (valid update + valid new + invalid row)
+        let import_json = serde_json::to_vec(&json!([
+            {
+                "scope_app_id": null,
+                "rule_key": "maintenance_mode",
+                "rule_value": "true",
+                "value_type": "boolean",
+                "is_enabled": true
+            },
+            {
+                "scope_app_id": "annotations",
+                "rule_key": "max_upload_mb",
+                "rule_value": "25",
+                "value_type": "integer",
+                "description": "Upload ceiling"
+            },
+            {
+                "scope_app_id": "annotations",
+                "rule_key": "bad_decimal",
+                "rule_value": "abc",
+                "value_type": "decimal"
+            }
+        ]))
+        .unwrap();
+
+        let (st, dry, _) = call_raw(
+            s.clone(),
+            "POST",
+            &format!("{RULES_IMPORT}?dry_run=true"),
+            import_json.clone(),
+            &[auth[0], auth[1], ("content-type", "application/json")],
+        )
+        .await;
+        assert_eq!(st, StatusCode::OK, "{dry}");
+        assert_eq!(dry["message"]["code"], "platform_rules_import_preview");
+        assert_eq!(dry["data"]["dry_run"], true);
+        assert_eq!(dry["data"]["total_rows"], 3);
+        assert_eq!(dry["data"]["valid_count"], 2);
+        assert_eq!(dry["data"]["invalid_count"], 1);
+        assert_eq!(dry["data"]["imported_count"], 0);
+        assert_eq!(dry["data"]["errors"][0]["row"], 3);
+        assert_eq!(dry["data"]["errors"][0]["field"], "rule_value");
+
+        // Verify dry_run did NOT modify global rule or insert new rule
+        let (st, check_rules, _) = call_raw(s.clone(), "GET", RULES_ADMIN, vec![], &auth).await;
+        assert_eq!(st, StatusCode::OK);
+        assert_eq!(check_rules["data"].as_array().unwrap().len(), 2);
+
+        // Bulk import JSON commit (dry_run=false) upserts existing global rule and inserts new app rule
+        let (st, commit, _) = call_raw(
+            s.clone(),
+            "POST",
+            &format!("{RULES_IMPORT}?dry_run=false"),
+            import_json,
+            &[auth[0], auth[1], ("content-type", "application/json")],
+        )
+        .await;
+        assert_eq!(st, StatusCode::OK, "{commit}");
+        assert_eq!(commit["message"]["code"], "platform_rules_import_completed");
+        assert_eq!(commit["data"]["imported_count"], 2);
+
+        // Bulk import CSV via multipart upload
+        let boundary = "asodya-rules-boundary";
+        let csv_rules = "scope_app_id,rule_key,rule_value,value_type,description,is_enabled\n,pricing_multiplier,1.25,decimal,\"Global factor, decimal\",true\ncertifications,banner_text,Welcome,string,Banner,false\nunknown_app,x,1,integer,Bad app,true\n";
+        let (st, mp_dry, _) = call_raw(
+            s.clone(),
+            "POST",
+            &format!("{RULES_IMPORT}?dry_run=true"),
+            multipart_body(boundary, "rules.csv", "text/csv", csv_rules),
+            &[
+                auth[0],
+                auth[1],
+                (
+                    "content-type",
+                    &format!("multipart/form-data; boundary={boundary}"),
+                ),
+            ],
+        )
+        .await;
+        assert_eq!(st, StatusCode::OK, "{mp_dry}");
+        assert_eq!(mp_dry["data"]["valid_count"], 2);
+        assert_eq!(mp_dry["data"]["invalid_count"], 1);
+        assert_eq!(mp_dry["data"]["imported_count"], 0);
+
+        let (st, mp_commit, _) = call_raw(
+            s.clone(),
+            "POST",
+            RULES_IMPORT,
+            multipart_body(boundary, "rules.csv", "text/csv", csv_rules),
+            &[
+                auth[0],
+                auth[1],
+                (
+                    "content-type",
+                    &format!("multipart/form-data; boundary={boundary}"),
+                ),
+            ],
+        )
+        .await;
+        assert_eq!(st, StatusCode::OK, "{mp_commit}");
+        assert_eq!(mp_commit["data"]["imported_count"], 2);
+
+        // DELETE rule -> 200, second delete -> 404
+        let (st, del, _) = call_raw(
+            s.clone(),
+            "DELETE",
+            &format!("{RULES_ADMIN}/{app_rule_id}"),
+            vec![],
+            &auth,
+        )
+        .await;
+        assert_eq!(st, StatusCode::OK, "{del}");
+        assert_eq!(del["message"]["code"], "platform_rule_deleted");
+        assert_eq!(del["data"], json!({"id": app_rule_id, "deleted": true}));
+
+        let (st, del_again, _) = call_raw(
+            s.clone(),
+            "DELETE",
+            &format!("{RULES_ADMIN}/{app_rule_id}"),
+            vec![],
+            &auth,
+        )
+        .await;
+        assert_eq!(st, StatusCode::NOT_FOUND, "{del_again}");
+        assert_eq!(del_again["message"]["code"], "platform_rule_not_found");
+
+        // Verify ON DELETE CASCADE for scope_app_id and ON DELETE SET NULL for updated_by_uuid_id
+        sqlx::query("DELETE FROM defaultdb_app WHERE id='annotations'")
+            .execute(pool)
+            .await
+            .unwrap();
+        let ann_remaining: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM platform_rules WHERE scope_app_id='annotations'",
+        )
+        .fetch_one(pool)
+        .await
+        .unwrap();
+        assert_eq!(ann_remaining, 0);
+
+        sqlx::query("DELETE FROM defaultdb_user WHERE uuid_id='admin-uuid-1'")
+            .execute(pool)
+            .await
+            .unwrap();
+        let updated_by: Option<String> =
+            sqlx::query_scalar("SELECT updated_by_uuid_id FROM platform_rules WHERE id=$1")
+                .bind(&global_id)
+                .fetch_one(pool)
+                .await
+                .unwrap();
+        assert!(updated_by.is_none());
+    }
+
+    #[tokio::test]
+    async fn platform_rules_missing_schema_returns_503_without_creating_table() {
+        let s = state().await;
+        s.cache
+            .set(
+                "exchange_auth_app:sid-admin",
+                json!({"user_uuid_id":"admin-uuid-1","access_level":1,"csrf_token":"csrf-admin"}),
+                120,
+                false,
+            )
+            .await
+            .unwrap();
+        let (st, body, _) = call_raw(s.clone(), "GET", RULES_ADMIN, vec![], &admin_session()).await;
+        assert_eq!(st, StatusCode::SERVICE_UNAVAILABLE, "{body}");
+        assert_eq!(
+            body["message"]["code"],
+            "platform_rules_service_unavailable"
+        );
+        let dal::database::Database::Sqlite(pool) = &s.db else {
+            unreachable!()
+        };
+        let count: i64 =
+            sqlx::query_scalar("SELECT count(*) FROM sqlite_master WHERE name='platform_rules'")
+                .fetch_one(pool)
+                .await
+                .unwrap();
+        assert_eq!(count, 0);
+    }
+
+    #[test]
+    fn openapi_documents_all_admin_waitlist_users_and_rules_endpoints() {
+        let spec: Value =
+            serde_json::from_str(include_str!("presentation/assets/openapi.json")).unwrap();
+        for (path, method) in [
+            ("/apps/api/v1/admin/waitlist", "post"),
+            ("/apps/api/v1/admin/waitlist/{entry_id}", "delete"),
+            ("/apps/api/v1/admin/waitlist/import", "post"),
+            ("/apps/api/v1/admin/users/{uuid_id}", "patch"),
+            ("/apps/api/v1/admin/rules", "get"),
+            ("/apps/api/v1/admin/rules", "post"),
+            ("/apps/api/v1/admin/rules/{rule_id}", "patch"),
+            ("/apps/api/v1/admin/rules/{rule_id}", "delete"),
+            ("/apps/api/v1/admin/rules/import", "post"),
+        ] {
+            let op = &spec["paths"][path][method];
+            assert!(op.is_object(), "missing openapi {method} {path}");
+            assert_eq!(
+                op["x-access-level"], "administrator",
+                "{method} {path} must require administrator access"
+            );
+            assert_eq!(
+                op["security"],
+                json!([{"SessionCookie": []}, {"AdminKey": []}]),
+                "{method} {path} security"
+            );
+        }
     }
 }

@@ -10763,6 +10763,7 @@ mod user_profile_and_avatar {
         #[derive(Default)]
         struct MockFsmStore {
             counter: u64,
+            download_count: u64,
             objects: HashMap<String, (Vec<u8>, String, String)>,
             deleted_keys: Vec<String>,
         }
@@ -10829,17 +10830,20 @@ mod user_profile_and_avatar {
                         {
                             return StatusCode::UNAUTHORIZED.into_response();
                         }
-                        let guard = store.lock().unwrap();
-                        match guard.objects.get(&key) {
-                            Some((bytes, content_type, etag)) => (
-                                StatusCode::OK,
-                                [
-                                    ("content-type", content_type.as_str()),
-                                    ("etag", etag.as_str()),
-                                ],
-                                bytes.clone(),
-                            )
-                                .into_response(),
+                        let mut guard = store.lock().unwrap();
+                        match guard.objects.get(&key).cloned() {
+                            Some((bytes, content_type, etag)) => {
+                                guard.download_count += 1;
+                                (
+                                    StatusCode::OK,
+                                    [
+                                        ("content-type", content_type.as_str()),
+                                        ("etag", etag.as_str()),
+                                    ],
+                                    bytes,
+                                )
+                                    .into_response()
+                            }
                             None => StatusCode::NOT_FOUND.into_response(),
                         }
                     }
@@ -10878,17 +10882,24 @@ mod user_profile_and_avatar {
             values.insert("SUPPORT_FSM_APP_KEY".into(), "support-only".into());
         }
 
-        // GET avatar returns 404 Option 2 envelope cleanly when no avatar is set.
-        let (status, body) = call(
+        // GET avatar returns 404 Option 2 envelope cleanly with CORS/CORP headers when no avatar is set.
+        let (status, headers, bytes) = raw_call(
             s.clone(),
             "GET",
             "/user/avatar/v1/profile-user-1",
-            json!({}),
-            &[],
+            vec![],
+            &[("origin", "https://profile.asodya.com")],
         )
         .await;
         assert_eq!(status, StatusCode::NOT_FOUND);
+        let body: Value = serde_json::from_slice(&bytes).unwrap();
         assert_eq!(body["message"]["code"], "avatar_not_found");
+        assert_eq!(
+            headers["access-control-allow-origin"],
+            "https://profile.asodya.com"
+        );
+        assert_eq!(headers["cross-origin-resource-policy"], "cross-origin");
+        assert_eq!(headers["vary"], "Origin");
 
         let png_bytes: Vec<u8> = vec![
             0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48,
@@ -10994,7 +11005,7 @@ mod user_profile_and_avatar {
         let body: Value = serde_json::from_slice(&bytes).unwrap();
         assert_eq!(body["message"]["code"], "unsupported_avatar_type");
 
-        // Valid PNG upload persists avatar_reference and returns 201 Option 2 envelope.
+        // Valid PNG upload persists avatar_reference and returns 201 Option 2 envelope with versioned avatar_url.
         let (status, _, bytes) = raw_call(
             s.clone(),
             "POST",
@@ -11011,11 +11022,14 @@ mod user_profile_and_avatar {
         let body: Value = serde_json::from_slice(&bytes).unwrap();
         assert_eq!(body["message"]["code"], "avatar_uploaded");
         assert_eq!(body["data"]["avatar_reference"], "avatar-key-1");
-        assert_eq!(body["data"]["avatar_url"], "/user/avatar/v1/profile-user-1");
+        assert_eq!(
+            body["data"]["avatar_url"],
+            "/user/avatar/v1/profile-user-1?v=avatar-key-1"
+        );
         assert_eq!(body["data"]["content_type"], "image/png");
         assert_eq!(body["data"]["size_bytes"], png_bytes.len());
 
-        // Public GET /user/avatar/v1/{user_uuid_id} streams PNG bytes with caching headers.
+        // Public GET without ?v= and without Origin sets wildcard CORS, CORP, Vary, and short revalidate cache.
         let (status, headers, bytes) = raw_call(
             s.clone(),
             "GET",
@@ -11027,25 +11041,84 @@ mod user_profile_and_avatar {
         assert_eq!(status, StatusCode::OK);
         assert_eq!(bytes.as_ref(), png_bytes.as_slice());
         assert_eq!(headers["content-type"], "image/png");
-        assert_eq!(headers["cache-control"], "public, max-age=300");
+        assert_eq!(
+            headers["cache-control"],
+            "public, max-age=60, must-revalidate"
+        );
         assert_eq!(headers["etag"], "\"etag-1\"");
         assert_eq!(headers["x-content-type-options"], "nosniff");
+        assert_eq!(headers["access-control-allow-origin"], "*");
+        assert_eq!(headers["cross-origin-resource-policy"], "cross-origin");
+        assert_eq!(headers["vary"], "Origin");
+        assert_eq!(store.lock().unwrap().download_count, 1);
 
-        // Conditional If-None-Match returns 304 Not Modified.
+        // Second GET with matching ?v= and Origin hits cache (download_count stays 1) and returns immutable cache + CORS origin.
         let (status, headers, bytes) = raw_call(
             s.clone(),
             "GET",
-            "/user/avatar/v1/profile-user-1",
+            "/user/avatar/v1/profile-user-1?v=avatar-key-1",
+            vec![],
+            &[("origin", "https://profile.asodya.com")],
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(bytes.as_ref(), png_bytes.as_slice());
+        assert_eq!(
+            headers["cache-control"],
+            "public, max-age=31536000, immutable"
+        );
+        assert_eq!(
+            headers["access-control-allow-origin"],
+            "https://profile.asodya.com"
+        );
+        assert_eq!(headers["access-control-allow-credentials"], "true");
+        assert_eq!(headers["cross-origin-resource-policy"], "cross-origin");
+        assert_eq!(headers["vary"], "Origin");
+        assert_eq!(store.lock().unwrap().download_count, 1);
+
+        // Conditional If-None-Match returns 304 Not Modified with CORS/CORP and matching Cache-Control.
+        let (status, headers, bytes) = raw_call(
+            s.clone(),
+            "GET",
+            "/user/avatar/v1/profile-user-1?v=avatar-key-1",
+            vec![],
+            &[
+                ("if-none-match", "\"etag-1\""),
+                ("origin", "https://admin.asodya.com"),
+            ],
+        )
+        .await;
+        assert_eq!(status, StatusCode::NOT_MODIFIED);
+        assert_eq!(
+            headers["cache-control"],
+            "public, max-age=31536000, immutable"
+        );
+        assert_eq!(headers["etag"], "\"etag-1\"");
+        assert_eq!(
+            headers["access-control-allow-origin"],
+            "https://admin.asodya.com"
+        );
+        assert_eq!(headers["cross-origin-resource-policy"], "cross-origin");
+        assert_eq!(headers["vary"], "Origin");
+        assert!(bytes.is_empty());
+
+        // Stale ?v= falls back to short must-revalidate cache policy.
+        let (status, headers, _) = raw_call(
+            s.clone(),
+            "GET",
+            "/user/avatar/v1/profile-user-1?v=stale-ref",
             vec![],
             &[("if-none-match", "\"etag-1\"")],
         )
         .await;
         assert_eq!(status, StatusCode::NOT_MODIFIED);
-        assert_eq!(headers["cache-control"], "public, max-age=300");
-        assert_eq!(headers["etag"], "\"etag-1\"");
-        assert!(bytes.is_empty());
+        assert_eq!(
+            headers["cache-control"],
+            "public, max-age=60, must-revalidate"
+        );
+        assert_eq!(headers["access-control-allow-origin"], "*");
 
-        // Profile GET now includes avatar_reference and avatar_url.
+        // Profile GET now includes avatar_reference and versioned avatar_url.
         let (status, profile_body) = call(
             s.clone(),
             "GET",
@@ -11058,10 +11131,10 @@ mod user_profile_and_avatar {
         assert_eq!(profile_body["data"]["avatar_reference"], "avatar-key-1");
         assert_eq!(
             profile_body["data"]["avatar_url"],
-            "/user/avatar/v1/profile-user-1"
+            "/user/avatar/v1/profile-user-1?v=avatar-key-1"
         );
 
-        // Replacing with JPEG uploads new key and deletes old key from FSM.
+        // Replacing with JPEG uploads new key, invalidates cache, and deletes old key from FSM.
         let (status, _, bytes) = raw_call(
             s.clone(),
             "POST",
@@ -11077,6 +11150,10 @@ mod user_profile_and_avatar {
         assert_eq!(status, StatusCode::CREATED);
         let body: Value = serde_json::from_slice(&bytes).unwrap();
         assert_eq!(body["data"]["avatar_reference"], "avatar-key-2");
+        assert_eq!(
+            body["data"]["avatar_url"],
+            "/user/avatar/v1/profile-user-1?v=avatar-key-2"
+        );
         assert_eq!(body["data"]["content_type"], "image/jpeg");
         assert!(
             store
@@ -11085,6 +11162,20 @@ mod user_profile_and_avatar {
                 .deleted_keys
                 .contains(&"avatar-key-1".to_owned())
         );
+
+        // GET after replacement fetches new JPEG from FSM (cache was invalidated) and repopulates cache.
+        let (status, headers, bytes) = raw_call(
+            s.clone(),
+            "GET",
+            "/user/avatar/v1/profile-user-1?v=avatar-key-2",
+            vec![],
+            &[],
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(bytes.as_ref(), jpeg_bytes.as_slice());
+        assert_eq!(headers["content-type"], "image/jpeg");
+        assert_eq!(store.lock().unwrap().download_count, 2);
 
         // Replacing with WebP uploads new key and deletes previous JPEG key.
         let (status, _, bytes) = raw_call(
@@ -11125,6 +11216,10 @@ mod user_profile_and_avatar {
         .await;
         assert_eq!(status, StatusCode::OK);
         assert_eq!(patched["data"]["avatar_reference"], "avatar-key-3");
+        assert_eq!(
+            patched["data"]["avatar_url"],
+            "/user/avatar/v1/profile-user-1?v=avatar-key-3"
+        );
         assert_eq!(patched["data"]["bio"], "Keeps avatar intact");
 
         // DELETE without CSRF is rejected.
@@ -11193,6 +11288,372 @@ mod user_profile_and_avatar {
         server.abort();
     }
 
+    #[tokio::test]
+    async fn avatar_redis_wire_cache_hit_invalidation_and_fail_open() {
+        use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
+
+        #[derive(Default)]
+        struct MockRedisState {
+            kv: HashMap<String, (Vec<u8>, Option<u64>)>,
+            commands: Vec<String>,
+            fail_avatar_ops: bool,
+        }
+
+        async fn read_resp_command<R: AsyncBufReadExt + Unpin>(
+            reader: &mut R,
+        ) -> Option<Vec<Vec<u8>>> {
+            let mut line = String::new();
+            let n = reader.read_line(&mut line).await.ok()?;
+            if n == 0 {
+                return None;
+            }
+            let trimmed = line.trim_end_matches(&['\r', '\n'][..]);
+            let count: usize = trimmed.strip_prefix('*')?.parse().ok()?;
+            let mut parts = Vec::with_capacity(count);
+            for _ in 0..count {
+                line.clear();
+                if reader.read_line(&mut line).await.ok()? == 0 {
+                    return None;
+                }
+                let len_str = line.trim_end_matches(&['\r', '\n'][..]).strip_prefix('$')?;
+                let len: usize = len_str.parse().ok()?;
+                let mut buf = vec![0u8; len];
+                reader.read_exact(&mut buf).await.ok()?;
+                let mut crlf = [0u8; 2];
+                reader.read_exact(&mut crlf).await.ok()?;
+                parts.push(buf);
+            }
+            Some(parts)
+        }
+
+        let redis_state = Arc::new(StdMutex::new(MockRedisState::default()));
+        let redis_listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let redis_addr = redis_listener.local_addr().unwrap();
+        let redis_state_srv = redis_state.clone();
+        let redis_server = tokio::spawn(async move {
+            loop {
+                let Ok((socket, _)) = redis_listener.accept().await else {
+                    break;
+                };
+                let state = redis_state_srv.clone();
+                tokio::spawn(async move {
+                    let (read_half, mut write_half) = socket.into_split();
+                    let mut reader = BufReader::new(read_half);
+                    while let Some(args) = read_resp_command(&mut reader).await {
+                        if args.is_empty() {
+                            break;
+                        }
+                        let cmd = String::from_utf8_lossy(&args[0]).to_ascii_uppercase();
+                        let (reply, should_close): (Vec<u8>, bool) = {
+                            let mut guard = state.lock().unwrap();
+                            let key = args
+                                .get(1)
+                                .map(|b| String::from_utf8_lossy(b).to_string())
+                                .unwrap_or_default();
+                            if guard.fail_avatar_ops && key.contains(":avatar:") {
+                                guard.commands.push(format!("ERR:{cmd}:{key}"));
+                                (b"-ERR simulated redis outage\r\n".to_vec(), false)
+                            } else {
+                                match cmd.as_str() {
+                                    "PING" => (b"+PONG\r\n".to_vec(), false),
+                                    "QUIT" => (b"+OK\r\n".to_vec(), true),
+                                    "SELECT" | "CLIENT" => (b"+OK\r\n".to_vec(), false),
+                                    "GET" => {
+                                        guard.commands.push(format!("GET:{key}"));
+                                        if let Some((val, _)) = guard.kv.get(&key) {
+                                            let mut out =
+                                                format!("${}\r\n", val.len()).into_bytes();
+                                            out.extend_from_slice(val);
+                                            out.extend_from_slice(b"\r\n");
+                                            (out, false)
+                                        } else {
+                                            (b"$-1\r\n".to_vec(), false)
+                                        }
+                                    }
+                                    "SET" => {
+                                        let val = args.get(2).cloned().unwrap_or_default();
+                                        let ttl = if args.len() >= 5
+                                            && String::from_utf8_lossy(&args[3])
+                                                .eq_ignore_ascii_case("EX")
+                                        {
+                                            String::from_utf8_lossy(&args[4]).parse::<u64>().ok()
+                                        } else {
+                                            None
+                                        };
+                                        guard
+                                            .commands
+                                            .push(format!("SET:{key}:ex={}", ttl.unwrap_or(0)));
+                                        guard.kv.insert(key, (val, ttl));
+                                        (b"+OK\r\n".to_vec(), false)
+                                    }
+                                    "DEL" => {
+                                        guard.commands.push(format!("DEL:{key}"));
+                                        let removed = usize::from(guard.kv.remove(&key).is_some());
+                                        (format!(":{removed}\r\n").into_bytes(), false)
+                                    }
+                                    _ => (b"+OK\r\n".to_vec(), false),
+                                }
+                            }
+                        };
+                        if write_half.write_all(&reply).await.is_err() || should_close {
+                            break;
+                        }
+                    }
+                });
+            }
+        });
+
+        type MockAvatarObjects = Arc<StdMutex<HashMap<String, (Vec<u8>, String, String)>>>;
+        let fsm_downloads = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let fsm_counter = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let fsm_objects: MockAvatarObjects = Arc::new(StdMutex::new(HashMap::new()));
+        let fsm_up_objs = fsm_objects.clone();
+        let fsm_up_ctr = fsm_counter.clone();
+        let fsm_get_objs = fsm_objects.clone();
+        let fsm_get_dl = fsm_downloads.clone();
+        let fsm_del_objs = fsm_objects.clone();
+
+        let fsm_app = Router::new()
+            .route(
+                "/profile/media",
+                post(move |mut form: Multipart| {
+                    let objs = fsm_up_objs.clone();
+                    let ctr = fsm_up_ctr.clone();
+                    async move {
+                        let mut data = Vec::new();
+                        let mut mime = "image/png".to_owned();
+                        while let Some(field) = form.next_field().await.unwrap() {
+                            if field.name() == Some("file") {
+                                if let Some(ct) = field.content_type() {
+                                    mime = ct.to_owned();
+                                }
+                                data = field.bytes().await.unwrap().to_vec();
+                            }
+                        }
+                        let n = ctr.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
+                        let key = format!("redis-avatar-{n}");
+                        objs.lock()
+                            .unwrap()
+                            .insert(key.clone(), (data, mime, format!("etag-{n}")));
+                        (
+                            StatusCode::CREATED,
+                            axum::Json(json!({"item": {"key": key}})),
+                        )
+                            .into_response()
+                    }
+                }),
+            )
+            .route(
+                "/profile/media/{key}",
+                get(move |AxumPath(key): AxumPath<String>| {
+                    let objs = fsm_get_objs.clone();
+                    let dl = fsm_get_dl.clone();
+                    async move {
+                        let found = objs.lock().unwrap().get(&key).cloned();
+                        match found {
+                            Some((bytes, ct, etag)) => {
+                                dl.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                                (
+                                    StatusCode::OK,
+                                    [("content-type", ct.as_str()), ("etag", etag.as_str())],
+                                    bytes,
+                                )
+                                    .into_response()
+                            }
+                            None => StatusCode::NOT_FOUND.into_response(),
+                        }
+                    }
+                }),
+            )
+            .route(
+                "/profile/media/{key}",
+                delete(move |AxumPath(key): AxumPath<String>| {
+                    let objs = fsm_del_objs.clone();
+                    async move {
+                        objs.lock().unwrap().remove(&key);
+                        (StatusCode::OK, axum::Json(json!({"deleted": true}))).into_response()
+                    }
+                }),
+            );
+
+        let fsm_listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let fsm_endpoint = format!("http://{}", fsm_listener.local_addr().unwrap());
+        let fsm_server =
+            tokio::spawn(async move { axum::serve(fsm_listener, fsm_app).await.unwrap() });
+
+        let mut s = setup_profile_state().await;
+        let redis_url = format!("redis://{redis_addr}/0");
+        s.cache = dal::cache::Cache::new(&redis_url, "api_for_apps:")
+            .await
+            .unwrap();
+        s.cache
+            .set(
+                "exchange_auth_app:profile-sid",
+                json!({
+                    "session_id": "profile-sid",
+                    "user_id": 1,
+                    "user_uuid_id": "profile-user-1",
+                    "email": "ada@example.test",
+                    "access_level": 3,
+                    "csrf_token": "profile-csrf"
+                }),
+                3600,
+                false,
+            )
+            .await
+            .unwrap();
+        {
+            let values = Arc::make_mut(&mut s.settings.values);
+            values.insert("FSM_MEDIA_ENDPOINT".into(), fsm_endpoint);
+            values.insert("PROFILE_FSM_APP_KEY".into(), "profile-only".into());
+        }
+
+        let png_bytes: Vec<u8> = vec![
+            0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48,
+            0x44, 0x52,
+        ];
+        let jpeg_bytes: Vec<u8> = vec![0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, b'J', b'F', b'I', b'F'];
+
+        // Upload avatar #1.
+        let (status, _, bytes) = raw_call(
+            s.clone(),
+            "POST",
+            "/user/avatar/v1/",
+            multipart_body("r1", "a.png", "image/png", &png_bytes),
+            &[
+                ("content-type", "multipart/form-data; boundary=r1"),
+                ("cookie", "sid=profile-sid; csrf=profile-csrf"),
+                ("x-csrf-token", "profile-csrf"),
+            ],
+        )
+        .await;
+        assert_eq!(status, StatusCode::CREATED);
+        let body: Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(
+            body["data"]["avatar_url"],
+            "/user/avatar/v1/profile-user-1?v=redis-avatar-1"
+        );
+
+        // First GET misses Redis, hits FSM once, and stores payload under api_for_apps:avatar:profile-user-1 with TTL 3600.
+        let (status, headers, bytes) = raw_call(
+            s.clone(),
+            "GET",
+            "/user/avatar/v1/profile-user-1?v=redis-avatar-1",
+            vec![],
+            &[("origin", "https://profile.asodya.com")],
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(bytes.as_ref(), png_bytes.as_slice());
+        assert_eq!(
+            headers["cache-control"],
+            "public, max-age=31536000, immutable"
+        );
+        assert_eq!(fsm_downloads.load(std::sync::atomic::Ordering::SeqCst), 1);
+        {
+            let guard = redis_state.lock().unwrap();
+            assert!(guard.kv.contains_key("api_for_apps:avatar:profile-user-1"));
+            assert!(
+                guard
+                    .commands
+                    .iter()
+                    .any(|c| c == "SET:api_for_apps:avatar:profile-user-1:ex=3600")
+            );
+        }
+
+        // Second GET hits Redis directly without hitting FSM.
+        let (status, _, bytes) = raw_call(
+            s.clone(),
+            "GET",
+            "/user/avatar/v1/profile-user-1?v=redis-avatar-1",
+            vec![],
+            &[],
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(bytes.as_ref(), png_bytes.as_slice());
+        assert_eq!(fsm_downloads.load(std::sync::atomic::Ordering::SeqCst), 1);
+
+        // Re-upload invalidates Redis key immediately.
+        let (status, _, _) = raw_call(
+            s.clone(),
+            "POST",
+            "/user/avatar/v1/",
+            multipart_body("r2", "b.jpg", "image/jpeg", &jpeg_bytes),
+            &[
+                ("content-type", "multipart/form-data; boundary=r2"),
+                ("cookie", "sid=profile-sid; csrf=profile-csrf"),
+                ("x-csrf-token", "profile-csrf"),
+            ],
+        )
+        .await;
+        assert_eq!(status, StatusCode::CREATED);
+        {
+            let guard = redis_state.lock().unwrap();
+            assert!(!guard.kv.contains_key("api_for_apps:avatar:profile-user-1"));
+            assert!(
+                guard
+                    .commands
+                    .iter()
+                    .any(|c| c == "DEL:api_for_apps:avatar:profile-user-1")
+            );
+        }
+
+        // Next GET repopulates Redis with the JPEG bytes.
+        let (status, headers, bytes) = raw_call(
+            s.clone(),
+            "GET",
+            "/user/avatar/v1/profile-user-1?v=redis-avatar-2",
+            vec![],
+            &[],
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(headers["content-type"], "image/jpeg");
+        assert_eq!(bytes.as_ref(), jpeg_bytes.as_slice());
+        assert_eq!(fsm_downloads.load(std::sync::atomic::Ordering::SeqCst), 2);
+
+        // Simulate Redis failure: GET fails open to FSM and still serves 200 OK.
+        redis_state.lock().unwrap().fail_avatar_ops = true;
+        let (status, headers, bytes) = raw_call(
+            s.clone(),
+            "GET",
+            "/user/avatar/v1/profile-user-1?v=redis-avatar-2",
+            vec![],
+            &[],
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(headers["content-type"], "image/jpeg");
+        assert_eq!(bytes.as_ref(), jpeg_bytes.as_slice());
+        assert_eq!(fsm_downloads.load(std::sync::atomic::Ordering::SeqCst), 3);
+
+        // Delete succeeds even while Redis fails, and when Redis recovers, cache key is gone.
+        redis_state.lock().unwrap().fail_avatar_ops = false;
+        let (status, body) = call(
+            s,
+            "DELETE",
+            "/user/avatar/v1/",
+            json!({}),
+            &[
+                ("cookie", "sid=profile-sid; csrf=profile-csrf"),
+                ("x-csrf-token", "profile-csrf"),
+            ],
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        assert!(
+            !redis_state
+                .lock()
+                .unwrap()
+                .kv
+                .contains_key("api_for_apps:avatar:profile-user-1")
+        );
+
+        fsm_server.abort();
+        redis_server.abort();
+    }
+
     #[test]
     fn profile_and_avatar_openapi_contract_matches_rules() {
         let spec: Value =
@@ -11218,15 +11679,22 @@ mod user_profile_and_avatar {
             assert_eq!(op["x-source"], "api_for_apps/src/presentation/profile.rs");
         }
 
-        // Public avatar route exposes Cache-Control and ETag headers.
-        let avatar_200 =
-            &spec["paths"]["/user/avatar/v1/{user_uuid_id}"]["get"]["responses"]["200"];
+        // Public avatar route exposes Cache-Control, ETag, CORP, Vary, CORS, and optional ?v= query param.
+        let avatar_get = &spec["paths"]["/user/avatar/v1/{user_uuid_id}"]["get"];
+        let avatar_200 = &avatar_get["responses"]["200"];
         assert!(avatar_200["headers"]["Cache-Control"].is_object());
         assert!(avatar_200["headers"]["ETag"].is_object());
-        assert_eq!(
-            spec["paths"]["/user/avatar/v1/{user_uuid_id}"]["get"]["security"],
-            json!([])
+        assert!(avatar_200["headers"]["Cross-Origin-Resource-Policy"].is_object());
+        assert!(avatar_200["headers"]["Vary"].is_object());
+        assert!(avatar_200["headers"]["Access-Control-Allow-Origin"].is_object());
+        assert!(
+            avatar_get["parameters"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|p| p["name"] == "v" && p["in"] == "query" && p["required"] == false)
         );
+        assert_eq!(avatar_get["security"], json!([]));
 
         // Option 2 envelope schemas are registered.
         for schema in [

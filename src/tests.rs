@@ -9377,3 +9377,902 @@ async fn annotations_tasks_post_subroutes_require_auth_and_sync_openapi() {
 
     server.abort();
 }
+
+mod user_profile_and_avatar {
+    use super::*;
+    use axum::{
+        Router,
+        body::Bytes,
+        extract::{Multipart, Path as AxumPath},
+        http::HeaderMap,
+        response::IntoResponse,
+        routing::{delete, get, post},
+    };
+    use std::sync::Mutex as StdMutex;
+
+    async fn setup_profile_state() -> domain::State {
+        let s = state().await;
+        let dal::database::Database::Sqlite(pool) = &s.db else {
+            unreachable!()
+        };
+        sqlx::query("CREATE UNIQUE INDEX user_uuid_profile_fixture ON defaultdb_user(uuid_id)")
+            .execute(pool)
+            .await
+            .unwrap();
+        for schema in [
+            include_str!("../migrations/001_app_catalog.sql"),
+            include_str!("../migrations/003_client_telemetry.sql"),
+            include_str!("../migrations/007_user_profile_details.sql"),
+        ] {
+            sqlx::raw_sql(&schema.replace("public.", ""))
+                .execute(pool)
+                .await
+                .unwrap();
+        }
+        sqlx::raw_sql(
+            "INSERT INTO defaultdb_app(id,name,is_active) VALUES('certifications','Certifications',true),('tasks','Tasks',true),('archived','Archived',false);
+             INSERT INTO defaultdb_user(id,uuid_id,email,access_level,is_active,username,first_name,last_name,password,last_login,date_joined,phone_number,supabase_user_id)
+             VALUES(1,'profile-user-1','ada@example.test',3,1,'ada','Ada','Lovelace','hashed-secret','2026-12-26T10:00:00Z','2026-01-01T00:00:00Z','+66810000000','supa-1');
+             INSERT INTO defaultdb_user(id,uuid_id,email,access_level,is_active,username,first_name,last_name,password)
+             VALUES(2,'profile-admin-1','admin@example.test',1,1,'root','Admin','User','hashed-admin');",
+        )
+        .execute(pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO defaultdb_usage_session(id,app_id,user_id,started_at,user_agent,ip,locale,theme,viewport_width,viewport_height)
+             VALUES('sess-1','certifications','profile-user-1',$1,'Synthetic','192.0.2.1','en','light',1280,720),
+                   ('sess-2','certifications','profile-user-1',$2,'Synthetic','192.0.2.1','en','dark',1280,720)",
+        )
+        .bind(chrono::DateTime::from_timestamp(1_766_700_000, 0).unwrap())
+        .bind(chrono::DateTime::from_timestamp(1_766_750_000, 0).unwrap())
+        .execute(pool)
+        .await
+        .unwrap();
+
+        s.cache
+            .set(
+                "exchange_auth_app:profile-sid",
+                json!({
+                    "session_id": "profile-sid",
+                    "user_id": 1,
+                    "user_uuid_id": "profile-user-1",
+                    "email": "ada@example.test",
+                    "access_level": 3,
+                    "csrf_token": "profile-csrf"
+                }),
+                3600,
+                false,
+            )
+            .await
+            .unwrap();
+        s.cache
+            .set(
+                "exchange_auth_app:profile-admin-sid",
+                json!({
+                    "session_id": "profile-admin-sid",
+                    "user_id": 2,
+                    "user_uuid_id": "profile-admin-1",
+                    "email": "admin@example.test",
+                    "access_level": 1,
+                    "csrf_token": "admin-csrf"
+                }),
+                3600,
+                false,
+            )
+            .await
+            .unwrap();
+        s
+    }
+
+    fn multipart_body(
+        boundary: &str,
+        filename: &str,
+        content_type: &str,
+        payload: &[u8],
+    ) -> Vec<u8> {
+        let mut out = Vec::new();
+        out.extend_from_slice(
+            format!(
+                "--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{filename}\"\r\nContent-Type: {content_type}\r\n\r\n"
+            )
+            .as_bytes(),
+        );
+        out.extend_from_slice(payload);
+        out.extend_from_slice(format!("\r\n--{boundary}--\r\n").as_bytes());
+        out
+    }
+
+    async fn raw_call(
+        s: domain::State,
+        method: &str,
+        path: &str,
+        body: Vec<u8>,
+        headers: &[(&str, &str)],
+    ) -> (StatusCode, HeaderMap, Bytes) {
+        let mut req = Request::builder().method(method).uri(path);
+        for (k, v) in headers {
+            req = req.header(*k, *v);
+        }
+        let mut req = req.body(Body::from(body)).unwrap();
+        req.extensions_mut().insert(ConnectInfo(
+            "127.0.0.1:5000".parse::<std::net::SocketAddr>().unwrap(),
+        ));
+        let resp = presentation::router(s).oneshot(req).await.unwrap();
+        let status = resp.status();
+        let headers = resp.headers().clone();
+        let bytes = to_bytes(resp.into_body(), 8 * 1024 * 1024).await.unwrap();
+        (status, headers, bytes)
+    }
+
+    #[tokio::test]
+    async fn migration_007_is_normalized_idempotent_and_enforces_theme_mode_check() {
+        let sql = include_str!("../migrations/007_user_profile_details.sql");
+        let upper = sql.to_ascii_uppercase();
+        assert!(!upper.contains("JSONB"), "migration 007 must not use JSONB");
+        assert!(
+            !upper.contains("ARRAY") && !sql.contains("[]"),
+            "migration 007 must not use ARRAY columns"
+        );
+        assert!(
+            !upper.contains("ALTER TABLE"),
+            "migration 007 must not alter defaultdb_user"
+        );
+
+        let s = setup_profile_state().await;
+        let dal::database::Database::Sqlite(pool) = &s.db else {
+            unreachable!()
+        };
+        // Re-applying migration 007 is idempotent.
+        sqlx::raw_sql(&sql.replace("public.", ""))
+            .execute(pool)
+            .await
+            .unwrap();
+
+        sqlx::query("INSERT INTO user_profile_details(user_uuid_id) VALUES('profile-user-1')")
+            .execute(pool)
+            .await
+            .unwrap();
+        let row: (String, bool) = sqlx::query_as(
+            "SELECT theme_mode, minimal_3d_mode FROM user_profile_details WHERE user_uuid_id='profile-user-1'",
+        )
+        .fetch_one(pool)
+        .await
+        .unwrap();
+        assert_eq!(row, ("system".to_owned(), false));
+
+        // CHECK constraint rejects invalid theme_mode values.
+        let invalid = sqlx::query(
+            "UPDATE user_profile_details SET theme_mode='neon' WHERE user_uuid_id='profile-user-1'",
+        )
+        .execute(pool)
+        .await;
+        assert!(invalid.is_err());
+    }
+
+    #[tokio::test]
+    async fn profile_get_patch_csrf_validation_and_legacy_user_info_compat() {
+        let s = setup_profile_state().await;
+
+        // Routes never exist under /apps/profile/...
+        assert!(!presentation::profile::route("/apps/profile/v1/"));
+        assert!(s.settings.target("profile").is_none());
+        assert_eq!(
+            call(
+                s.clone(),
+                "GET",
+                "/apps/profile/v1/",
+                json!({}),
+                &[("cookie", "sid=profile-sid")]
+            )
+            .await
+            .0,
+            StatusCode::BAD_REQUEST
+        );
+
+        // Unauthenticated and admin-key-only callers cannot read profile.
+        for headers in [&[][..], &[("authorization", "test-admin")][..]] {
+            let (status, body) =
+                call(s.clone(), "GET", "/user/profile/v1/", json!({}), headers).await;
+            assert_eq!(status, StatusCode::UNAUTHORIZED);
+            assert_eq!(body["message"]["code"], "authentication_required");
+            assert!(body["message"]["text"].is_string());
+            assert!(body["data"].is_null());
+        }
+
+        // Trailing-slash normalization redirect.
+        let (status, headers, _) = raw_call(
+            s.clone(),
+            "GET",
+            "/user/profile/v1",
+            vec![],
+            &[("cookie", "sid=profile-sid")],
+        )
+        .await;
+        assert_eq!(status, StatusCode::TEMPORARY_REDIRECT);
+        assert_eq!(headers["location"], "/user/profile/v1/");
+
+        // Authenticated GET returns merged Option 2 envelope + connected apps + CSRF cookie sync.
+        let (status, headers, body) = call_with_headers(
+            s.clone(),
+            "GET",
+            "/user/profile/v1/",
+            json!({}),
+            &[("cookie", "sid=profile-sid")],
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        assert_eq!(headers["cache-control"], "no-store");
+        assert!(
+            headers
+                .get_all("set-cookie")
+                .iter()
+                .any(|v| v.to_str().unwrap().starts_with("csrf=profile-csrf;"))
+        );
+        assert_eq!(body["message"]["code"], "profile_retrieved");
+        assert_eq!(body["data"]["user_uuid_id"], "profile-user-1");
+        assert_eq!(body["data"]["email"], "ada@example.test");
+        assert_eq!(body["data"]["first_name"], "Ada");
+        assert_eq!(body["data"]["last_name"], "Lovelace");
+        assert_eq!(body["data"]["theme_mode"], "system");
+        assert_eq!(body["data"]["minimal_3d_mode"], false);
+        assert!(body["data"]["avatar_reference"].is_null());
+        assert!(body["data"]["avatar_url"].is_null());
+        assert!(body["data"].get("password").is_none());
+        let apps = body["data"]["connected_apps"].as_array().unwrap();
+        assert_eq!(apps.len(), 2);
+        let certs = apps
+            .iter()
+            .find(|a| a["app_id"] == "certifications")
+            .unwrap();
+        assert_eq!(certs["has_activity"], true);
+        assert_eq!(certs["session_count"], 2);
+        assert_eq!(certs["origin"], "https://certifications.asodya.com");
+        assert!(certs["last_seen_at"].is_string());
+
+        // PATCH without CSRF is rejected with 403 Option 2 envelope.
+        let (status, body) = call(
+            s.clone(),
+            "PATCH",
+            "/user/profile/v1/",
+            json!({"bio": "No CSRF"}),
+            &[("cookie", "sid=profile-sid; csrf=profile-csrf")],
+        )
+        .await;
+        assert_eq!(status, StatusCode::FORBIDDEN);
+        assert_eq!(body["message"]["code"], "csrf_invalid");
+
+        // Unsupported method returns 405 Option 2 envelope.
+        let (status, body) = call(
+            s.clone(),
+            "POST",
+            "/user/profile/v1/",
+            json!({}),
+            &[
+                ("cookie", "sid=profile-sid; csrf=profile-csrf"),
+                ("x-csrf-token", "profile-csrf"),
+            ],
+        )
+        .await;
+        assert_eq!(status, StatusCode::METHOD_NOT_ALLOWED);
+        assert_eq!(body["message"]["code"], "method_not_allowed");
+
+        // Valid PATCH updates defaultdb_user and upserts user_profile_details.
+        let (status, body) = call(
+            s.clone(),
+            "PATCH",
+            "/user/profile/v1/",
+            json!({
+                "first_name": "Augusta",
+                "last_name": "King",
+                "phone_number": "+66 81-234-5678",
+                "bio": "Analytical engine author.",
+                "address_line": "10 Downing St",
+                "city": "Bangkok",
+                "state_region": "Bangkok",
+                "postal_code": "10110",
+                "country_code": "th",
+                "timezone": "Asia/Bangkok",
+                "locale": "en-US",
+                "theme_mode": "dark",
+                "minimal_3d_mode": true
+            }),
+            &[
+                ("cookie", "sid=profile-sid; csrf=profile-csrf"),
+                ("x-csrf-token", "profile-csrf"),
+            ],
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        assert_eq!(body["message"]["code"], "profile_updated");
+        assert_eq!(body["data"]["first_name"], "Augusta");
+        assert_eq!(body["data"]["last_name"], "King");
+        assert_eq!(body["data"]["phone_number"], "+66 81-234-5678");
+        assert_eq!(body["data"]["bio"], "Analytical engine author.");
+        assert_eq!(body["data"]["country_code"], "TH");
+        assert_eq!(body["data"]["theme_mode"], "dark");
+        assert_eq!(body["data"]["minimal_3d_mode"], true);
+        assert!(body["data"]["updated_at"].is_string());
+
+        // Partial PATCH preserves omitted fields and clears explicit null fields.
+        let (status, body) = call(
+            s.clone(),
+            "PATCH",
+            "/user/profile/v1/",
+            json!({
+                "city": "Chiang Mai",
+                "bio": null,
+                "phone_number": null
+            }),
+            &[
+                ("cookie", "sid=profile-sid; csrf=profile-csrf"),
+                ("x-csrf-token", "profile-csrf"),
+            ],
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        assert_eq!(body["data"]["first_name"], "Augusta");
+        assert_eq!(body["data"]["city"], "Chiang Mai");
+        assert_eq!(body["data"]["country_code"], "TH");
+        assert_eq!(body["data"]["theme_mode"], "dark");
+        assert_eq!(body["data"]["minimal_3d_mode"], true);
+        assert!(body["data"]["bio"].is_null());
+        assert!(body["data"]["phone_number"].is_null());
+
+        // Validation rejects invalid values and unknown fields with 422 Option 2 envelope.
+        for bad_payload in [
+            json!({"theme_mode": "neon"}),
+            json!({"theme_mode": null}),
+            json!({"minimal_3d_mode": null}),
+            json!({"country_code": "123"}),
+            json!({"access_level": 1}),
+            json!({"avatar_reference": "forged-key"}),
+            json!({"bio": "a".repeat(2001)}),
+        ] {
+            let (status, body) = call(
+                s.clone(),
+                "PATCH",
+                "/user/profile/v1/",
+                bad_payload.clone(),
+                &[
+                    ("cookie", "sid=profile-sid; csrf=profile-csrf"),
+                    ("x-csrf-token", "profile-csrf"),
+                ],
+            )
+            .await;
+            assert_eq!(
+                status,
+                StatusCode::UNPROCESSABLE_ENTITY,
+                "expected 422 for {bad_payload}: {body}"
+            );
+            assert_eq!(body["message"]["code"], "invalid_profile_data");
+            assert!(body["data"].is_null());
+        }
+
+        // Existing /user/info/v1/, /user/info/v1/fields, /user/info/v1/all stay 100% compatible.
+        let (status, legacy_info) = call(
+            s.clone(),
+            "GET",
+            "/user/info/v1/",
+            json!({}),
+            &[("cookie", "sid=profile-sid; csrf=profile-csrf")],
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(legacy_info["data"]["first_name"], "Augusta");
+        assert_eq!(legacy_info["data"]["last_name"], "King");
+        assert!(legacy_info["data"].get("password").is_none());
+
+        let (status, fields) = call(
+            s.clone(),
+            "GET",
+            "/user/info/v1/fields",
+            json!({}),
+            &[("cookie", "sid=profile-sid")],
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(fields["data"].is_object());
+
+        let (status, all_users) = call(
+            s,
+            "GET",
+            "/user/info/v1/all",
+            json!({}),
+            &[("cookie", "sid=profile-admin-sid")],
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(all_users["data"].as_array().unwrap().len(), 2);
+    }
+
+    #[tokio::test]
+    async fn avatar_upload_magic_bytes_size_fsm_isolation_stream_cache_and_delete() {
+        #[derive(Default)]
+        struct MockFsmStore {
+            counter: u64,
+            objects: HashMap<String, (Vec<u8>, String, String)>,
+            deleted_keys: Vec<String>,
+        }
+
+        let store = Arc::new(StdMutex::new(MockFsmStore::default()));
+        let store_upload = store.clone();
+        let store_get = store.clone();
+        let store_delete = store.clone();
+
+        let fsm_app = Router::new()
+            .route(
+                "/profile/media",
+                post(move |headers: HeaderMap, mut form: Multipart| {
+                    let store = store_upload.clone();
+                    async move {
+                        if headers.get("authorization").and_then(|v| v.to_str().ok())
+                            != Some("Bearer profile-only")
+                        {
+                            return (
+                                StatusCode::UNAUTHORIZED,
+                                axum::Json(json!({"error": "bad key"})),
+                            )
+                                .into_response();
+                        }
+                        let mut album = None;
+                        let mut file_bytes = None;
+                        let mut mime = None;
+                        while let Some(field) = form.next_field().await.unwrap() {
+                            match field.name() {
+                                Some("album") => album = Some(field.text().await.unwrap()),
+                                Some("file") => {
+                                    mime = field.content_type().map(ToString::to_string);
+                                    file_bytes = Some(field.bytes().await.unwrap().to_vec());
+                                }
+                                _ => {}
+                            }
+                        }
+                        assert_eq!(album.as_deref(), Some("user-profile-user-1"));
+                        let data = file_bytes.unwrap();
+                        let content_type =
+                            mime.unwrap_or_else(|| "application/octet-stream".into());
+                        let mut guard = store.lock().unwrap();
+                        guard.counter += 1;
+                        let key = format!("avatar-key-{}", guard.counter);
+                        let etag = format!("etag-{}", guard.counter);
+                        guard
+                            .objects
+                            .insert(key.clone(), (data, content_type, etag));
+                        (
+                            StatusCode::CREATED,
+                            axum::Json(json!({"item": {"key": key}})),
+                        )
+                            .into_response()
+                    }
+                }),
+            )
+            .route(
+                "/profile/media/{key}",
+                get(move |headers: HeaderMap, AxumPath(key): AxumPath<String>| {
+                    let store = store_get.clone();
+                    async move {
+                        if headers.get("authorization").and_then(|v| v.to_str().ok())
+                            != Some("Bearer profile-only")
+                        {
+                            return StatusCode::UNAUTHORIZED.into_response();
+                        }
+                        let guard = store.lock().unwrap();
+                        match guard.objects.get(&key) {
+                            Some((bytes, content_type, etag)) => (
+                                StatusCode::OK,
+                                [
+                                    ("content-type", content_type.as_str()),
+                                    ("etag", etag.as_str()),
+                                ],
+                                bytes.clone(),
+                            )
+                                .into_response(),
+                            None => StatusCode::NOT_FOUND.into_response(),
+                        }
+                    }
+                }),
+            )
+            .route(
+                "/profile/media/{key}",
+                delete(move |headers: HeaderMap, AxumPath(key): AxumPath<String>| {
+                    let store = store_delete.clone();
+                    async move {
+                        if headers.get("authorization").and_then(|v| v.to_str().ok())
+                            != Some("Bearer profile-only")
+                        {
+                            return StatusCode::UNAUTHORIZED.into_response();
+                        }
+                        let mut guard = store.lock().unwrap();
+                        guard.deleted_keys.push(key.clone());
+                        if guard.objects.remove(&key).is_some() {
+                            (StatusCode::OK, axum::Json(json!({"deleted": true}))).into_response()
+                        } else {
+                            StatusCode::NOT_FOUND.into_response()
+                        }
+                    }
+                }),
+            );
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let endpoint = format!("http://{}", listener.local_addr().unwrap());
+        let server = tokio::spawn(async move { axum::serve(listener, fsm_app).await.unwrap() });
+
+        let mut s = setup_profile_state().await;
+        {
+            let values = Arc::make_mut(&mut s.settings.values);
+            values.insert("FSM_MEDIA_ENDPOINT".into(), endpoint);
+            values.insert("FSM_APP_KEY".into(), "gateway-only".into());
+            values.insert("SUPPORT_FSM_APP_KEY".into(), "support-only".into());
+        }
+
+        // GET avatar returns 404 Option 2 envelope cleanly when no avatar is set.
+        let (status, body) = call(
+            s.clone(),
+            "GET",
+            "/user/avatar/v1/profile-user-1",
+            json!({}),
+            &[],
+        )
+        .await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+        assert_eq!(body["message"]["code"], "avatar_not_found");
+
+        let png_bytes: Vec<u8> = vec![
+            0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48,
+            0x44, 0x52,
+        ];
+        let jpeg_bytes: Vec<u8> = vec![0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, b'J', b'F', b'I', b'F'];
+        let webp_bytes: Vec<u8> = vec![
+            b'R', b'I', b'F', b'F', 0x24, 0x00, 0x00, 0x00, b'W', b'E', b'B', b'P', b'V', b'P',
+            b'8', b' ',
+        ];
+
+        // CSRF is enforced on POST /user/avatar/v1/.
+        let (status, _, bytes) = raw_call(
+            s.clone(),
+            "POST",
+            "/user/avatar/v1/",
+            multipart_body("b1", "pic.png", "image/png", &png_bytes),
+            &[
+                ("content-type", "multipart/form-data; boundary=b1"),
+                ("cookie", "sid=profile-sid; csrf=profile-csrf"),
+            ],
+        )
+        .await;
+        assert_eq!(status, StatusCode::FORBIDDEN);
+        let body: Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(body["message"]["code"], "csrf_invalid");
+
+        // Strict FSM isolation: without PROFILE_FSM_APP_KEY, upload returns 503 even though
+        // FSM_APP_KEY and SUPPORT_FSM_APP_KEY are configured.
+        let (status, _, bytes) = raw_call(
+            s.clone(),
+            "POST",
+            "/user/avatar/v1/",
+            multipart_body("b2", "pic.png", "image/png", &png_bytes),
+            &[
+                ("content-type", "multipart/form-data; boundary=b2"),
+                ("cookie", "sid=profile-sid; csrf=profile-csrf"),
+                ("x-csrf-token", "profile-csrf"),
+            ],
+        )
+        .await;
+        assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+        let body: Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(body["message"]["code"], "avatar_storage_not_configured");
+
+        // Configure dedicated PROFILE_FSM_APP_KEY.
+        Arc::make_mut(&mut s.settings.values)
+            .insert("PROFILE_FSM_APP_KEY".into(), "profile-only".into());
+
+        // Empty file rejected with 422.
+        let (status, _, bytes) = raw_call(
+            s.clone(),
+            "POST",
+            "/user/avatar/v1/",
+            multipart_body("b3", "empty.png", "image/png", &[]),
+            &[
+                ("content-type", "multipart/form-data; boundary=b3"),
+                ("cookie", "sid=profile-sid; csrf=profile-csrf"),
+                ("x-csrf-token", "profile-csrf"),
+            ],
+        )
+        .await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(
+            serde_json::from_slice::<Value>(&bytes).unwrap()["message"]["code"],
+            "empty_avatar_file"
+        );
+
+        // Oversized (> 5 MiB) file rejected with 413 before hitting FSM.
+        let mut oversized = png_bytes.clone();
+        oversized.resize(5 * 1024 * 1024 + 1, 0x00);
+        let (status, _, bytes) = raw_call(
+            s.clone(),
+            "POST",
+            "/user/avatar/v1/",
+            multipart_body("b4", "huge.png", "image/png", &oversized),
+            &[
+                ("content-type", "multipart/form-data; boundary=b4"),
+                ("cookie", "sid=profile-sid; csrf=profile-csrf"),
+                ("x-csrf-token", "profile-csrf"),
+            ],
+        )
+        .await;
+        assert_eq!(status, StatusCode::PAYLOAD_TOO_LARGE);
+        let body: Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(body["message"]["code"], "avatar_too_large");
+        assert_eq!(body["message"]["details"]["max_bytes"], 5 * 1024 * 1024);
+
+        // Spoofed MIME type (HTML bytes pretending to be image/png) rejected with 415.
+        let (status, _, bytes) = raw_call(
+            s.clone(),
+            "POST",
+            "/user/avatar/v1/",
+            multipart_body("b5", "fake.png", "image/png", b"<html>not an image</html>"),
+            &[
+                ("content-type", "multipart/form-data; boundary=b5"),
+                ("cookie", "sid=profile-sid; csrf=profile-csrf"),
+                ("x-csrf-token", "profile-csrf"),
+            ],
+        )
+        .await;
+        assert_eq!(status, StatusCode::UNSUPPORTED_MEDIA_TYPE);
+        let body: Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(body["message"]["code"], "unsupported_avatar_type");
+
+        // Valid PNG upload persists avatar_reference and returns 201 Option 2 envelope.
+        let (status, _, bytes) = raw_call(
+            s.clone(),
+            "POST",
+            "/user/avatar/v1/",
+            multipart_body("b6", "avatar.png", "application/octet-stream", &png_bytes),
+            &[
+                ("content-type", "multipart/form-data; boundary=b6"),
+                ("cookie", "sid=profile-sid; csrf=profile-csrf"),
+                ("x-csrf-token", "profile-csrf"),
+            ],
+        )
+        .await;
+        assert_eq!(status, StatusCode::CREATED);
+        let body: Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(body["message"]["code"], "avatar_uploaded");
+        assert_eq!(body["data"]["avatar_reference"], "avatar-key-1");
+        assert_eq!(body["data"]["avatar_url"], "/user/avatar/v1/profile-user-1");
+        assert_eq!(body["data"]["content_type"], "image/png");
+        assert_eq!(body["data"]["size_bytes"], png_bytes.len());
+
+        // Public GET /user/avatar/v1/{user_uuid_id} streams PNG bytes with caching headers.
+        let (status, headers, bytes) = raw_call(
+            s.clone(),
+            "GET",
+            "/user/avatar/v1/profile-user-1",
+            vec![],
+            &[],
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(bytes.as_ref(), png_bytes.as_slice());
+        assert_eq!(headers["content-type"], "image/png");
+        assert_eq!(headers["cache-control"], "public, max-age=300");
+        assert_eq!(headers["etag"], "\"etag-1\"");
+        assert_eq!(headers["x-content-type-options"], "nosniff");
+
+        // Conditional If-None-Match returns 304 Not Modified.
+        let (status, headers, bytes) = raw_call(
+            s.clone(),
+            "GET",
+            "/user/avatar/v1/profile-user-1",
+            vec![],
+            &[("if-none-match", "\"etag-1\"")],
+        )
+        .await;
+        assert_eq!(status, StatusCode::NOT_MODIFIED);
+        assert_eq!(headers["cache-control"], "public, max-age=300");
+        assert_eq!(headers["etag"], "\"etag-1\"");
+        assert!(bytes.is_empty());
+
+        // Profile GET now includes avatar_reference and avatar_url.
+        let (status, profile_body) = call(
+            s.clone(),
+            "GET",
+            "/user/profile/v1/",
+            json!({}),
+            &[("cookie", "sid=profile-sid")],
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(profile_body["data"]["avatar_reference"], "avatar-key-1");
+        assert_eq!(
+            profile_body["data"]["avatar_url"],
+            "/user/avatar/v1/profile-user-1"
+        );
+
+        // Replacing with JPEG uploads new key and deletes old key from FSM.
+        let (status, _, bytes) = raw_call(
+            s.clone(),
+            "POST",
+            "/user/avatar/v1/",
+            multipart_body("b7", "photo.jpg", "image/jpeg", &jpeg_bytes),
+            &[
+                ("content-type", "multipart/form-data; boundary=b7"),
+                ("cookie", "sid=profile-sid; csrf=profile-csrf"),
+                ("x-csrf-token", "profile-csrf"),
+            ],
+        )
+        .await;
+        assert_eq!(status, StatusCode::CREATED);
+        let body: Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(body["data"]["avatar_reference"], "avatar-key-2");
+        assert_eq!(body["data"]["content_type"], "image/jpeg");
+        assert!(
+            store
+                .lock()
+                .unwrap()
+                .deleted_keys
+                .contains(&"avatar-key-1".to_owned())
+        );
+
+        // Replacing with WebP uploads new key and deletes previous JPEG key.
+        let (status, _, bytes) = raw_call(
+            s.clone(),
+            "POST",
+            "/user/avatar/v1/",
+            multipart_body("b8", "pic.webp", "image/webp", &webp_bytes),
+            &[
+                ("content-type", "multipart/form-data; boundary=b8"),
+                ("cookie", "sid=profile-sid; csrf=profile-csrf"),
+                ("x-csrf-token", "profile-csrf"),
+            ],
+        )
+        .await;
+        assert_eq!(status, StatusCode::CREATED);
+        let body: Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(body["data"]["avatar_reference"], "avatar-key-3");
+        assert_eq!(body["data"]["content_type"], "image/webp");
+        assert!(
+            store
+                .lock()
+                .unwrap()
+                .deleted_keys
+                .contains(&"avatar-key-2".to_owned())
+        );
+
+        // PATCH profile details preserves avatar_reference.
+        let (status, patched) = call(
+            s.clone(),
+            "PATCH",
+            "/user/profile/v1/",
+            json!({"bio": "Keeps avatar intact"}),
+            &[
+                ("cookie", "sid=profile-sid; csrf=profile-csrf"),
+                ("x-csrf-token", "profile-csrf"),
+            ],
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(patched["data"]["avatar_reference"], "avatar-key-3");
+        assert_eq!(patched["data"]["bio"], "Keeps avatar intact");
+
+        // DELETE without CSRF is rejected.
+        let (status, body) = call(
+            s.clone(),
+            "DELETE",
+            "/user/avatar/v1/",
+            json!({}),
+            &[("cookie", "sid=profile-sid; csrf=profile-csrf")],
+        )
+        .await;
+        assert_eq!(status, StatusCode::FORBIDDEN);
+        assert_eq!(body["message"]["code"], "csrf_invalid");
+
+        // DELETE with CSRF clears DB reference and removes FSM object.
+        let (status, body) = call(
+            s.clone(),
+            "DELETE",
+            "/user/avatar/v1/",
+            json!({}),
+            &[
+                ("cookie", "sid=profile-sid; csrf=profile-csrf"),
+                ("x-csrf-token", "profile-csrf"),
+            ],
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        assert_eq!(body["message"]["code"], "avatar_removed");
+        assert_eq!(body["data"]["removed"], true);
+        assert!(body["data"]["avatar_reference"].is_null());
+        assert!(body["data"]["avatar_url"].is_null());
+        assert!(
+            store
+                .lock()
+                .unwrap()
+                .deleted_keys
+                .contains(&"avatar-key-3".to_owned())
+        );
+
+        // After delete, GET avatar returns 404 cleanly and repeat DELETE is idempotent.
+        let (status, body) = call(
+            s.clone(),
+            "GET",
+            "/user/avatar/v1/profile-user-1",
+            json!({}),
+            &[],
+        )
+        .await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+        assert_eq!(body["message"]["code"], "avatar_not_found");
+
+        let (status, body) = call(
+            s,
+            "DELETE",
+            "/user/avatar/v1/",
+            json!({}),
+            &[
+                ("cookie", "sid=profile-sid; csrf=profile-csrf"),
+                ("x-csrf-token", "profile-csrf"),
+            ],
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(body["data"]["removed"], false);
+
+        server.abort();
+    }
+
+    #[test]
+    fn profile_and_avatar_openapi_contract_matches_rules() {
+        let spec: Value =
+            serde_json::from_str(include_str!("presentation/assets/openapi.json")).unwrap();
+        let paths = spec["paths"].as_object().unwrap();
+
+        // Zero /apps/profile/ routes may exist in OpenAPI.
+        assert!(
+            !paths.keys().any(|p| p.starts_with("/apps/profile")),
+            "profile routes must live strictly under /user/"
+        );
+
+        for (path, method, expected_access) in [
+            ("/user/profile/v1/", "get", "session"),
+            ("/user/profile/v1/", "patch", "session"),
+            ("/user/avatar/v1/", "post", "session"),
+            ("/user/avatar/v1/", "delete", "session"),
+            ("/user/avatar/v1/{user_uuid_id}", "get", "public"),
+        ] {
+            let op = &spec["paths"][path][method];
+            assert!(op.is_object(), "missing openapi operation {method} {path}");
+            assert_eq!(op["x-access-level"], expected_access);
+            assert_eq!(op["x-source"], "api_for_apps/src/presentation/profile.rs");
+        }
+
+        // Public avatar route exposes Cache-Control and ETag headers.
+        let avatar_200 =
+            &spec["paths"]["/user/avatar/v1/{user_uuid_id}"]["get"]["responses"]["200"];
+        assert!(avatar_200["headers"]["Cache-Control"].is_object());
+        assert!(avatar_200["headers"]["ETag"].is_object());
+        assert_eq!(
+            spec["paths"]["/user/avatar/v1/{user_uuid_id}"]["get"]["security"],
+            json!([])
+        );
+
+        // Option 2 envelope schemas are registered.
+        for schema in [
+            "ProfileEnvelopeMessage",
+            "ProfileErrorEnvelope",
+            "UserProfileData",
+            "UserProfileResponse",
+            "UserProfilePatchRequest",
+            "AvatarUploadData",
+            "AvatarUploadResponse",
+            "AvatarDeleteData",
+            "AvatarDeleteResponse",
+            "ConnectedAppSummary",
+        ] {
+            assert!(
+                spec["components"]["schemas"][schema].is_object(),
+                "missing OpenAPI schema {schema}"
+            );
+        }
+    }
+}

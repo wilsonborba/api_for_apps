@@ -69,7 +69,8 @@
     "supports",
     "profile",
     "admin",
-    "oryzelo"
+    "oryzelo",
+    "parallax"
   ],
   "APP_EXCHANGE_ORIGINS": {
     "certifications": [
@@ -130,6 +131,9 @@
     ],
     "oryzelo": [
       "https://oryzelo.asodya.com"
+    ],
+    "parallax": [
+      "https://parallax.asodya.com"
     ]
   },
   "CORTEX_WEB_LOCAL_ORIGIN": "",

@@ -1,5 +1,67 @@
 use super::*;
-use crate::domain::support;
+use crate::dal::remote::fsm::FsmDownloadError;
+use crate::domain::support::{self, SupportError};
+use axum::body::Body;
+use axum::http::header::{CACHE_CONTROL, CONTENT_DISPOSITION, CONTENT_LENGTH, CONTENT_TYPE, ETAG};
+
+fn envelope(status: u16, code: &str, text: &str, data: Value) -> Response {
+    (
+        StatusCode::from_u16(status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR),
+        axum::Json(json!({
+            "message": {
+                "code": code,
+                "text": text,
+            },
+            "data": data,
+        })),
+    )
+        .into_response()
+}
+
+fn error_envelope(err: SupportError) -> Response {
+    match err {
+        SupportError::NotFound => envelope(
+            404,
+            "support_ticket_not_found",
+            "Support ticket not found.",
+            Value::Null,
+        ),
+        SupportError::Forbidden(code, text) => envelope(403, code, text, Value::Null),
+        SupportError::Validation(code, text) => envelope(422, code, text, Value::Null),
+        SupportError::UpstreamFailed(code, text) => envelope(502, code, text, Value::Null),
+        SupportError::Internal => envelope(
+            500,
+            "support_internal_error",
+            "Support ticket operation failed.",
+            Value::Null,
+        ),
+    }
+}
+
+fn parse_option2_json(b: &Bytes) -> Result<Value, Box<Response>> {
+    serde_json::from_slice(b).map_err(|_| {
+        Box::new(envelope(
+            422,
+            "invalid_json_body",
+            "Request body must be valid JSON.",
+            Value::Null,
+        ))
+    })
+}
+
+fn is_new_support_route(m: &Method, path: &str, parts: &[&str]) -> bool {
+    (path.starts_with("attachments/") && *m == Method::GET)
+        || (parts.len() == 3
+            && parts[0] == "tickets"
+            && parts[2] == "status"
+            && *m == Method::PATCH)
+        || (parts.len() == 2 && parts[0] == "tickets" && *m == Method::PATCH)
+        || (parts.len() == 3
+            && parts[0] == "tickets"
+            && parts[2] == "internal-notes"
+            && *m == Method::POST)
+}
+
 pub async fn handle(
     s: &State,
     m: &Method,
@@ -8,6 +70,10 @@ pub async fn handle(
     h: &HeaderMap,
     b: Bytes,
 ) -> Response {
+    let parts: Vec<_> = path.split('/').collect();
+    if is_new_support_route(m, path, &parts) {
+        return handle_extended(s, m, path, &parts, h, b).await;
+    }
     if let Err(e) = auth::verify(s, h, m.as_str(), false).await {
         return detail(403, &e.to_string());
     }
@@ -27,7 +93,6 @@ pub async fn handle(
     if path == "attachments" && m == Method::POST {
         return attachment(s, &u, h, b).await;
     }
-    let parts: Vec<_> = path.split('/').collect();
     if parts.first() != Some(&"tickets") {
         return detail(404, "Not Found");
     }
@@ -45,7 +110,7 @@ pub async fn handle(
         }
         if let Some(status) = params.get("status")
             && !status.is_empty()
-            && !["open", "pending", "resolved", "closed"].contains(&status.as_str())
+            && !support::VALID_STATUSES.contains(&status.as_str())
         {
             return response(
                 400,
@@ -80,7 +145,10 @@ pub async fn handle(
             )
             .await
         {
-            Ok(ts) => response(200, "Support tickets retrieved successfully.", json!(ts)),
+            Ok(ts) => {
+                let items: Vec<Value> = ts.into_iter().map(support::with_user_uuid_id).collect();
+                response(200, "Support tickets retrieved successfully.", json!(items))
+            }
             Err(_) => response(400, "Failed to retrieve support tickets.", Value::Null),
         };
     }
@@ -102,6 +170,22 @@ pub async fn handle(
         if path == "tickets" && m == Method::POST {
             if !valid_string(&body, "source_app", 2, 64, false)
                 || !valid_string(&body, "subject", 0, 200, true)
+            {
+                return Ok((422, "Invalid support ticket", Value::Null));
+            }
+            if let Some(cat) = body.get("category")
+                && !cat.is_null()
+                && !cat
+                    .as_str()
+                    .is_some_and(|v| support::VALID_CATEGORIES.contains(&v.trim()))
+            {
+                return Ok((422, "Invalid support ticket", Value::Null));
+            }
+            if let Some(prio) = body.get("priority")
+                && !prio.is_null()
+                && !prio
+                    .as_str()
+                    .is_some_and(|v| support::VALID_PRIORITIES.contains(&v.trim()))
             {
                 return Ok((422, "Invalid support ticket", Value::Null));
             }
@@ -132,7 +216,7 @@ pub async fn handle(
             return Ok((
                 200,
                 "Support ticket marked as read.",
-                json!({"messages_marked_read":out["count"]}),
+                json!({"messages_marked_read": out["count"]}),
             ));
         }
         if parts.len() == 5 && parts[2] == "messages" && parts[4] == "read" && m == Method::PATCH {
@@ -168,6 +252,270 @@ pub async fn handle(
         ),
     }
 }
+
+async fn handle_extended(
+    s: &State,
+    m: &Method,
+    path: &str,
+    parts: &[&str],
+    h: &HeaderMap,
+    b: Bytes,
+) -> Response {
+    let u = match auth::verify_user_session(s, h, m.as_str()).await {
+        Ok(u) if u["user_uuid_id"].is_string() => u,
+        _ => {
+            return envelope(
+                403,
+                "authentication_required",
+                "Support operations require an authenticated user session and valid CSRF token.",
+                Value::Null,
+            );
+        }
+    };
+    if path.starts_with("attachments/") && *m == Method::GET {
+        let raw_ref = &path["attachments/".len()..];
+        return download_attachment(s, &u, raw_ref).await;
+    }
+    if parts.len() == 3 && parts[0] == "tickets" && parts[2] == "status" && *m == Method::PATCH {
+        if parts[1].is_empty() {
+            return error_envelope(SupportError::NotFound);
+        }
+        let body = match parse_option2_json(&b) {
+            Ok(v) => v,
+            Err(r) => return *r,
+        };
+        return match support::update_status(s, parts[1], &u, &body).await {
+            Ok(ticket) => envelope(
+                200,
+                "support_ticket_status_updated",
+                "Support ticket status updated successfully.",
+                ticket,
+            ),
+            Err(err) => error_envelope(err),
+        };
+    }
+    if parts.len() == 2 && parts[0] == "tickets" && *m == Method::PATCH {
+        if u["access_level"] != 1 {
+            return envelope(
+                403,
+                "admin_required",
+                "Administrator access is required.",
+                Value::Null,
+            );
+        }
+        if parts[1].is_empty() {
+            return error_envelope(SupportError::NotFound);
+        }
+        let body = match parse_option2_json(&b) {
+            Ok(v) => v,
+            Err(r) => return *r,
+        };
+        return match support::update_metadata(s, parts[1], &u, &body).await {
+            Ok(ticket) => envelope(
+                200,
+                "support_ticket_updated",
+                "Support ticket metadata updated successfully.",
+                ticket,
+            ),
+            Err(err) => error_envelope(err),
+        };
+    }
+    if parts.len() == 3
+        && parts[0] == "tickets"
+        && parts[2] == "internal-notes"
+        && *m == Method::POST
+    {
+        if u["access_level"] != 1 {
+            return envelope(
+                403,
+                "admin_required",
+                "Administrator access is required.",
+                Value::Null,
+            );
+        }
+        if parts[1].is_empty() {
+            return error_envelope(SupportError::NotFound);
+        }
+        let body = match parse_option2_json(&b) {
+            Ok(v) => v,
+            Err(r) => return *r,
+        };
+        return match support::add_internal_note(s, parts[1], &u, &body).await {
+            Ok(note) => envelope(
+                201,
+                "internal_note_created",
+                "Internal note added successfully.",
+                note,
+            ),
+            Err(err) => error_envelope(err),
+        };
+    }
+    envelope(404, "not_found", "Not Found.", Value::Null)
+}
+
+async fn download_attachment(s: &State, u: &Value, raw_ref: &str) -> Response {
+    let attachment_ref = match support::validate_attachment_ref(raw_ref) {
+        Ok(v) => v,
+        Err(err) => return error_envelope(err),
+    };
+    if let Err(err) = support::authorize_attachment(s, &attachment_ref, u).await {
+        return error_envelope(err);
+    }
+    let upstream = match crate::dal::remote::fsm::download_support_attachment(
+        &s.client,
+        &s.settings,
+        &attachment_ref,
+    )
+    .await
+    {
+        Ok(resp) => resp,
+        Err(FsmDownloadError::NotConfigured) => {
+            return envelope(
+                503,
+                "attachment_storage_not_configured",
+                "Attachment storage is not configured.",
+                Value::Null,
+            );
+        }
+        Err(FsmDownloadError::NotFound) => {
+            return envelope(
+                404,
+                "attachment_not_found",
+                "Attachment not found.",
+                Value::Null,
+            );
+        }
+        Err(FsmDownloadError::UpstreamFailed) => {
+            return envelope(
+                502,
+                "attachment_fetch_failed",
+                "Failed to retrieve the attachment.",
+                Value::Null,
+            );
+        }
+    };
+    let content_type = safe_content_type(
+        upstream
+            .headers()
+            .get(CONTENT_TYPE)
+            .and_then(|v| v.to_str().ok()),
+    );
+    let content_disposition = safe_content_disposition(
+        upstream
+            .headers()
+            .get(CONTENT_DISPOSITION)
+            .and_then(|v| v.to_str().ok()),
+        &attachment_ref,
+    );
+    let content_length = upstream.headers().get(CONTENT_LENGTH).cloned();
+    let etag = upstream.headers().get(ETAG).cloned();
+    let stream = upstream.bytes_stream();
+    let mut builder = axum::http::Response::builder()
+        .status(StatusCode::OK)
+        .header(CONTENT_TYPE, content_type)
+        .header(CONTENT_DISPOSITION, content_disposition)
+        .header("x-content-type-options", "nosniff")
+        .header(CACHE_CONTROL, "private, no-store");
+    if let Some(len) = content_length {
+        builder = builder.header(CONTENT_LENGTH, len);
+    }
+    if let Some(tag) = etag {
+        builder = builder.header(ETAG, tag);
+    }
+    builder.body(Body::from_stream(stream)).unwrap_or_else(|_| {
+        envelope(
+            502,
+            "attachment_fetch_failed",
+            "Failed to retrieve the attachment.",
+            Value::Null,
+        )
+    })
+}
+
+fn safe_content_type(raw: Option<&str>) -> &'static str {
+    let essence = raw
+        .unwrap_or("")
+        .split(';')
+        .next()
+        .unwrap_or("")
+        .trim()
+        .to_ascii_lowercase();
+    match essence.as_str() {
+        "image/png" => "image/png",
+        "image/jpeg" => "image/jpeg",
+        "image/webp" => "image/webp",
+        "image/gif" => "image/gif",
+        "image/bmp" => "image/bmp",
+        "image/avif" => "image/avif",
+        "application/pdf" => "application/pdf",
+        "text/plain" => "text/plain; charset=utf-8",
+        "text/csv" => "text/csv; charset=utf-8",
+        "application/json" => "application/json",
+        "application/zip" => "application/zip",
+        "application/gzip" => "application/gzip",
+        "video/mp4" => "video/mp4",
+        "video/webm" => "video/webm",
+        "audio/mpeg" => "audio/mpeg",
+        "audio/ogg" => "audio/ogg",
+        "audio/wav" => "audio/wav",
+        "audio/mp4" => "audio/mp4",
+        "audio/webm" => "audio/webm",
+        _ => "application/octet-stream",
+    }
+}
+
+fn extract_filename(disposition: &str) -> Option<String> {
+    for part in disposition.split(';').skip(1) {
+        let trimmed = part.trim();
+        let lower = trimmed.to_ascii_lowercase();
+        if lower.starts_with("filename*=") {
+            let value = trimmed["filename*=".len()..].trim().trim_matches('"');
+            let encoded = value.split("''").nth(1).unwrap_or(value);
+            if let Ok(decoded) = percent_encoding::percent_decode_str(encoded).decode_utf8() {
+                return Some(decoded.into_owned());
+            }
+        }
+    }
+    for part in disposition.split(';').skip(1) {
+        let trimmed = part.trim();
+        let lower = trimmed.to_ascii_lowercase();
+        if lower.starts_with("filename=") {
+            return Some(
+                trimmed["filename=".len()..]
+                    .trim()
+                    .trim_matches('"')
+                    .to_owned(),
+            );
+        }
+    }
+    None
+}
+
+fn sanitize_filename(name: &str) -> String {
+    let base = name.rsplit(['/', '\\']).next().unwrap_or("").trim();
+    let cleaned: String = base
+        .chars()
+        .filter(|c| {
+            (c.is_ascii_graphic() || *c == ' ') && *c != '"' && *c != ';' && *c != '/' && *c != '\\'
+        })
+        .take(180)
+        .collect();
+    let cleaned = cleaned.trim_matches('.').trim();
+    if cleaned.is_empty() {
+        "attachment".to_owned()
+    } else {
+        cleaned.to_owned()
+    }
+}
+
+fn safe_content_disposition(raw: Option<&str>, fallback_ref: &str) -> String {
+    let candidate = raw
+        .and_then(extract_filename)
+        .unwrap_or_else(|| fallback_ref.to_owned());
+    let safe = sanitize_filename(&candidate);
+    format!("attachment; filename=\"{safe}\"")
+}
+
 async fn attachment(s: &State, u: &Value, h: &HeaderMap, b: Bytes) -> Response {
     let boundary = match multer::parse_boundary(auth::header(h, "content-type")) {
         Ok(v) => v,
@@ -217,7 +565,7 @@ async fn attachment(s: &State, u: &Value, h: &HeaderMap, b: Bytes) -> Response {
         Ok(key) => response(
             201,
             "Attachment uploaded successfully.",
-            json!({"attachment_reference":key}),
+            json!({"attachment_reference": key}),
         ),
         Err(_) => response(502, "Failed to upload the attachment.", Value::Null),
     }

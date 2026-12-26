@@ -2,6 +2,27 @@ use crate::core::settings::Settings;
 use anyhow::{Result, bail};
 use reqwest::StatusCode;
 
+const PATH_SEGMENT: &percent_encoding::AsciiSet = &percent_encoding::CONTROLS
+    .add(b' ')
+    .add(b'"')
+    .add(b'#')
+    .add(b'%')
+    .add(b'/')
+    .add(b'<')
+    .add(b'>')
+    .add(b'?')
+    .add(b'\\')
+    .add(b'`')
+    .add(b'{')
+    .add(b'}');
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FsmDownloadError {
+    NotConfigured,
+    NotFound,
+    UpstreamFailed,
+}
+
 #[derive(Debug)]
 pub struct AvatarBlob {
     pub bytes: Vec<u8>,
@@ -81,6 +102,36 @@ pub async fn upload_support_attachment(
         .filter(|v| !v.is_empty())
         .ok_or_else(|| anyhow::anyhow!("Invalid FSM upload response"))?;
     Ok(key.into())
+}
+
+pub async fn download_support_attachment(
+    client: &reqwest::Client,
+    s: &Settings,
+    attachment_ref: &str,
+) -> std::result::Result<reqwest::Response, FsmDownloadError> {
+    let key = s.get("SUPPORT_FSM_APP_KEY");
+    if key.is_empty() {
+        return Err(FsmDownloadError::NotConfigured);
+    }
+    let encoded_ref = percent_encoding::utf8_percent_encode(attachment_ref, PATH_SEGMENT);
+    let url = format!(
+        "{}/support/media/{encoded_ref}",
+        s.get("FSM_MEDIA_ENDPOINT").trim_end_matches('/')
+    );
+    let response = client
+        .get(url)
+        .bearer_auth(key)
+        .timeout(std::time::Duration::from_secs(90))
+        .send()
+        .await
+        .map_err(|_| FsmDownloadError::UpstreamFailed)?;
+    if response.status() == StatusCode::NOT_FOUND {
+        return Err(FsmDownloadError::NotFound);
+    }
+    if !response.status().is_success() {
+        return Err(FsmDownloadError::UpstreamFailed);
+    }
+    Ok(response)
 }
 
 pub async fn upload_profile_avatar(

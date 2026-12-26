@@ -10196,6 +10196,573 @@
     }
   },
   "schemas": {
+    "AvatarDeleteData": {
+      "properties": {
+        "avatar_reference": {
+          "type": "null"
+        },
+        "avatar_url": {
+          "type": "null"
+        },
+        "removed": {
+          "type": "boolean"
+        },
+        "user_uuid_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "user_uuid_id",
+        "avatar_reference",
+        "avatar_url",
+        "removed"
+      ],
+      "type": "object"
+    },
+    "AvatarDeleteResponse": {
+      "properties": {
+        "data": {
+          "$ref": "#/components/schemas/AvatarDeleteData"
+        },
+        "message": {
+          "$ref": "#/components/schemas/ProfileEnvelopeMessage"
+        }
+      },
+      "required": [
+        "message",
+        "data"
+      ],
+      "type": "object"
+    },
+    "AvatarUploadData": {
+      "properties": {
+        "avatar_reference": {
+          "type": "string"
+        },
+        "avatar_url": {
+          "description": "Versioned public gateway URL path (/user/avatar/v1/{user_uuid_id}?v={avatar_reference}).",
+          "type": "string"
+        },
+        "content_type": {
+          "enum": [
+            "image/png",
+            "image/jpeg",
+            "image/webp"
+          ],
+          "type": "string"
+        },
+        "size_bytes": {
+          "type": "integer"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "user_uuid_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "user_uuid_id",
+        "avatar_reference",
+        "avatar_url",
+        "content_type",
+        "size_bytes",
+        "updated_at"
+      ],
+      "type": "object"
+    },
+    "AvatarUploadResponse": {
+      "properties": {
+        "data": {
+          "$ref": "#/components/schemas/AvatarUploadData"
+        },
+        "message": {
+          "$ref": "#/components/schemas/ProfileEnvelopeMessage"
+        }
+      },
+      "required": [
+        "message",
+        "data"
+      ],
+      "type": "object"
+    },
+    "ConnectedAppSummary": {
+      "properties": {
+        "app_id": {
+          "type": "string"
+        },
+        "has_activity": {
+          "type": "boolean"
+        },
+        "is_active": {
+          "type": "boolean"
+        },
+        "last_seen_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "origin": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "session_count": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "app_id",
+        "name",
+        "is_active",
+        "origin",
+        "has_activity",
+        "session_count",
+        "last_seen_at"
+      ],
+      "type": "object"
+    },
+    "ProfileEnvelopeMessage": {
+      "properties": {
+        "code": {
+          "description": "Machine-readable application outcome code.",
+          "type": "string"
+        },
+        "details": {
+          "additionalProperties": true,
+          "description": "Optional structured validation or limit context.",
+          "type": "object"
+        },
+        "text": {
+          "description": "Human-readable outcome message.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "text"
+      ],
+      "type": "object"
+    },
+    "ProfileErrorEnvelope": {
+      "properties": {
+        "data": {
+          "type": "null"
+        },
+        "message": {
+          "$ref": "#/components/schemas/ProfileEnvelopeMessage"
+        }
+      },
+      "required": [
+        "message",
+        "data"
+      ],
+      "type": "object"
+    },
+    "UserProfileData": {
+      "properties": {
+        "access_level": {
+          "type": "integer"
+        },
+        "address_line": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "avatar_reference": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "avatar_url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Versioned public gateway URL path (/user/avatar/v1/{user_uuid_id}?v={avatar_reference}) when an avatar is set, or null."
+        },
+        "bio": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "city": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "connected_apps": {
+          "items": {
+            "$ref": "#/components/schemas/ConnectedAppSummary"
+          },
+          "type": "array"
+        },
+        "country_code": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "date_joined": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "email": {
+          "format": "email",
+          "type": "string"
+        },
+        "first_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "is_active": {
+          "type": "boolean"
+        },
+        "last_login": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "last_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "locale": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "minimal_3d_mode": {
+          "type": "boolean"
+        },
+        "phone_number": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "postal_code": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "state_region": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "theme_mode": {
+          "enum": [
+            "system",
+            "light",
+            "dark"
+          ],
+          "type": "string"
+        },
+        "timezone": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "updated_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "user_uuid_id": {
+          "type": "string"
+        },
+        "username": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "user_uuid_id",
+        "email",
+        "username",
+        "first_name",
+        "last_name",
+        "phone_number",
+        "access_level",
+        "is_active",
+        "last_login",
+        "date_joined",
+        "avatar_reference",
+        "avatar_url",
+        "bio",
+        "address_line",
+        "city",
+        "state_region",
+        "postal_code",
+        "country_code",
+        "timezone",
+        "locale",
+        "theme_mode",
+        "minimal_3d_mode",
+        "updated_at",
+        "connected_apps"
+      ],
+      "type": "object"
+    },
+    "UserProfilePatchRequest": {
+      "additionalProperties": false,
+      "description": "Partial profile update. Omitted fields remain unchanged. Explicit null clears nullable text fields. Non-nullable fields (theme_mode, minimal_3d_mode) reject null.",
+      "properties": {
+        "address_line": {
+          "anyOf": [
+            {
+              "maxLength": 255,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "bio": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "city": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "country_code": {
+          "anyOf": [
+            {
+              "maxLength": 8,
+              "minLength": 2,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "first_name": {
+          "anyOf": [
+            {
+              "maxLength": 150,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "last_name": {
+          "anyOf": [
+            {
+              "maxLength": 150,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "locale": {
+          "anyOf": [
+            {
+              "maxLength": 16,
+              "minLength": 2,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "minimal_3d_mode": {
+          "type": "boolean"
+        },
+        "phone_number": {
+          "anyOf": [
+            {
+              "maxLength": 32,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "postal_code": {
+          "anyOf": [
+            {
+              "maxLength": 32,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "state_region": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "theme_mode": {
+          "enum": [
+            "system",
+            "light",
+            "dark"
+          ],
+          "type": "string"
+        },
+        "timezone": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "UserProfileResponse": {
+      "properties": {
+        "data": {
+          "$ref": "#/components/schemas/UserProfileData"
+        },
+        "message": {
+          "$ref": "#/components/schemas/ProfileEnvelopeMessage"
+        }
+      },
+      "required": [
+        "message",
+        "data"
+      ],
+      "type": "object"
+    },
     "WaitlistRequest": {
       "type": "object",
       "properties": {
@@ -20074,573 +20641,6 @@
           "$ref": "#/components/schemas/SupportInternalNoteModel"
         }
       }
-    },
-    "AvatarDeleteData": {
-      "properties": {
-        "avatar_reference": {
-          "type": "null"
-        },
-        "avatar_url": {
-          "type": "null"
-        },
-        "removed": {
-          "type": "boolean"
-        },
-        "user_uuid_id": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "user_uuid_id",
-        "avatar_reference",
-        "avatar_url",
-        "removed"
-      ],
-      "type": "object"
-    },
-    "AvatarDeleteResponse": {
-      "properties": {
-        "data": {
-          "$ref": "#/components/schemas/AvatarDeleteData"
-        },
-        "message": {
-          "$ref": "#/components/schemas/ProfileEnvelopeMessage"
-        }
-      },
-      "required": [
-        "message",
-        "data"
-      ],
-      "type": "object"
-    },
-    "AvatarUploadData": {
-      "properties": {
-        "avatar_reference": {
-          "type": "string"
-        },
-        "avatar_url": {
-          "description": "Versioned public gateway URL path (/user/avatar/v1/{user_uuid_id}?v={avatar_reference}).",
-          "type": "string"
-        },
-        "content_type": {
-          "enum": [
-            "image/png",
-            "image/jpeg",
-            "image/webp"
-          ],
-          "type": "string"
-        },
-        "size_bytes": {
-          "type": "integer"
-        },
-        "updated_at": {
-          "format": "date-time",
-          "type": "string"
-        },
-        "user_uuid_id": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "user_uuid_id",
-        "avatar_reference",
-        "avatar_url",
-        "content_type",
-        "size_bytes",
-        "updated_at"
-      ],
-      "type": "object"
-    },
-    "AvatarUploadResponse": {
-      "properties": {
-        "data": {
-          "$ref": "#/components/schemas/AvatarUploadData"
-        },
-        "message": {
-          "$ref": "#/components/schemas/ProfileEnvelopeMessage"
-        }
-      },
-      "required": [
-        "message",
-        "data"
-      ],
-      "type": "object"
-    },
-    "ConnectedAppSummary": {
-      "properties": {
-        "app_id": {
-          "type": "string"
-        },
-        "has_activity": {
-          "type": "boolean"
-        },
-        "is_active": {
-          "type": "boolean"
-        },
-        "last_seen_at": {
-          "anyOf": [
-            {
-              "format": "date-time",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "name": {
-          "type": "string"
-        },
-        "origin": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "session_count": {
-          "type": "integer"
-        }
-      },
-      "required": [
-        "app_id",
-        "name",
-        "is_active",
-        "origin",
-        "has_activity",
-        "session_count",
-        "last_seen_at"
-      ],
-      "type": "object"
-    },
-    "ProfileEnvelopeMessage": {
-      "properties": {
-        "code": {
-          "description": "Machine-readable application outcome code.",
-          "type": "string"
-        },
-        "details": {
-          "additionalProperties": true,
-          "description": "Optional structured validation or limit context.",
-          "type": "object"
-        },
-        "text": {
-          "description": "Human-readable outcome message.",
-          "type": "string"
-        }
-      },
-      "required": [
-        "code",
-        "text"
-      ],
-      "type": "object"
-    },
-    "ProfileErrorEnvelope": {
-      "properties": {
-        "data": {
-          "type": "null"
-        },
-        "message": {
-          "$ref": "#/components/schemas/ProfileEnvelopeMessage"
-        }
-      },
-      "required": [
-        "message",
-        "data"
-      ],
-      "type": "object"
-    },
-    "UserProfileData": {
-      "properties": {
-        "access_level": {
-          "type": "integer"
-        },
-        "address_line": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "avatar_reference": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "avatar_url": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Versioned public gateway URL path (/user/avatar/v1/{user_uuid_id}?v={avatar_reference}) when an avatar is set, or null."
-        },
-        "bio": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "city": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "connected_apps": {
-          "items": {
-            "$ref": "#/components/schemas/ConnectedAppSummary"
-          },
-          "type": "array"
-        },
-        "country_code": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "date_joined": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "email": {
-          "format": "email",
-          "type": "string"
-        },
-        "first_name": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "is_active": {
-          "type": "boolean"
-        },
-        "last_login": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "last_name": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "locale": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "minimal_3d_mode": {
-          "type": "boolean"
-        },
-        "phone_number": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "postal_code": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "state_region": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "theme_mode": {
-          "enum": [
-            "system",
-            "light",
-            "dark"
-          ],
-          "type": "string"
-        },
-        "timezone": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "updated_at": {
-          "anyOf": [
-            {
-              "format": "date-time",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "user_uuid_id": {
-          "type": "string"
-        },
-        "username": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        }
-      },
-      "required": [
-        "user_uuid_id",
-        "email",
-        "username",
-        "first_name",
-        "last_name",
-        "phone_number",
-        "access_level",
-        "is_active",
-        "last_login",
-        "date_joined",
-        "avatar_reference",
-        "avatar_url",
-        "bio",
-        "address_line",
-        "city",
-        "state_region",
-        "postal_code",
-        "country_code",
-        "timezone",
-        "locale",
-        "theme_mode",
-        "minimal_3d_mode",
-        "updated_at",
-        "connected_apps"
-      ],
-      "type": "object"
-    },
-    "UserProfilePatchRequest": {
-      "additionalProperties": false,
-      "description": "Partial profile update. Omitted fields remain unchanged. Explicit null clears nullable text fields. Non-nullable fields (theme_mode, minimal_3d_mode) reject null.",
-      "properties": {
-        "address_line": {
-          "anyOf": [
-            {
-              "maxLength": 255,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "bio": {
-          "anyOf": [
-            {
-              "maxLength": 2000,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "city": {
-          "anyOf": [
-            {
-              "maxLength": 120,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "country_code": {
-          "anyOf": [
-            {
-              "maxLength": 8,
-              "minLength": 2,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "first_name": {
-          "anyOf": [
-            {
-              "maxLength": 150,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "last_name": {
-          "anyOf": [
-            {
-              "maxLength": 150,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "locale": {
-          "anyOf": [
-            {
-              "maxLength": 16,
-              "minLength": 2,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "minimal_3d_mode": {
-          "type": "boolean"
-        },
-        "phone_number": {
-          "anyOf": [
-            {
-              "maxLength": 32,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "postal_code": {
-          "anyOf": [
-            {
-              "maxLength": 32,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "state_region": {
-          "anyOf": [
-            {
-              "maxLength": 120,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "theme_mode": {
-          "enum": [
-            "system",
-            "light",
-            "dark"
-          ],
-          "type": "string"
-        },
-        "timezone": {
-          "anyOf": [
-            {
-              "maxLength": 64,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        }
-      },
-      "type": "object"
-    },
-    "UserProfileResponse": {
-      "properties": {
-        "data": {
-          "$ref": "#/components/schemas/UserProfileData"
-        },
-        "message": {
-          "$ref": "#/components/schemas/ProfileEnvelopeMessage"
-        }
-      },
-      "required": [
-        "message",
-        "data"
-      ],
-      "type": "object"
     }
   }
 }

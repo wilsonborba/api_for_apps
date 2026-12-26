@@ -163,6 +163,9 @@ pub fn refresh(mut spec: Value, workspace: &Path) -> Value {
     for (app, entry) in registry.as_object().unwrap() {
         let source_name = entry["source"].as_str().unwrap();
         let mut repo = workspace.join(source_name);
+        if !repo.exists() && workspace.join(app).join(source_name).is_dir() {
+            repo = workspace.join(app).join(source_name);
+        }
         if repo.is_dir() && !repo.join(".git").exists() && repo.join(source_name).is_dir() {
             repo = repo.join(source_name);
         }

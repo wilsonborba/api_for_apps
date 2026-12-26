@@ -13,11 +13,65 @@ use crate::{
 };
 use anyhow::{Result, bail};
 use chrono::Utc;
+use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 
-pub fn avatar_url_for(user_uuid_id: &str) -> String {
-    format!("/user/avatar/v1/{user_uuid_id}")
+pub const AVATAR_CACHE_TTL_SECONDS: u64 = 3600;
+
+pub fn avatar_cache_key(user_uuid_id: &str) -> String {
+    format!("avatar:{user_uuid_id}")
+}
+
+pub fn avatar_url_for(user_uuid_id: &str, avatar_reference: &str) -> String {
+    let encoded_reference =
+        url::form_urlencoded::byte_serialize(avatar_reference.as_bytes()).collect::<String>();
+    format!("/user/avatar/v1/{user_uuid_id}?v={encoded_reference}")
+}
+
+mod raw_bytes {
+    use serde::{Deserializer, Serializer, de};
+
+    pub fn serialize<S: Serializer>(bytes: &[u8], serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_bytes(bytes)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Vec<u8>, D::Error> {
+        struct Visitor;
+
+        impl<'de> de::Visitor<'de> for Visitor {
+            type Value = Vec<u8>;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("byte buffer")
+            }
+
+            fn visit_bytes<E: de::Error>(self, value: &[u8]) -> Result<Self::Value, E> {
+                Ok(value.to_vec())
+            }
+
+            fn visit_byte_buf<E: de::Error>(self, value: Vec<u8>) -> Result<Self::Value, E> {
+                Ok(value)
+            }
+        }
+
+        deserializer.deserialize_byte_buf(Visitor)
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct CachedAvatar {
+    reference: String,
+    content_type: String,
+    etag: String,
+    #[serde(with = "raw_bytes")]
+    bytes: Vec<u8>,
+}
+
+async fn invalidate_avatar_cache(s: &State, user_uuid_id: &str) {
+    if let Err(error) = s.cache.delete(&avatar_cache_key(user_uuid_id)).await {
+        tracing::warn!(%user_uuid_id, ?error, "Failed to invalidate avatar cache in Redis");
+    }
 }
 
 /// Validate image format strictly by magic bytes (PNG, JPEG, or WebP).
@@ -320,8 +374,8 @@ pub async fn get_profile(s: &State, user_uuid_id: &str) -> Result<UserProfile> {
         .and_then(|d| d.avatar_reference.clone())
         .filter(|v| !v.trim().is_empty());
     let avatar_url = avatar_reference
-        .as_ref()
-        .map(|_| avatar_url_for(&account.user_uuid_id));
+        .as_deref()
+        .map(|reference| avatar_url_for(&account.user_uuid_id, reference));
 
     Ok(UserProfile {
         user_uuid_id: account.user_uuid_id,
@@ -498,6 +552,8 @@ pub async fn upload_avatar(
         bail!(Failure::DatabaseUnavailable);
     }
 
+    invalidate_avatar_cache(s, user_uuid_id).await;
+
     if let Some(old_reference) = previous
         && old_reference != new_reference
         && let Err(error) = fsm::delete_profile_avatar(&s.client, &s.settings, &old_reference).await
@@ -505,10 +561,12 @@ pub async fn upload_avatar(
         tracing::warn!(%user_uuid_id, ?error, "Failed to remove previous avatar object from FSM");
     }
 
+    let avatar_url = avatar_url_for(user_uuid_id, &new_reference);
+
     Ok(AvatarUploadResult {
         user_uuid_id: user_uuid_id.to_owned(),
         avatar_reference: new_reference,
-        avatar_url: avatar_url_for(user_uuid_id),
+        avatar_url,
         content_type: mime.to_owned(),
         size_bytes,
         updated_at: now,
@@ -528,6 +586,7 @@ pub async fn delete_avatar(s: &State, user_uuid_id: &str) -> Result<AvatarDelete
         .map_err(|_| Failure::DatabaseUnavailable)?;
 
     let Some(reference) = existing else {
+        invalidate_avatar_cache(s, user_uuid_id).await;
         return Ok(AvatarDeleteResult {
             user_uuid_id: user_uuid_id.to_owned(),
             avatar_reference: None,
@@ -542,6 +601,7 @@ pub async fn delete_avatar(s: &State, user_uuid_id: &str) -> Result<AvatarDelete
     storage::clear_avatar_reference(&s.db, user_uuid_id, Utc::now())
         .await
         .map_err(|_| Failure::DatabaseUnavailable)?;
+    invalidate_avatar_cache(s, user_uuid_id).await;
 
     Ok(AvatarDeleteResult {
         user_uuid_id: user_uuid_id.to_owned(),
@@ -551,14 +611,62 @@ pub async fn delete_avatar(s: &State, user_uuid_id: &str) -> Result<AvatarDelete
     })
 }
 
-pub async fn fetch_avatar(s: &State, user_uuid_id: &str) -> Result<AvatarStream> {
+pub async fn fetch_avatar(
+    s: &State,
+    user_uuid_id: &str,
+    expected_version: Option<&str>,
+) -> Result<AvatarStream> {
     if !valid_user_uuid(user_uuid_id) {
         bail!(Failure::AvatarNotFound);
     }
-    let reference = storage::avatar_reference(&s.db, user_uuid_id)
+
+    let cache_key = avatar_cache_key(user_uuid_id);
+    let mut cached_candidate: Option<CachedAvatar> = None;
+    match s.cache.get_bytes(&cache_key).await {
+        Ok(Some(encoded)) => match rmp_serde::from_slice::<CachedAvatar>(&encoded) {
+            Ok(cached) if !cached.reference.trim().is_empty() => {
+                if expected_version.is_none_or(|version| version == cached.reference) {
+                    return Ok(AvatarStream {
+                        reference: cached.reference,
+                        bytes: cached.bytes,
+                        content_type: cached.content_type,
+                        etag: cached.etag,
+                    });
+                }
+                cached_candidate = Some(cached);
+            }
+            Ok(_) => {}
+            Err(error) => {
+                tracing::warn!(%user_uuid_id, ?error, "Corrupt cached avatar payload; falling back to FSM");
+            }
+        },
+        Ok(None) => {}
+        Err(error) => {
+            tracing::warn!(%user_uuid_id, ?error, "Avatar cache read failed; falling back to FSM");
+        }
+    }
+
+    let reference = match storage::avatar_reference(&s.db, user_uuid_id)
         .await
         .map_err(|_| Failure::DatabaseUnavailable)?
-        .ok_or(Failure::AvatarNotFound)?;
+    {
+        Some(reference) => reference,
+        None => {
+            invalidate_avatar_cache(s, user_uuid_id).await;
+            bail!(Failure::AvatarNotFound);
+        }
+    };
+
+    if let Some(cached) = cached_candidate
+        && cached.reference == reference
+    {
+        return Ok(AvatarStream {
+            reference: cached.reference,
+            bytes: cached.bytes,
+            content_type: cached.content_type,
+            etag: cached.etag,
+        });
+    }
 
     let blob = fsm::download_profile_avatar(&s.client, &s.settings, &reference)
         .await
@@ -573,7 +681,37 @@ pub async fn fetch_avatar(s: &State, user_uuid_id: &str) -> Result<AvatarStream>
 
     let etag = normalize_etag(blob.etag.as_deref(), &blob.bytes);
 
+    let still_current = storage::avatar_reference(&s.db, user_uuid_id)
+        .await
+        .ok()
+        .flatten()
+        .as_deref()
+        == Some(reference.as_str());
+    if still_current {
+        let cached = CachedAvatar {
+            reference: reference.clone(),
+            content_type: content_type.clone(),
+            etag: etag.clone(),
+            bytes: blob.bytes.clone(),
+        };
+        match rmp_serde::to_vec_named(&cached) {
+            Ok(encoded) => {
+                if let Err(error) = s
+                    .cache
+                    .set_bytes(&cache_key, encoded, AVATAR_CACHE_TTL_SECONDS)
+                    .await
+                {
+                    tracing::warn!(%user_uuid_id, ?error, "Avatar cache write failed");
+                }
+            }
+            Err(error) => {
+                tracing::warn!(%user_uuid_id, ?error, "Avatar cache serialization failed");
+            }
+        }
+    }
+
     Ok(AvatarStream {
+        reference,
         bytes: blob.bytes,
         content_type,
         etag,

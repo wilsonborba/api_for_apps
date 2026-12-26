@@ -19,16 +19,7 @@ pub enum Source {
     WebSocket(Box<WebSocketStream<MaybeTlsStream<TcpStream>>>),
 }
 pub fn registered_apps() -> Vec<(String, String)> {
-    let registry: serde_json::Value =
-        serde_json::from_str(include_str!("../../core/apps.json")).unwrap();
-    let mut apps: Vec<_> = registry
-        .as_object()
-        .unwrap()
-        .keys()
-        .map(|id| (id.clone(), id.clone()))
-        .collect();
-    apps.push(("api_for_apps".into(), "API for Apps".into()));
-    apps
+    crate::core::settings::registered_log_apps()
 }
 pub async fn open(state: &State, app: &str) -> Result<Source> {
     open_with_limit(state, app, None).await

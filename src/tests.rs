@@ -26,7 +26,7 @@ async fn state() -> domain::State {
     let client = reqwest::Client::new();
     let db = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
     sqlx::query("CREATE TABLE defaultdb_user (id INTEGER PRIMARY KEY, uuid_id TEXT, email TEXT, access_level INTEGER, is_active INTEGER, username TEXT, first_name TEXT, last_name TEXT, password TEXT, last_login TEXT, date_joined TEXT, phone_number TEXT, supabase_user_id TEXT)").execute(&db).await.unwrap();
-    sqlx::query("CREATE TABLE defaultdb_support_ticket(id TEXT PRIMARY KEY,user_id TEXT,source_app TEXT,status TEXT,created_at TEXT,updated_at TEXT)").execute(&db).await.unwrap();
+    sqlx::query("CREATE TABLE defaultdb_support_ticket(id TEXT PRIMARY KEY,user_id TEXT,source_app TEXT,status TEXT,created_at TEXT,updated_at TEXT,category TEXT NOT NULL DEFAULT 'general',priority TEXT NOT NULL DEFAULT 'normal',assigned_admin_id TEXT,resolved_at TEXT)").execute(&db).await.unwrap();
     let (logs, _) = tokio::sync::broadcast::channel(256);
     domain::State {
         cache: dal::cache::Cache::new("memory://", "").await.unwrap(),
@@ -5283,7 +5283,7 @@ mod central_waitlist {
             .await
             .unwrap();
         sqlx::raw_sql("INSERT INTO defaultdb_app(id,name) VALUES('reports','Reports'),('certifications','Certifications');
-            INSERT INTO defaultdb_support_ticket VALUES('t1','a','reports','open','2026-01-01T00:00:00Z','2026-01-01T00:00:01Z'),('t2','a','certifications','closed','2026-01-01T00:00:00Z','2026-01-01T00:00:03Z'),('t3','b','reports','open','2026-01-01T00:00:00Z','2026-01-01T00:00:02Z')").execute(pool).await.unwrap();
+            INSERT INTO defaultdb_support_ticket(id,user_id,source_app,status,created_at,updated_at) VALUES('t1','a','reports','open','2026-01-01T00:00:00Z','2026-01-01T00:00:01Z'),('t2','a','certifications','closed','2026-01-01T00:00:00Z','2026-01-01T00:00:03Z'),('t3','b','reports','open','2026-01-01T00:00:00Z','2026-01-01T00:00:02Z')").execute(pool).await.unwrap();
         for (sid, user, level) in [("a", "a", 3), ("root", "root", 1)] {
             s.cache
                 .set(
@@ -5372,6 +5372,7 @@ mod central_waitlist {
                 include_str!("../migrations/004_app_plans.sql"),
                 include_str!("../migrations/005_central_waitlist.sql"),
                 include_str!("../migrations/006_support_ticket_constraints.sql"),
+                include_str!("../migrations/008_support_ticket_metadata.sql"),
             ] {
                 sqlx::raw_sql(schema).execute(&pool).await.unwrap();
             }
@@ -9376,4 +9377,975 @@ async fn annotations_tasks_post_subroutes_require_auth_and_sync_openapi() {
     }
 
     server.abort();
+}
+
+async fn seed_support_apps_and_sessions(s: &domain::State) {
+    let dal::database::Database::Sqlite(pool) = &s.db else {
+        unreachable!()
+    };
+    sqlx::raw_sql(&include_str!("../migrations/001_app_catalog.sql").replace("public.", ""))
+        .execute(pool)
+        .await
+        .unwrap();
+    sqlx::query("INSERT INTO defaultdb_app(id,name) VALUES('reports','Reports')")
+        .execute(pool)
+        .await
+        .unwrap();
+    for (sid, user, level, csrf) in [
+        ("owner-sid", "owner-a", 3, "csrf-owner"),
+        ("other-sid", "owner-b", 3, "csrf-other"),
+        ("admin-sid", "root-admin", 1, "csrf-admin"),
+    ] {
+        s.cache
+            .set(
+                &format!("exchange_auth_app:{sid}"),
+                json!({"user_uuid_id": user, "access_level": level, "csrf_token": csrf}),
+                60,
+                false,
+            )
+            .await
+            .unwrap();
+    }
+}
+
+fn assert_option2_envelope(v: &Value, expected_code: &str) {
+    assert_eq!(
+        v["message"]["code"].as_str(),
+        Some(expected_code),
+        "unexpected Option 2 code in {v}"
+    );
+    assert!(
+        v["message"]["text"].as_str().is_some_and(|t| !t.is_empty()),
+        "missing Option 2 message.text in {v}"
+    );
+    assert!(v.get("data").is_some(), "missing Option 2 data key in {v}");
+}
+
+#[test]
+fn support_migration_008_metadata_has_safe_columns_constraints_and_zero_jsonb_or_array() {
+    let sql = include_str!("../migrations/008_support_ticket_metadata.sql");
+    let upper = sql.to_uppercase();
+    for forbidden in ["JSONB", "JSON", "ARRAY", "DROP ", "TRUNCATE", "DELETE FROM"] {
+        assert!(
+            !upper.contains(forbidden),
+            "migration 008 must not contain {forbidden}"
+        );
+    }
+    for required in [
+        "ALTER TABLE public.defaultdb_support_ticket",
+        "ADD COLUMN IF NOT EXISTS category VARCHAR(32) NOT NULL DEFAULT 'general'",
+        "ADD COLUMN IF NOT EXISTS priority VARCHAR(16) NOT NULL DEFAULT 'normal'",
+        "ADD COLUMN IF NOT EXISTS assigned_admin_id VARCHAR(64)",
+        "ADD COLUMN IF NOT EXISTS resolved_at TIMESTAMPTZ",
+        "support_ticket_category_check",
+        "CHECK (category IN ('bug', 'account', 'feature', 'general')) NOT VALID",
+        "support_ticket_priority_check",
+        "CHECK (priority IN ('low', 'normal', 'high', 'urgent')) NOT VALID",
+    ] {
+        assert!(sql.contains(required), "migration 008 missing: {required}");
+    }
+}
+
+#[tokio::test]
+async fn support_attachment_download_enforces_owner_or_admin_and_sanitizes_headers() {
+    use axum::response::IntoResponse;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    let hits = Arc::new(AtomicUsize::new(0));
+    let hits_clone = hits.clone();
+    let upstream = axum::Router::new().route(
+        "/support/media/{key}",
+        axum::routing::get(
+            move |axum::extract::Path(key): axum::extract::Path<String>,
+                  headers: axum::http::HeaderMap| {
+                let hits = hits_clone.clone();
+                async move {
+                    hits.fetch_add(1, Ordering::SeqCst);
+                    assert_eq!(headers["authorization"], "Bearer support-only");
+                    match key.as_str() {
+                        "att-safe" => axum::http::Response::builder()
+                            .status(StatusCode::OK)
+                            .header("content-type", "image/png")
+                            .header("content-disposition", "attachment; filename=\"shot.png\"")
+                            .header("etag", "\"sha256-safe\"")
+                            .body(Body::from(b"PNGDATA".to_vec()))
+                            .unwrap(),
+                        "att-html" => axum::http::Response::builder()
+                            .status(StatusCode::OK)
+                            .header("content-type", "text/html; charset=utf-8")
+                            .header(
+                                "content-disposition",
+                                "inline; filename=\"../../evil.html\"",
+                            )
+                            .body(Body::from(b"<script>alert(1)</script>".to_vec()))
+                            .unwrap(),
+                        _ => (StatusCode::NOT_FOUND, "missing").into_response(),
+                    }
+                }
+            },
+        ),
+    );
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let endpoint = format!("http://{}", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move { axum::serve(listener, upstream).await.unwrap() });
+
+    let mut s = state().await;
+    seed_support_apps_and_sessions(&s).await;
+    {
+        let values = Arc::make_mut(&mut s.settings.values);
+        values.insert("FSM_MEDIA_ENDPOINT".into(), endpoint);
+        values.insert("SUPPORT_FSM_APP_KEY".into(), "support-only".into());
+    }
+
+    // Owner creates a ticket referencing att-safe and posts a reply referencing att-html.
+    let (st, created) = call(
+        s.clone(),
+        "POST",
+        "/apps/support/v1/tickets",
+        json!({
+            "source_app": "reports",
+            "subject": "Screenshot attached",
+            "body": "Initial report",
+            "attachment_reference": "att-safe"
+        }),
+        &[
+            ("content-type", "application/json"),
+            ("cookie", "sid=owner-sid; csrf=csrf-owner"),
+            ("x-csrf-token", "csrf-owner"),
+        ],
+    )
+    .await;
+    assert_eq!(st, StatusCode::CREATED, "{created}");
+    let ticket_id = created["data"]["id"].as_str().unwrap().to_owned();
+
+    let (st, _) = call(
+        s.clone(),
+        "POST",
+        &format!("/apps/support/v1/tickets/{ticket_id}/messages"),
+        json!({"body": "HTML sample", "attachment_reference": "att-html"}),
+        &[
+            ("content-type", "application/json"),
+            ("cookie", "sid=owner-sid; csrf=csrf-owner"),
+            ("x-csrf-token", "csrf-owner"),
+        ],
+    )
+    .await;
+    assert_eq!(st, StatusCode::CREATED);
+
+    let raw_get = |s: domain::State, path: &str, cookie: Option<&str>| {
+        let mut req = Request::builder().method("GET").uri(path);
+        if let Some(c) = cookie {
+            req = req.header("cookie", c);
+        }
+        let mut req = req.body(Body::empty()).unwrap();
+        req.extensions_mut().insert(ConnectInfo(
+            "127.0.0.1:5000".parse::<std::net::SocketAddr>().unwrap(),
+        ));
+        async move { presentation::router(s).oneshot(req).await.unwrap() }
+    };
+
+    // Unauthenticated call is denied with Option 2 envelope.
+    let resp = raw_get(s.clone(), "/apps/support/v1/attachments/att-safe", None).await;
+    assert_eq!(resp.status(), StatusCode::FORBIDDEN);
+    let body: Value =
+        serde_json::from_slice(&to_bytes(resp.into_body(), 4096).await.unwrap()).unwrap();
+    assert_option2_envelope(&body, "authentication_required");
+    assert_eq!(hits.load(Ordering::SeqCst), 0);
+
+    // Non-owner is denied with 403 Option 2 envelope and FSM is never contacted.
+    let resp = raw_get(
+        s.clone(),
+        "/apps/support/v1/attachments/att-safe",
+        Some("sid=other-sid"),
+    )
+    .await;
+    assert_eq!(resp.status(), StatusCode::FORBIDDEN);
+    let body: Value =
+        serde_json::from_slice(&to_bytes(resp.into_body(), 4096).await.unwrap()).unwrap();
+    assert_option2_envelope(&body, "support_attachment_forbidden");
+    assert_eq!(hits.load(Ordering::SeqCst), 0);
+
+    // Path traversal reference is rejected with 422 before hitting FSM.
+    let resp = raw_get(
+        s.clone(),
+        "/apps/support/v1/attachments/..%2Fother%2Fsecret",
+        Some("sid=admin-sid"),
+    )
+    .await;
+    assert_eq!(resp.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    let body: Value =
+        serde_json::from_slice(&to_bytes(resp.into_body(), 4096).await.unwrap()).unwrap();
+    assert_option2_envelope(&body, "invalid_attachment_reference");
+    assert_eq!(hits.load(Ordering::SeqCst), 0);
+
+    // Ticket owner downloads att-safe cleanly with safe headers.
+    let resp = raw_get(
+        s.clone(),
+        "/apps/support/v1/attachments/att-safe",
+        Some("sid=owner-sid"),
+    )
+    .await;
+    assert_eq!(resp.status(), StatusCode::OK);
+    assert_eq!(resp.headers()["content-type"], "image/png");
+    assert_eq!(
+        resp.headers()["content-disposition"],
+        "attachment; filename=\"shot.png\""
+    );
+    assert_eq!(resp.headers()["x-content-type-options"], "nosniff");
+    assert_eq!(resp.headers()["cache-control"], "private, no-store");
+    assert_eq!(resp.headers()["etag"], "\"sha256-safe\"");
+    assert_eq!(
+        to_bytes(resp.into_body(), 4096).await.unwrap().as_ref(),
+        b"PNGDATA"
+    );
+
+    // Active HTML attachment is downgraded to application/octet-stream and forced attachment.
+    let resp = raw_get(
+        s.clone(),
+        "/apps/support/v1/attachments/att-html",
+        Some("sid=owner-sid"),
+    )
+    .await;
+    assert_eq!(resp.status(), StatusCode::OK);
+    assert_eq!(resp.headers()["content-type"], "application/octet-stream");
+    assert_eq!(
+        resp.headers()["content-disposition"],
+        "attachment; filename=\"evil.html\""
+    );
+    assert_eq!(resp.headers()["x-content-type-options"], "nosniff");
+
+    // Admin can download any attachment; missing key returns 404 Option 2 envelope.
+    let resp = raw_get(
+        s.clone(),
+        "/apps/support/v1/attachments/att-safe",
+        Some("sid=admin-sid"),
+    )
+    .await;
+    assert_eq!(resp.status(), StatusCode::OK);
+    assert_eq!(
+        to_bytes(resp.into_body(), 4096).await.unwrap().as_ref(),
+        b"PNGDATA"
+    );
+
+    let resp = raw_get(
+        s.clone(),
+        "/apps/support/v1/attachments/att-missing",
+        Some("sid=admin-sid"),
+    )
+    .await;
+    assert_eq!(resp.status(), StatusCode::NOT_FOUND);
+    let body: Value =
+        serde_json::from_slice(&to_bytes(resp.into_body(), 4096).await.unwrap()).unwrap();
+    assert_option2_envelope(&body, "attachment_not_found");
+
+    // Missing SUPPORT_FSM_APP_KEY returns 503 Option 2 envelope.
+    let mut unconfigured = s.clone();
+    Arc::make_mut(&mut unconfigured.settings.values).remove("SUPPORT_FSM_APP_KEY");
+    let resp = raw_get(
+        unconfigured,
+        "/apps/support/v1/attachments/att-safe",
+        Some("sid=admin-sid"),
+    )
+    .await;
+    assert_eq!(resp.status(), StatusCode::SERVICE_UNAVAILABLE);
+    let body: Value =
+        serde_json::from_slice(&to_bytes(resp.into_body(), 4096).await.unwrap()).unwrap();
+    assert_option2_envelope(&body, "attachment_storage_not_configured");
+
+    server.abort();
+}
+
+#[tokio::test]
+async fn support_status_transitions_enforce_csrf_admin_vs_owner_and_resolved_at() {
+    let s = state().await;
+    seed_support_apps_and_sessions(&s).await;
+
+    let (st, created) = call(
+        s.clone(),
+        "POST",
+        "/apps/support/v1/tickets",
+        json!({"source_app": "reports", "subject": "Bug", "body": "Something broke"}),
+        &[
+            ("content-type", "application/json"),
+            ("cookie", "sid=owner-sid; csrf=csrf-owner"),
+            ("x-csrf-token", "csrf-owner"),
+        ],
+    )
+    .await;
+    assert_eq!(st, StatusCode::CREATED);
+    let id = created["data"]["id"].as_str().unwrap().to_owned();
+    let status_path = format!("/apps/support/v1/tickets/{id}/status");
+
+    // Missing CSRF header is denied with 403 Option 2 envelope.
+    let (st, v) = call(
+        s.clone(),
+        "PATCH",
+        &status_path,
+        json!({"status": "closed"}),
+        &[
+            ("content-type", "application/json"),
+            ("cookie", "sid=owner-sid; csrf=csrf-owner"),
+        ],
+    )
+    .await;
+    assert_eq!(st, StatusCode::FORBIDDEN);
+    assert_option2_envelope(&v, "authentication_required");
+
+    // Non-owner receives 404 Option 2 envelope.
+    let (st, v) = call(
+        s.clone(),
+        "PATCH",
+        &status_path,
+        json!({"status": "closed"}),
+        &[
+            ("content-type", "application/json"),
+            ("cookie", "sid=other-sid; csrf=csrf-other"),
+            ("x-csrf-token", "csrf-other"),
+        ],
+    )
+    .await;
+    assert_eq!(st, StatusCode::NOT_FOUND);
+    assert_option2_envelope(&v, "support_ticket_not_found");
+
+    // Owner cannot transition to pending or resolved (403 Option 2 envelope).
+    for disallowed in ["pending", "resolved"] {
+        let (st, v) = call(
+            s.clone(),
+            "PATCH",
+            &status_path,
+            json!({"status": disallowed}),
+            &[
+                ("content-type", "application/json"),
+                ("cookie", "sid=owner-sid; csrf=csrf-owner"),
+                ("x-csrf-token", "csrf-owner"),
+            ],
+        )
+        .await;
+        assert_eq!(st, StatusCode::FORBIDDEN, "disallowed={disallowed}");
+        assert_option2_envelope(&v, "status_transition_forbidden");
+    }
+
+    // Admin transitions open -> pending -> resolved (sets resolved_at).
+    let (st, v) = call(
+        s.clone(),
+        "PATCH",
+        &status_path,
+        json!({"status": "pending"}),
+        &[
+            ("content-type", "application/json"),
+            ("cookie", "sid=admin-sid; csrf=csrf-admin"),
+            ("x-csrf-token", "csrf-admin"),
+        ],
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+    assert_option2_envelope(&v, "support_ticket_status_updated");
+    assert_eq!(v["data"]["status"], "pending");
+    assert!(v["data"]["resolved_at"].is_null());
+
+    let (st, v) = call(
+        s.clone(),
+        "PATCH",
+        &status_path,
+        json!({"status": "resolved"}),
+        &[
+            ("content-type", "application/json"),
+            ("cookie", "sid=admin-sid; csrf=csrf-admin"),
+            ("x-csrf-token", "csrf-admin"),
+        ],
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+    assert_option2_envelope(&v, "support_ticket_status_updated");
+    assert_eq!(v["data"]["status"], "resolved");
+    assert_eq!(v["data"]["user_uuid_id"], "owner-a");
+    let first_resolved = v["data"]["resolved_at"]
+        .as_str()
+        .expect("resolved_at set when resolved")
+        .to_owned();
+    assert!(!first_resolved.is_empty());
+
+    // Owner reopens own ticket -> clears resolved_at.
+    let (st, v) = call(
+        s.clone(),
+        "PATCH",
+        &status_path,
+        json!({"status": "open"}),
+        &[
+            ("content-type", "application/json"),
+            ("cookie", "sid=owner-sid; csrf=csrf-owner"),
+            ("x-csrf-token", "csrf-owner"),
+        ],
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+    assert_option2_envelope(&v, "support_ticket_status_updated");
+    assert_eq!(v["data"]["status"], "open");
+    assert!(v["data"]["resolved_at"].is_null());
+
+    // Admin resolves again, then closes -> resolved_at is preserved across close.
+    let (st, v) = call(
+        s.clone(),
+        "PATCH",
+        &status_path,
+        json!({"status": "resolved"}),
+        &[
+            ("content-type", "application/json"),
+            ("cookie", "sid=admin-sid; csrf=csrf-admin"),
+            ("x-csrf-token", "csrf-admin"),
+        ],
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+    let second_resolved = v["data"]["resolved_at"].as_str().unwrap().to_owned();
+
+    let (st, v) = call(
+        s.clone(),
+        "PATCH",
+        &status_path,
+        json!({"status": "closed"}),
+        &[
+            ("content-type", "application/json"),
+            ("cookie", "sid=owner-sid; csrf=csrf-owner"),
+            ("x-csrf-token", "csrf-owner"),
+        ],
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+    assert_option2_envelope(&v, "support_ticket_status_updated");
+    assert_eq!(v["data"]["status"], "closed");
+    assert_eq!(v["data"]["resolved_at"], second_resolved);
+
+    // Invalid status returns 422 Option 2 envelope.
+    let (st, v) = call(
+        s,
+        "PATCH",
+        &status_path,
+        json!({"status": "archived"}),
+        &[
+            ("content-type", "application/json"),
+            ("cookie", "sid=admin-sid; csrf=csrf-admin"),
+            ("x-csrf-token", "csrf-admin"),
+        ],
+    )
+    .await;
+    assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_option2_envelope(&v, "invalid_support_status");
+}
+
+#[tokio::test]
+async fn support_metadata_patch_is_admin_only_csrf_protected_and_validates_fields() {
+    let s = state().await;
+    seed_support_apps_and_sessions(&s).await;
+
+    let (st, created) = call(
+        s.clone(),
+        "POST",
+        "/apps/support/v1/tickets",
+        json!({"source_app": "reports", "body": "Need help"}),
+        &[
+            ("content-type", "application/json"),
+            ("cookie", "sid=owner-sid; csrf=csrf-owner"),
+            ("x-csrf-token", "csrf-owner"),
+        ],
+    )
+    .await;
+    assert_eq!(st, StatusCode::CREATED);
+    assert_eq!(created["data"]["category"], "general");
+    assert_eq!(created["data"]["priority"], "normal");
+    let id = created["data"]["id"].as_str().unwrap().to_owned();
+    let ticket_path = format!("/apps/support/v1/tickets/{id}");
+
+    // Missing CSRF header is denied.
+    let (st, v) = call(
+        s.clone(),
+        "PATCH",
+        &ticket_path,
+        json!({"priority": "high"}),
+        &[
+            ("content-type", "application/json"),
+            ("cookie", "sid=admin-sid; csrf=csrf-admin"),
+        ],
+    )
+    .await;
+    assert_eq!(st, StatusCode::FORBIDDEN);
+    assert_option2_envelope(&v, "authentication_required");
+
+    // Non-admin owner is rejected with 403 admin_required even on empty body.
+    let (st, v) = call(
+        s.clone(),
+        "PATCH",
+        &ticket_path,
+        json!({}),
+        &[
+            ("content-type", "application/json"),
+            ("cookie", "sid=owner-sid; csrf=csrf-owner"),
+            ("x-csrf-token", "csrf-owner"),
+        ],
+    )
+    .await;
+    assert_eq!(st, StatusCode::FORBIDDEN);
+    assert_option2_envelope(&v, "admin_required");
+
+    // Admin updates category, priority, and assigned_admin_id.
+    let (st, v) = call(
+        s.clone(),
+        "PATCH",
+        &ticket_path,
+        json!({
+            "category": "bug",
+            "priority": "urgent",
+            "assigned_admin_id": "root-admin"
+        }),
+        &[
+            ("content-type", "application/json"),
+            ("cookie", "sid=admin-sid; csrf=csrf-admin"),
+            ("x-csrf-token", "csrf-admin"),
+        ],
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+    assert_option2_envelope(&v, "support_ticket_updated");
+    assert_eq!(v["data"]["category"], "bug");
+    assert_eq!(v["data"]["priority"], "urgent");
+    assert_eq!(v["data"]["assigned_admin_id"], "root-admin");
+
+    // Partial update preserves omitted fields; explicit null unassigns assigned_admin_id.
+    let (st, v) = call(
+        s.clone(),
+        "PATCH",
+        &ticket_path,
+        json!({"priority": "low", "assigned_admin_id": null}),
+        &[
+            ("content-type", "application/json"),
+            ("cookie", "sid=admin-sid; csrf=csrf-admin"),
+            ("x-csrf-token", "csrf-admin"),
+        ],
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+    assert_option2_envelope(&v, "support_ticket_updated");
+    assert_eq!(v["data"]["category"], "bug");
+    assert_eq!(v["data"]["priority"], "low");
+    assert!(v["data"]["assigned_admin_id"].is_null());
+
+    // Invalid payloads return 422 Option 2 envelopes.
+    for (payload, expected_code) in [
+        (json!({}), "empty_ticket_metadata_update"),
+        (json!({"status": "closed"}), "unsupported_metadata_field"),
+        (json!({"category": "billing"}), "invalid_support_category"),
+        (json!({"priority": "critical"}), "invalid_support_priority"),
+        (
+            json!({"assigned_admin_id": ""}),
+            "invalid_assigned_admin_id",
+        ),
+    ] {
+        let (st, v) = call(
+            s.clone(),
+            "PATCH",
+            &ticket_path,
+            payload,
+            &[
+                ("content-type", "application/json"),
+                ("cookie", "sid=admin-sid; csrf=csrf-admin"),
+                ("x-csrf-token", "csrf-admin"),
+            ],
+        )
+        .await;
+        assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY, "{expected_code}");
+        assert_option2_envelope(&v, expected_code);
+    }
+
+    // Missing ticket returns 404 Option 2 envelope.
+    let (st, v) = call(
+        s,
+        "PATCH",
+        "/apps/support/v1/tickets/missing-ticket-id",
+        json!({"category": "account"}),
+        &[
+            ("content-type", "application/json"),
+            ("cookie", "sid=admin-sid; csrf=csrf-admin"),
+            ("x-csrf-token", "csrf-admin"),
+        ],
+    )
+    .await;
+    assert_eq!(st, StatusCode::NOT_FOUND);
+    assert_option2_envelope(&v, "support_ticket_not_found");
+}
+
+#[tokio::test]
+async fn support_internal_notes_are_admin_only_and_never_leak_to_non_admin_reads() {
+    let s = state().await;
+    seed_support_apps_and_sessions(&s).await;
+
+    let (st, created) = call(
+        s.clone(),
+        "POST",
+        "/apps/support/v1/tickets",
+        json!({"source_app": "reports", "subject": "Access issue", "body": "Cannot open report"}),
+        &[
+            ("content-type", "application/json"),
+            ("cookie", "sid=owner-sid; csrf=csrf-owner"),
+            ("x-csrf-token", "csrf-owner"),
+        ],
+    )
+    .await;
+    assert_eq!(st, StatusCode::CREATED);
+    let id = created["data"]["id"].as_str().unwrap().to_owned();
+    let notes_path = format!("/apps/support/v1/tickets/{id}/internal-notes");
+
+    // Missing CSRF is rejected.
+    let (st, v) = call(
+        s.clone(),
+        "POST",
+        &notes_path,
+        json!({"body": "Secret note"}),
+        &[
+            ("content-type", "application/json"),
+            ("cookie", "sid=admin-sid; csrf=csrf-admin"),
+        ],
+    )
+    .await;
+    assert_eq!(st, StatusCode::FORBIDDEN);
+    assert_option2_envelope(&v, "authentication_required");
+
+    // Owner (non-admin) cannot create internal notes.
+    let (st, v) = call(
+        s.clone(),
+        "POST",
+        &notes_path,
+        json!({"body": "Sneaky note"}),
+        &[
+            ("content-type", "application/json"),
+            ("cookie", "sid=owner-sid; csrf=csrf-owner"),
+            ("x-csrf-token", "csrf-owner"),
+        ],
+    )
+    .await;
+    assert_eq!(st, StatusCode::FORBIDDEN);
+    assert_option2_envelope(&v, "admin_required");
+
+    // Admin adds a private staff note.
+    let (st, v) = call(
+        s.clone(),
+        "POST",
+        &notes_path,
+        json!({"body": "Escalated to DB ops; suspected permission cache."}),
+        &[
+            ("content-type", "application/json"),
+            ("cookie", "sid=admin-sid; csrf=csrf-admin"),
+            ("x-csrf-token", "csrf-admin"),
+        ],
+    )
+    .await;
+    assert_eq!(st, StatusCode::CREATED, "{v}");
+    assert_option2_envelope(&v, "internal_note_created");
+    assert_eq!(v["data"]["author_user_uuid_id"], "root-admin");
+    assert_eq!(
+        v["data"]["body"],
+        "Escalated to DB ops; suspected permission cache."
+    );
+    assert!(v["data"]["id"].as_str().is_some_and(|x| !x.is_empty()));
+    assert!(
+        v["data"]["created_at"]
+            .as_str()
+            .is_some_and(|x| !x.is_empty())
+    );
+
+    // Blank note body is rejected with 422 Option 2 envelope.
+    let (st, v) = call(
+        s.clone(),
+        "POST",
+        &notes_path,
+        json!({"body": "   "}),
+        &[
+            ("content-type", "application/json"),
+            ("cookie", "sid=admin-sid; csrf=csrf-admin"),
+            ("x-csrf-token", "csrf-admin"),
+        ],
+    )
+    .await;
+    assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_option2_envelope(&v, "invalid_internal_note");
+
+    // Even if extra somehow held an internal_notes field, non-admin read strips it completely.
+    let mut doc = s.support.get(&id).await.unwrap();
+    doc["extra"] = json!({"internal_notes": ["leaked"], "safe": true});
+    assert!(s.support.put(&id, doc).await);
+
+    // Owner reply preserves internal_notes in storage.
+    let (st, _) = call(
+        s.clone(),
+        "POST",
+        &format!("/apps/support/v1/tickets/{id}/messages"),
+        json!({"body": "Any update?"}),
+        &[
+            ("content-type", "application/json"),
+            ("cookie", "sid=owner-sid; csrf=csrf-owner"),
+            ("x-csrf-token", "csrf-owner"),
+        ],
+    )
+    .await;
+    assert_eq!(st, StatusCode::CREATED);
+
+    // Owner GET strictly strips internal_notes from top-level and extra.
+    let (st, owner_view) = call(
+        s.clone(),
+        "GET",
+        &format!("/apps/support/v1/tickets/{id}"),
+        json!({}),
+        &[("cookie", "sid=owner-sid")],
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+    assert!(
+        owner_view["data"].get("internal_notes").is_none(),
+        "internal_notes leaked to non-admin: {owner_view}"
+    );
+    assert!(
+        owner_view["data"]["extra"].get("internal_notes").is_none(),
+        "extra.internal_notes leaked to non-admin: {owner_view}"
+    );
+    assert_eq!(owner_view["data"]["extra"]["safe"], true);
+
+    // Ticket listing never contains internal_notes.
+    let (st, list_view) = call(
+        s.clone(),
+        "GET",
+        "/apps/support/v1/tickets",
+        json!({}),
+        &[("cookie", "sid=owner-sid")],
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+    assert!(list_view["data"][0].get("internal_notes").is_none());
+
+    // Admin GET sees the preserved internal_notes array.
+    let (st, admin_view) = call(
+        s,
+        "GET",
+        &format!("/apps/support/v1/tickets/{id}"),
+        json!({}),
+        &[("cookie", "sid=admin-sid")],
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+    let notes = admin_view["data"]["internal_notes"].as_array().unwrap();
+    assert_eq!(notes.len(), 1);
+    assert_eq!(
+        notes[0]["body"],
+        "Escalated to DB ops; suspected permission cache."
+    );
+}
+
+#[tokio::test]
+async fn support_lifecycle_events_emit_to_reports_ingest_and_ignore_when_unconfigured() {
+    let captured = Arc::new(tokio::sync::Mutex::new(
+        Vec::<(Option<String>, Value)>::new(),
+    ));
+    let captured_clone = captured.clone();
+    let upstream = axum::Router::new().route(
+        "/projects/support/admin/ingest/support_ticket_event",
+        axum::routing::post(
+            move |headers: axum::http::HeaderMap, axum::Json(payload): axum::Json<Value>| {
+                let captured = captured_clone.clone();
+                async move {
+                    let key = headers
+                        .get("x-reports-service-key")
+                        .and_then(|v| v.to_str().ok())
+                        .map(str::to_owned);
+                    captured.lock().await.push((key, payload));
+                    (
+                        StatusCode::CREATED,
+                        axum::Json(json!({"outcome": {"created": 1, "duplicates": 0}})),
+                    )
+                }
+            },
+        ),
+    );
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let server = tokio::spawn(async move { axum::serve(listener, upstream).await.unwrap() });
+
+    let mut s = state().await;
+    seed_support_apps_and_sessions(&s).await;
+    {
+        let values = Arc::make_mut(&mut s.settings.values);
+        values.insert("REPORTS_UPSTREAM".into(), format!("http://{addr}"));
+        values.insert(
+            "SUPPORT_REPORTS_SERVICE_KEY".into(),
+            "reports-fixture-key".into(),
+        );
+    }
+
+    // 1. created
+    let (st, created) = call(
+        s.clone(),
+        "POST",
+        "/apps/support/v1/tickets",
+        json!({"source_app": "reports", "category": "bug", "priority": "high", "body": "Chart broke"}),
+        &[
+            ("content-type", "application/json"),
+            ("cookie", "sid=owner-sid; csrf=csrf-owner"),
+            ("x-csrf-token", "csrf-owner"),
+        ],
+    )
+    .await;
+    assert_eq!(st, StatusCode::CREATED);
+    let id = created["data"]["id"].as_str().unwrap().to_owned();
+
+    // 2. replied (by admin; user_uuid_id must still scope to ticket owner-a)
+    let (st, _) = call(
+        s.clone(),
+        "POST",
+        &format!("/apps/support/v1/tickets/{id}/messages"),
+        json!({"body": "Investigating now"}),
+        &[
+            ("content-type", "application/json"),
+            ("cookie", "sid=admin-sid; csrf=csrf-admin"),
+            ("x-csrf-token", "csrf-admin"),
+        ],
+    )
+    .await;
+    assert_eq!(st, StatusCode::CREATED);
+
+    // 3. resolved (by admin)
+    let (st, _) = call(
+        s.clone(),
+        "PATCH",
+        &format!("/apps/support/v1/tickets/{id}/status"),
+        json!({"status": "resolved"}),
+        &[
+            ("content-type", "application/json"),
+            ("cookie", "sid=admin-sid; csrf=csrf-admin"),
+            ("x-csrf-token", "csrf-admin"),
+        ],
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+
+    // 4. closed (by owner)
+    let (st, _) = call(
+        s.clone(),
+        "PATCH",
+        &format!("/apps/support/v1/tickets/{id}/status"),
+        json!({"status": "closed"}),
+        &[
+            ("content-type", "application/json"),
+            ("cookie", "sid=owner-sid; csrf=csrf-owner"),
+            ("x-csrf-token", "csrf-owner"),
+        ],
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+
+    // Wait briefly for the 4 background fire-and-forget emissions to arrive.
+    let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(3);
+    while captured.lock().await.len() < 4 && tokio::time::Instant::now() < deadline {
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
+    let received = captured.lock().await.clone();
+    assert_eq!(
+        received.len(),
+        4,
+        "expected 4 lifecycle events: {received:?}"
+    );
+
+    let mut events: Vec<String> = Vec::new();
+    for (key, body) in &received {
+        assert_eq!(key.as_deref(), Some("reports-fixture-key"));
+        assert_eq!(body["project"], "support");
+        assert_eq!(body["schema_name"], "support_ticket_event");
+        assert_eq!(body["schema_version"], 1);
+        let rec = &body["records"][0];
+        let payload = &rec["payload"];
+        assert_eq!(payload["ticket_id"], id.as_str());
+        assert_eq!(payload["source_app"], "reports");
+        assert_eq!(payload["user_uuid_id"], "owner-a");
+        assert_eq!(payload["category"], "bug");
+        assert_eq!(payload["priority"], "high");
+        events.push(payload["event"].as_str().unwrap().to_owned());
+    }
+    for expected in ["created", "replied", "resolved", "closed"] {
+        assert!(
+            events.iter().any(|e| e == expected),
+            "missing event {expected} in {events:?}"
+        );
+    }
+
+    server.abort();
+
+    // Even after reports server stops, mutations remain non-blocking and succeed cleanly.
+    let (st, v) = call(
+        s,
+        "PATCH",
+        &format!("/apps/support/v1/tickets/{id}/status"),
+        json!({"status": "resolved"}),
+        &[
+            ("content-type", "application/json"),
+            ("cookie", "sid=admin-sid; csrf=csrf-admin"),
+            ("x-csrf-token", "csrf-admin"),
+        ],
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    assert_option2_envelope(&v, "support_ticket_status_updated");
+}
+
+#[test]
+fn support_openapi_documents_all_four_extended_endpoints_and_option2_schemas() {
+    let spec: Value =
+        serde_json::from_str(include_str!("presentation/assets/openapi.json")).unwrap();
+    for (path, method, access_level) in [
+        (
+            "/apps/support/v1/attachments/{attachment_ref}",
+            "get",
+            "session",
+        ),
+        (
+            "/apps/support/v1/tickets/{ticket_id}/status",
+            "patch",
+            "session",
+        ),
+        (
+            "/apps/support/v1/tickets/{ticket_id}",
+            "patch",
+            "administrator",
+        ),
+        (
+            "/apps/support/v1/tickets/{ticket_id}/internal-notes",
+            "post",
+            "administrator",
+        ),
+    ] {
+        let op = &spec["paths"][path][method];
+        assert!(op.is_object(), "missing openapi {method} {path}");
+        assert_eq!(op["x-access-level"], access_level, "{method} {path}");
+        assert_eq!(op["security"], json!([{"SessionCookie": []}]));
+    }
+    for schema in [
+        "SupportOption2Message",
+        "SupportErrorEnvelope",
+        "SupportTicketEnvelope",
+        "SupportInternalNoteEnvelope",
+        "SupportInternalNoteModel",
+        "UpdateSupportTicketStatusRequestModel",
+        "UpdateSupportTicketMetadataRequestModel",
+        "CreateSupportInternalNoteRequestModel",
+    ] {
+        assert!(
+            spec["components"]["schemas"][schema].is_object(),
+            "missing openapi schema {schema}"
+        );
+    }
+    let idx = &spec["components"]["schemas"]["SupportTicketIndexModel"]["properties"];
+    for field in [
+        "category",
+        "priority",
+        "assigned_admin_id",
+        "resolved_at",
+        "user_uuid_id",
+    ] {
+        assert!(idx[field].is_object(), "missing ticket field {field}");
+    }
 }

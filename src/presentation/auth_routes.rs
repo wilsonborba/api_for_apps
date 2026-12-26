@@ -483,18 +483,78 @@ async fn oauth_start(s: &State, v: &Value) -> Response {
         let mut q = u.query_pairs_mut();
         q.append_pair("provider", p)
             .append_pair("redirect_to", redirect_to.as_str())
-            .append_pair("flow_type", "pkce")
             .append_pair("code_challenge", &auth::pkce(&verifier))
             .append_pair("code_challenge_method", "s256");
-        if p == "azure" {
+        if p == "google" {
+            q.append_pair("prompt", "select_account");
+        } else if p == "azure" {
             q.append_pair("scopes", "email");
         }
     }
+    let authorization_url = if p == "google" {
+        clean_google_authorization_url(&u).await
+    } else {
+        u.to_string()
+    };
     response(
         200,
         "OAuth authorization URL created successfully.",
-        json!({"authorization_url":u.as_str()}),
+        json!({"authorization_url":authorization_url}),
     )
+}
+
+fn oauth_redirect_client() -> Option<&'static reqwest::Client> {
+    static CLIENT: std::sync::OnceLock<Option<reqwest::Client>> = std::sync::OnceLock::new();
+    CLIENT
+        .get_or_init(|| {
+            reqwest::Client::builder()
+                .redirect(reqwest::redirect::Policy::none())
+                .connect_timeout(std::time::Duration::from_secs(2))
+                .timeout(std::time::Duration::from_secs(5))
+                .build()
+                .ok()
+        })
+        .as_ref()
+}
+
+/// Resolve Supabase's `/auth/v1/authorize` redirect for Google server-side so
+/// leaked GoTrue query params (`redirect_to`, `flow_type`) are stripped before
+/// the browser reaches `accounts.google.com`. Falls back to `authorize_url` if
+/// the upstream hop fails or does not target `accounts.google.com`.
+async fn clean_google_authorization_url(authorize_url: &url::Url) -> String {
+    let fallback = authorize_url.to_string();
+    let Some(client) = oauth_redirect_client() else {
+        return fallback;
+    };
+    let Ok(resp) = client.get(authorize_url.as_str()).send().await else {
+        return fallback;
+    };
+    if !resp.status().is_redirection() {
+        return fallback;
+    }
+    let Some(location) = resp
+        .headers()
+        .get(reqwest::header::LOCATION)
+        .and_then(|v| v.to_str().ok())
+    else {
+        return fallback;
+    };
+    let Ok(mut target) = url::Url::parse(location) else {
+        return fallback;
+    };
+    if target.scheme() != "https" || target.host_str() != Some("accounts.google.com") {
+        return fallback;
+    }
+    let mut pairs: Vec<(String, String)> = target
+        .query_pairs()
+        .into_owned()
+        .filter(|(k, _)| !matches!(k.to_ascii_lowercase().as_str(), "redirect_to" | "flow_type"))
+        .collect();
+    if !pairs.iter().any(|(k, _)| k.eq_ignore_ascii_case("prompt")) {
+        pairs.push(("prompt".to_owned(), "select_account".to_owned()));
+    }
+    target.query_pairs_mut().clear().extend_pairs(pairs);
+    target.to_string()
 }
 async fn oauth_callback(s: &State, v: &Value, h: &HeaderMap, ip: &str) -> Response {
     if !text(v, "error").is_empty() {

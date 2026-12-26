@@ -22,6 +22,7 @@ pub struct Entry {
     pub interest: Option<String>,
     pub email: String,
     pub user_id: Option<String>,
+    pub user_uuid_id: Option<String>,
     pub status: String,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,

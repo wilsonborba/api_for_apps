@@ -4,7 +4,7 @@ use crate::domain::models::waitlist::{Entry, Filter, NewEntry};
 use anyhow::Result;
 use chrono::Utc;
 
-const ENTRY: &str = "SELECT w.id,w.app_id,w.target_type,COALESCE(p.code,f.code,w.interest) AS target,w.plan_id,w.feature_id,w.interest,w.email,w.user_id,w.status,w.created_at,w.updated_at FROM app_waitlist_entries w LEFT JOIN app_plans p ON p.id=w.plan_id LEFT JOIN app_features f ON f.id=w.feature_id";
+const ENTRY: &str = "SELECT w.id,w.app_id,w.target_type,COALESCE(p.code,f.code,w.interest) AS target,w.plan_id,w.feature_id,w.interest,w.email,w.user_id,w.user_id AS user_uuid_id,w.status,w.created_at,w.updated_at FROM app_waitlist_entries w LEFT JOIN app_plans p ON p.id=w.plan_id LEFT JOIN app_features f ON f.id=w.feature_id";
 
 pub async fn app_active(db: &Database, app: &str) -> Result<Option<bool>> {
     let row: Option<(bool,)> = one!(

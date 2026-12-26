@@ -18,3 +18,5 @@ pub mod plans;
 pub mod waitlist;
 
 pub mod instant_visit_links;
+
+pub mod profile;

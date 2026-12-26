@@ -43,5 +43,12 @@
     "source": "autodroid",
     "language": "rust",
     "live_logs": "sse"
+  },
+  "tasks": {
+    "port": 8011,
+    "port_setting": "TASKS_API_PORT",
+    "source": "tasks_api",
+    "language": "rust",
+    "live_logs": "sse"
   }
 }

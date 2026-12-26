@@ -35031,7 +35031,7 @@
     },
     "/apps/annotations/v1/tasks": {
       "get": {
-        "description": "GET /tasks. This operation belongs to annotations. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nAnnotations v2 service. Public routes serve published/anonymous-room resources; root owner routes and /models* require a signed-in session; /admin/* and /logs/stream require administrator access. Note mutations support study_links and transcription_run_id. Direct trusted LAN calls have no service authentication.",
+        "description": "GET /tasks. This operation belongs to annotations. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nAnnotations v2 service. Public discovery lives under /public/*; root resource routes (/notes*, /projects*, /files*, /models*, /model_downloads*, /transcriptions*, /content_jobs*, /tasks*, /reports/destination, /instant/{code}/manager, /instant/{code}/visitors) require a signed-in session; /admin/* and /logs/stream require administrator access. Note mutations support study_links and transcription_run_id. Direct trusted LAN calls have no service authentication.",
         "operationId": "annotations_get__tasks",
         "parameters": [
           {
@@ -35088,11 +35088,11 @@
             "source": "curl --request GET 'https://api.asodya.com/apps/annotations/v1/tasks' \\\n  --cookie \"sid=<session>; csrf=<csrf>\""
           }
         ],
-        "x-source": "annotations_api/lib/presentation/plane_tasks.rs:18",
-        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
+        "x-source": "annotations/annotations_api/lib/presentation/task_cards.rs:18",
+        "x-source-tree-sha256": "c5ac517c97ae13aaf0038b4d96c07b809151f2293bced06fb36e3e91fca67947"
       },
       "post": {
-        "description": "POST /tasks. This operation belongs to annotations. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nAnnotations v2 service. Public routes serve published/anonymous-room resources; root owner routes and /models* require a signed-in session; /admin/* and /logs/stream require administrator access. Note mutations support study_links and transcription_run_id. Direct trusted LAN calls have no service authentication.",
+        "description": "POST /tasks. This operation belongs to annotations. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nAnnotations v2 service. Public discovery lives under /public/*; root resource routes (/notes*, /projects*, /files*, /models*, /model_downloads*, /transcriptions*, /content_jobs*, /tasks*, /reports/destination, /instant/{code}/manager, /instant/{code}/visitors) require a signed-in session; /admin/* and /logs/stream require administrator access. Note mutations support study_links and transcription_run_id. Direct trusted LAN calls have no service authentication.",
         "operationId": "annotations_post__tasks",
         "parameters": [
           {
@@ -35169,13 +35169,416 @@
             "source": "curl --request POST 'https://api.asodya.com/apps/annotations/v1/tasks' \\\n  --cookie \"sid=<session>; csrf=<csrf>\" \\\n  --header \"X-CSRF-Token: <csrf>\" \\\n  --header \"Content-Type: application/json\" \\\n  --data '{}'"
           }
         ],
-        "x-source": "annotations_api/lib/presentation/plane_tasks.rs:18",
-        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
+        "x-source": "annotations/annotations_api/lib/presentation/task_cards.rs:18",
+        "x-source-tree-sha256": "c5ac517c97ae13aaf0038b4d96c07b809151f2293bced06fb36e3e91fca67947"
+      }
+    },
+    "/apps/annotations/v1/tasks/ai-extract": {
+      "post": {
+        "description": "POST /tasks/ai-extract. This operation belongs to annotations. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nAnnotations v2 service. Public discovery lives under /public/*; root resource routes (/notes*, /projects*, /files*, /models*, /model_downloads*, /transcriptions*, /content_jobs*, /tasks*, /reports/destination, /instant/{code}/manager, /instant/{code}/visitors) require a signed-in session; /admin/* and /logs/stream require administrator access. Note mutations support study_links and transcription_run_id. Direct trusted LAN calls have no service authentication.",
+        "operationId": "annotations_post__tasks_ai_extract",
+        "parameters": [
+          {
+            "description": "Required for cookie-authenticated mutation requests. Must equal the csrf cookie and session token. Administrative API-key calls bypass CSRF.",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Current resource or operation result."
+          },
+          "404": {
+            "description": "Resource missing, private, unpublished or expired."
+          },
+          "422": {
+            "description": "Input or registered document schema validation failed."
+          },
+          "503": {
+            "description": "A required storage or adapter service is unavailable."
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "POST /tasks/ai-extract",
+        "tags": [
+          "annotations"
+        ],
+        "x-access-level": "session",
+        "x-codeSamples": [
+          {
+            "label": "cURL",
+            "lang": "Shell",
+            "source": "curl --request POST 'https://api.asodya.com/apps/annotations/v1/tasks/ai-extract' \\\n  --cookie \"sid=<session>; csrf=<csrf>\" \\\n  --header \"X-CSRF-Token: <csrf>\" \\\n  --header \"Content-Type: application/json\" \\\n  --data '{}'"
+          }
+        ],
+        "x-source": "annotations/annotations_api/lib/presentation/task_cards.rs:19",
+        "x-source-tree-sha256": "c5ac517c97ae13aaf0038b4d96c07b809151f2293bced06fb36e3e91fca67947"
+      }
+    },
+    "/apps/annotations/v1/tasks/drafts": {
+      "get": {
+        "description": "GET /tasks/drafts. This operation belongs to annotations. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nAnnotations v2 service. Public discovery lives under /public/*; root resource routes (/notes*, /projects*, /files*, /models*, /model_downloads*, /transcriptions*, /content_jobs*, /tasks*, /reports/destination, /instant/{code}/manager, /instant/{code}/visitors) require a signed-in session; /admin/* and /logs/stream require administrator access. Note mutations support study_links and transcription_run_id. Direct trusted LAN calls have no service authentication.",
+        "operationId": "annotations_get__tasks_drafts",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Current resource or operation result."
+          },
+          "404": {
+            "description": "Resource missing, private, unpublished or expired."
+          },
+          "422": {
+            "description": "Input or registered document schema validation failed."
+          },
+          "503": {
+            "description": "A required storage or adapter service is unavailable."
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "GET /tasks/drafts",
+        "tags": [
+          "annotations"
+        ],
+        "x-access-level": "session",
+        "x-codeSamples": [
+          {
+            "label": "cURL",
+            "lang": "Shell",
+            "source": "curl --request GET 'https://api.asodya.com/apps/annotations/v1/tasks/drafts' \\\n  --cookie \"sid=<session>; csrf=<csrf>\""
+          }
+        ],
+        "x-source": "annotations/annotations_api/lib/presentation/task_cards.rs:20",
+        "x-source-tree-sha256": "c5ac517c97ae13aaf0038b4d96c07b809151f2293bced06fb36e3e91fca67947"
+      }
+    },
+    "/apps/annotations/v1/tasks/drafts/{draft_id}": {
+      "get": {
+        "description": "GET /tasks/drafts/{draft_id}. This operation belongs to annotations. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nAnnotations v2 service. Public discovery lives under /public/*; root resource routes (/notes*, /projects*, /files*, /models*, /model_downloads*, /transcriptions*, /content_jobs*, /tasks*, /reports/destination, /instant/{code}/manager, /instant/{code}/visitors) require a signed-in session; /admin/* and /logs/stream require administrator access. Note mutations support study_links and transcription_run_id. Direct trusted LAN calls have no service authentication.",
+        "operationId": "annotations_get__tasks_drafts__draft_id_",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "draft_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Current resource or operation result."
+          },
+          "404": {
+            "description": "Resource missing, private, unpublished or expired."
+          },
+          "422": {
+            "description": "Input or registered document schema validation failed."
+          },
+          "503": {
+            "description": "A required storage or adapter service is unavailable."
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "GET /tasks/drafts/{draft_id}",
+        "tags": [
+          "annotations"
+        ],
+        "x-access-level": "session",
+        "x-codeSamples": [
+          {
+            "label": "cURL",
+            "lang": "Shell",
+            "source": "curl --request GET 'https://api.asodya.com/apps/annotations/v1/tasks/drafts/{draft_id}' \\\n  --cookie \"sid=<session>; csrf=<csrf>\""
+          }
+        ],
+        "x-source": "annotations/annotations_api/lib/presentation/task_cards.rs:21",
+        "x-source-tree-sha256": "c5ac517c97ae13aaf0038b4d96c07b809151f2293bced06fb36e3e91fca67947"
+      },
+      "patch": {
+        "description": "PATCH /tasks/drafts/{draft_id}. This operation belongs to annotations. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nAnnotations v2 service. Public discovery lives under /public/*; root resource routes (/notes*, /projects*, /files*, /models*, /model_downloads*, /transcriptions*, /content_jobs*, /tasks*, /reports/destination, /instant/{code}/manager, /instant/{code}/visitors) require a signed-in session; /admin/* and /logs/stream require administrator access. Note mutations support study_links and transcription_run_id. Direct trusted LAN calls have no service authentication.",
+        "operationId": "annotations_patch__tasks_drafts__draft_id_",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "draft_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Required for cookie-authenticated mutation requests. Must equal the csrf cookie and session token. Administrative API-key calls bypass CSRF.",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Current resource or operation result."
+          },
+          "404": {
+            "description": "Resource missing, private, unpublished or expired."
+          },
+          "422": {
+            "description": "Input or registered document schema validation failed."
+          },
+          "503": {
+            "description": "A required storage or adapter service is unavailable."
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "PATCH /tasks/drafts/{draft_id}",
+        "tags": [
+          "annotations"
+        ],
+        "x-access-level": "session",
+        "x-codeSamples": [
+          {
+            "label": "cURL",
+            "lang": "Shell",
+            "source": "curl --request PATCH 'https://api.asodya.com/apps/annotations/v1/tasks/drafts/{draft_id}' \\\n  --cookie \"sid=<session>; csrf=<csrf>\" \\\n  --header \"X-CSRF-Token: <csrf>\" \\\n  --header \"Content-Type: application/json\" \\\n  --data '{}'"
+          }
+        ],
+        "x-source": "annotations/annotations_api/lib/presentation/task_cards.rs:21",
+        "x-source-tree-sha256": "c5ac517c97ae13aaf0038b4d96c07b809151f2293bced06fb36e3e91fca67947"
+      }
+    },
+    "/apps/annotations/v1/tasks/drafts/{draft_id}/apply": {
+      "post": {
+        "description": "POST /tasks/drafts/{draft_id}/apply. This operation belongs to annotations. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nAnnotations v2 service. Public discovery lives under /public/*; root resource routes (/notes*, /projects*, /files*, /models*, /model_downloads*, /transcriptions*, /content_jobs*, /tasks*, /reports/destination, /instant/{code}/manager, /instant/{code}/visitors) require a signed-in session; /admin/* and /logs/stream require administrator access. Note mutations support study_links and transcription_run_id. Direct trusted LAN calls have no service authentication.",
+        "operationId": "annotations_post__tasks_drafts__draft_id__apply",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "draft_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Required for cookie-authenticated mutation requests. Must equal the csrf cookie and session token. Administrative API-key calls bypass CSRF.",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Current resource or operation result."
+          },
+          "404": {
+            "description": "Resource missing, private, unpublished or expired."
+          },
+          "422": {
+            "description": "Input or registered document schema validation failed."
+          },
+          "503": {
+            "description": "A required storage or adapter service is unavailable."
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "POST /tasks/drafts/{draft_id}/apply",
+        "tags": [
+          "annotations"
+        ],
+        "x-access-level": "session",
+        "x-codeSamples": [
+          {
+            "label": "cURL",
+            "lang": "Shell",
+            "source": "curl --request POST 'https://api.asodya.com/apps/annotations/v1/tasks/drafts/{draft_id}/apply' \\\n  --cookie \"sid=<session>; csrf=<csrf>\" \\\n  --header \"X-CSRF-Token: <csrf>\" \\\n  --header \"Content-Type: application/json\" \\\n  --data '{}'"
+          }
+        ],
+        "x-source": "annotations/annotations_api/lib/presentation/task_cards.rs:25",
+        "x-source-tree-sha256": "c5ac517c97ae13aaf0038b4d96c07b809151f2293bced06fb36e3e91fca67947"
+      }
+    },
+    "/apps/annotations/v1/tasks/drafts/{draft_id}/discard": {
+      "post": {
+        "description": "POST /tasks/drafts/{draft_id}/discard. This operation belongs to annotations. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nAnnotations v2 service. Public discovery lives under /public/*; root resource routes (/notes*, /projects*, /files*, /models*, /model_downloads*, /transcriptions*, /content_jobs*, /tasks*, /reports/destination, /instant/{code}/manager, /instant/{code}/visitors) require a signed-in session; /admin/* and /logs/stream require administrator access. Note mutations support study_links and transcription_run_id. Direct trusted LAN calls have no service authentication.",
+        "operationId": "annotations_post__tasks_drafts__draft_id__discard",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "draft_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Required for cookie-authenticated mutation requests. Must equal the csrf cookie and session token. Administrative API-key calls bypass CSRF.",
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Current resource or operation result."
+          },
+          "404": {
+            "description": "Resource missing, private, unpublished or expired."
+          },
+          "422": {
+            "description": "Input or registered document schema validation failed."
+          },
+          "503": {
+            "description": "A required storage or adapter service is unavailable."
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "summary": "POST /tasks/drafts/{draft_id}/discard",
+        "tags": [
+          "annotations"
+        ],
+        "x-access-level": "session",
+        "x-codeSamples": [
+          {
+            "label": "cURL",
+            "lang": "Shell",
+            "source": "curl --request POST 'https://api.asodya.com/apps/annotations/v1/tasks/drafts/{draft_id}/discard' \\\n  --cookie \"sid=<session>; csrf=<csrf>\" \\\n  --header \"X-CSRF-Token: <csrf>\" \\\n  --header \"Content-Type: application/json\" \\\n  --data '{}'"
+          }
+        ],
+        "x-source": "annotations/annotations_api/lib/presentation/task_cards.rs:26",
+        "x-source-tree-sha256": "c5ac517c97ae13aaf0038b4d96c07b809151f2293bced06fb36e3e91fca67947"
       }
     },
     "/apps/annotations/v1/tasks/{task_id}": {
       "delete": {
-        "description": "DELETE /tasks/{task_id}. This operation belongs to annotations. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nAnnotations v2 service. Public routes serve published/anonymous-room resources; root owner routes and /models* require a signed-in session; /admin/* and /logs/stream require administrator access. Note mutations support study_links and transcription_run_id. Direct trusted LAN calls have no service authentication.",
+        "description": "DELETE /tasks/{task_id}. This operation belongs to annotations. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nAnnotations v2 service. Public discovery lives under /public/*; root resource routes (/notes*, /projects*, /files*, /models*, /model_downloads*, /transcriptions*, /content_jobs*, /tasks*, /reports/destination, /instant/{code}/manager, /instant/{code}/visitors) require a signed-in session; /admin/* and /logs/stream require administrator access. Note mutations support study_links and transcription_run_id. Direct trusted LAN calls have no service authentication.",
         "operationId": "annotations_delete__tasks__task_id_",
         "parameters": [
           {
@@ -35235,11 +35638,11 @@
             "source": "curl --request DELETE 'https://api.asodya.com/apps/annotations/v1/tasks/{task_id}' \\\n  --cookie \"sid=<session>; csrf=<csrf>\" \\\n  --header \"X-CSRF-Token: <csrf>\""
           }
         ],
-        "x-source": "annotations_api/lib/presentation/plane_tasks.rs:19",
-        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
+        "x-source": "annotations/annotations_api/lib/presentation/task_cards.rs:27",
+        "x-source-tree-sha256": "c5ac517c97ae13aaf0038b4d96c07b809151f2293bced06fb36e3e91fca67947"
       },
       "get": {
-        "description": "GET /tasks/{task_id}. This operation belongs to annotations. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nAnnotations v2 service. Public routes serve published/anonymous-room resources; root owner routes and /models* require a signed-in session; /admin/* and /logs/stream require administrator access. Note mutations support study_links and transcription_run_id. Direct trusted LAN calls have no service authentication.",
+        "description": "GET /tasks/{task_id}. This operation belongs to annotations. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nAnnotations v2 service. Public discovery lives under /public/*; root resource routes (/notes*, /projects*, /files*, /models*, /model_downloads*, /transcriptions*, /content_jobs*, /tasks*, /reports/destination, /instant/{code}/manager, /instant/{code}/visitors) require a signed-in session; /admin/* and /logs/stream require administrator access. Note mutations support study_links and transcription_run_id. Direct trusted LAN calls have no service authentication.",
         "operationId": "annotations_get__tasks__task_id_",
         "parameters": [
           {
@@ -35290,11 +35693,11 @@
             "source": "curl --request GET 'https://api.asodya.com/apps/annotations/v1/tasks/{task_id}' \\\n  --cookie \"sid=<session>; csrf=<csrf>\""
           }
         ],
-        "x-source": "annotations_api/lib/presentation/plane_tasks.rs:19",
-        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
+        "x-source": "annotations/annotations_api/lib/presentation/task_cards.rs:27",
+        "x-source-tree-sha256": "c5ac517c97ae13aaf0038b4d96c07b809151f2293bced06fb36e3e91fca67947"
       },
       "patch": {
-        "description": "PATCH /tasks/{task_id}. This operation belongs to annotations. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nAnnotations v2 service. Public routes serve published/anonymous-room resources; root owner routes and /models* require a signed-in session; /admin/* and /logs/stream require administrator access. Note mutations support study_links and transcription_run_id. Direct trusted LAN calls have no service authentication.",
+        "description": "PATCH /tasks/{task_id}. This operation belongs to annotations. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nAnnotations v2 service. Public discovery lives under /public/*; root resource routes (/notes*, /projects*, /files*, /models*, /model_downloads*, /transcriptions*, /content_jobs*, /tasks*, /reports/destination, /instant/{code}/manager, /instant/{code}/visitors) require a signed-in session; /admin/* and /logs/stream require administrator access. Note mutations support study_links and transcription_run_id. Direct trusted LAN calls have no service authentication.",
         "operationId": "annotations_patch__tasks__task_id_",
         "parameters": [
           {
@@ -35365,8 +35768,8 @@
             "source": "curl --request PATCH 'https://api.asodya.com/apps/annotations/v1/tasks/{task_id}' \\\n  --cookie \"sid=<session>; csrf=<csrf>\" \\\n  --header \"X-CSRF-Token: <csrf>\" \\\n  --header \"Content-Type: application/json\" \\\n  --data '{}'"
           }
         ],
-        "x-source": "annotations_api/lib/presentation/plane_tasks.rs:19",
-        "x-source-tree-sha256": "7170f813dc07bf42510b6045c61f6523f777d2319b6fd7cec3c04cb015b095c9"
+        "x-source": "annotations/annotations_api/lib/presentation/task_cards.rs:27",
+        "x-source-tree-sha256": "c5ac517c97ae13aaf0038b4d96c07b809151f2293bced06fb36e3e91fca67947"
       }
     },
     "/apps/annotations/v1/transcriptions": {

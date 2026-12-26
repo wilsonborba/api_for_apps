@@ -1,3 +1,4 @@
+pub mod admin_users;
 mod annotations;
 pub mod auth_routes;
 mod autodroid;
@@ -5,6 +6,8 @@ pub mod docs;
 mod instant_visitors;
 pub mod logs;
 pub mod plans;
+pub mod platform_rules;
+pub mod profile;
 pub(crate) mod release_downloads;
 pub mod support_routes;
 pub mod telemetry;
@@ -23,6 +26,29 @@ pub fn response(status: u16, message: &str, data: Value) -> Response {
     (
         StatusCode::from_u16(status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR),
         axum::Json(json!({"message":message,"data":data})),
+    )
+        .into_response()
+}
+pub fn envelope(
+    status: u16,
+    code: &str,
+    text: &str,
+    details: Option<Value>,
+    data: Value,
+) -> Response {
+    let mut message = json!({
+        "code": code,
+        "text": text,
+    });
+    if let Some(details) = details {
+        message["details"] = details;
+    }
+    (
+        StatusCode::from_u16(status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR),
+        axum::Json(json!({
+            "message": message,
+            "data": data,
+        })),
     )
         .into_response()
 }
@@ -134,6 +160,11 @@ fn allowed_origin(s: &State, origin: &str) -> bool {
             | "https://cortex.asodya.com"
             | "https://reports.asodya.com"
             | "https://annotations.asodya.com"
+            | "https://tasks.asodya.com"
+            | "https://supports.asodya.com"
+            | "https://profile.asodya.com"
+            | "https://admin.asodya.com"
+            | "https://oryzelo.asodya.com"
             | "https://wilson.asodya.com"
             | "https://wilsonborba.asodya.com"
             | "https://asodya.com"
@@ -190,7 +221,11 @@ async fn handle(
 ) -> Response {
     if matches!(
         path,
-        "/user/info/v1" | "/user/info/v1/all/" | "/user/info/v1/fields/"
+        "/user/info/v1"
+            | "/user/info/v1/all/"
+            | "/user/info/v1/fields/"
+            | "/user/profile/v1"
+            | "/user/avatar/v1"
     ) {
         let target = if path.ends_with('/') {
             path.trim_end_matches('/').to_owned()
@@ -204,11 +239,20 @@ async fn handle(
         };
         return (StatusCode::TEMPORARY_REDIRECT, [("location", target)]).into_response();
     }
+    if profile::route(path) {
+        return profile::handle(s, m, path, h, b).await;
+    }
     if plans::route(path) {
         return plans::handle(s, m, path, q, h, b).await;
     }
     if waitlist::route(path) {
         return waitlist::handle(s, m, path, q, h, b, ip).await;
+    }
+    if admin_users::route(path) {
+        return admin_users::handle(s, m, path, h, b).await;
+    }
+    if platform_rules::route(path) {
+        return platform_rules::handle(s, m, path, q, h, b).await;
     }
     if validation::method_allowed(m.as_str(), path) == Some(false) {
         return detail(405, "Method Not Allowed");

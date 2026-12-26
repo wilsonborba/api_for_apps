@@ -20,6 +20,7 @@
   "FSM_APP_NAME": "api_for_apps",
   "FSM_APP_KEY": null,
   "SUPPORT_FSM_APP_KEY": null,
+  "PROFILE_FSM_APP_KEY": null,
   "CACHE_AUTH_PREFIX": "exchange_auth_app",
   "EXCHANGE_ARTIFACT_PREFIX": "exchange_artifact",
   "OAUTH_STATE_PREFIX": "oauth_state",
@@ -63,7 +64,12 @@
     "certifications",
     "cortex",
     "asodya-domain",
-    "reports"
+    "reports",
+    "tasks",
+    "supports",
+    "profile",
+    "admin",
+    "oryzelo"
   ],
   "APP_EXCHANGE_ORIGINS": {
     "certifications": [
@@ -107,6 +113,23 @@
       "http://localhost:8112",
       "http://127.0.0.1:8112",
       "https://annotations.asodya.com"
+    ],
+    "tasks": [
+      "http://localhost:8114",
+      "http://127.0.0.1:8114",
+      "https://tasks.asodya.com"
+    ],
+    "supports": [
+      "https://supports.asodya.com"
+    ],
+    "profile": [
+      "https://profile.asodya.com"
+    ],
+    "admin": [
+      "https://admin.asodya.com"
+    ],
+    "oryzelo": [
+      "https://oryzelo.asodya.com"
     ]
   },
   "CORTEX_WEB_LOCAL_ORIGIN": "",
@@ -193,6 +216,8 @@
     "domain": {
       "GET": [
         "/landing",
+        "/landing/catalog-snapshot",
+        "/landing/commits-over-time",
         "/projects",
         "/projects/*",
         "/search*",
@@ -314,6 +339,22 @@
         "/ready",
         "/version"
       ]
+    },
+    "tasks": {
+      "GET": [
+        "/health",
+        "/ready",
+        "/version",
+        "/public/tasks/*"
+      ],
+      "HEAD": [
+        "/health",
+        "/ready",
+        "/version"
+      ],
+      "OPTIONS": [
+        "/*"
+      ]
     }
   },
   "OPTIONAL_AUTH_PROXY_ROUTES": {
@@ -427,7 +468,8 @@
         "/transcriptions",
         "/transcriptions/*",
         "/content_jobs",
-        "/tasks"
+        "/tasks",
+        "/tasks/*"
       ],
       "PUT": [
         "/notes/*",
@@ -470,6 +512,64 @@
         "/engines",
         "/engines/*"
       ]
+    },
+    "tasks": {
+      "GET": [
+        "/workspaces",
+        "/workspaces/*",
+        "/tasks",
+        "/tasks/*",
+        "/cycles/*",
+        "/milestones/*",
+        "/attachments/*",
+        "/reminders/*",
+        "/roles",
+        "/roles/*",
+        "/planning/*",
+        "/goals",
+        "/goals/*",
+        "/drafts",
+        "/drafts/*"
+      ],
+      "POST": [
+        "/workspaces",
+        "/workspaces/*",
+        "/invites/*/accept",
+        "/tasks/*",
+        "/cycles/*",
+        "/milestones/*",
+        "/roles",
+        "/roles/*",
+        "/goals",
+        "/goals/*",
+        "/drafts",
+        "/drafts/*"
+      ],
+      "PUT": [
+        "/workspaces/*",
+        "/tasks/*/schedule",
+        "/roles/bindings"
+      ],
+      "PATCH": [
+        "/workspaces/*",
+        "/tasks/*",
+        "/comments/*",
+        "/reminders/*",
+        "/roles/*",
+        "/goals/*",
+        "/drafts/*"
+      ],
+      "DELETE": [
+        "/workspaces/*",
+        "/tasks/*",
+        "/cycles/*",
+        "/milestones/*",
+        "/comments/*",
+        "/attachments/*",
+        "/reminders/*",
+        "/roles/*",
+        "/goals/*"
+      ]
     }
   },
   "PUBLIC_PROXY_ALLOWED_METHODS": [
@@ -490,6 +590,7 @@
   "WILSON_BORBA_API_PORT": 8107,
   "REPORTS_API_PORT": 8109,
   "AUTODROID_API_PORT": 8113,
+  "TASKS_API_PORT": 8011,
   "ADMIN_PROTECTED_PROXY_ROUTES": {
     "cortex": {
       "GET": [
@@ -604,6 +705,24 @@
     "autodroid": {
       "GET": [
         "/logs/stream"
+      ]
+    },
+    "tasks": {
+      "GET": [
+        "/logs/stream",
+        "/admin/*"
+      ],
+      "POST": [
+        "/admin/*"
+      ],
+      "PUT": [
+        "/admin/*"
+      ],
+      "PATCH": [
+        "/admin/*"
+      ],
+      "DELETE": [
+        "/admin/*"
       ]
     }
   }

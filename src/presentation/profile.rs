@@ -96,7 +96,14 @@ fn etag_matches(header_value: &str, current_etag: &str) -> bool {
     })
 }
 
-pub async fn handle(s: &State, m: &Method, path: &str, h: &HeaderMap, b: Bytes) -> Response {
+pub async fn handle(
+    s: &State,
+    m: &Method,
+    path: &str,
+    q: Option<&str>,
+    h: &HeaderMap,
+    b: Bytes,
+) -> Response {
     if path == PROFILE_PATH {
         return match *m {
             Method::GET => get_profile(s, h).await,
@@ -130,7 +137,7 @@ pub async fn handle(s: &State, m: &Method, path: &str, h: &HeaderMap, b: Bytes) 
             return envelope(404, "not_found", "Not Found.", None, Value::Null);
         }
         return match *m {
-            Method::GET => get_avatar(s, user_uuid_id, h).await,
+            Method::GET => get_avatar(s, user_uuid_id, q, h).await,
             _ => envelope(
                 405,
                 "method_not_allowed",
@@ -293,32 +300,66 @@ async fn delete_avatar(s: &State, h: &HeaderMap) -> Response {
     }
 }
 
-async fn get_avatar(s: &State, user_uuid_id: &str, h: &HeaderMap) -> Response {
-    match profile::fetch_avatar(s, user_uuid_id).await {
+fn version_query_param(query: Option<&str>) -> Option<String> {
+    query.and_then(|raw| {
+        url::form_urlencoded::parse(raw.as_bytes())
+            .find(|(key, _)| key == "v")
+            .map(|(_, value)| value.trim().to_owned())
+            .filter(|value| !value.is_empty())
+    })
+}
+
+fn apply_avatar_cors_headers(headers: &mut HeaderMap, include_etag_expose: bool) {
+    headers.insert("access-control-allow-origin", "*".parse().unwrap());
+    headers.insert(
+        "cross-origin-resource-policy",
+        "cross-origin".parse().unwrap(),
+    );
+    headers.insert("vary", "Origin".parse().unwrap());
+    if include_etag_expose {
+        headers.insert("access-control-expose-headers", "ETag".parse().unwrap());
+    }
+}
+
+async fn get_avatar(s: &State, user_uuid_id: &str, q: Option<&str>, h: &HeaderMap) -> Response {
+    let requested_version = version_query_param(q);
+    match profile::fetch_avatar(s, user_uuid_id, requested_version.as_deref()).await {
         Ok(stream) => {
+            let cache_control = if requested_version.as_deref() == Some(stream.reference.as_str()) {
+                "public, max-age=31536000, immutable"
+            } else {
+                "public, max-age=60, must-revalidate"
+            };
             let if_none_match = auth::header(h, "if-none-match");
             if !if_none_match.is_empty() && etag_matches(if_none_match, &stream.etag) {
-                return (
+                let mut response = (
                     StatusCode::NOT_MODIFIED,
                     [
-                        ("cache-control", "public, max-age=300"),
+                        ("cache-control", cache_control),
                         ("etag", stream.etag.as_str()),
                     ],
                 )
                     .into_response();
+                apply_avatar_cors_headers(response.headers_mut(), true);
+                return response;
             }
             let mut response = (StatusCode::OK, stream.bytes).into_response();
             let headers = response.headers_mut();
             if let Ok(content_type) = stream.content_type.parse() {
                 headers.insert("content-type", content_type);
             }
-            headers.insert("cache-control", "public, max-age=300".parse().unwrap());
+            headers.insert("cache-control", cache_control.parse().unwrap());
             if let Ok(etag) = stream.etag.parse() {
                 headers.insert("etag", etag);
             }
             headers.insert("x-content-type-options", "nosniff".parse().unwrap());
+            apply_avatar_cors_headers(headers, true);
             response
         }
-        Err(error) => failure_response(&error),
+        Err(error) => {
+            let mut response = failure_response(&error);
+            apply_avatar_cors_headers(response.headers_mut(), false);
+            response
+        }
     }
 }

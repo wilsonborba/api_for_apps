@@ -241,7 +241,7 @@ async fn handle(
         return (StatusCode::TEMPORARY_REDIRECT, [("location", target)]).into_response();
     }
     if profile::route(path) {
-        return profile::handle(s, m, path, h, b).await;
+        return profile::handle(s, m, path, q, h, b).await;
     }
     if plans::route(path) {
         return plans::handle(s, m, path, q, h, b).await;

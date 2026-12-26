@@ -5,6 +5,7 @@ pub mod docs;
 mod instant_visitors;
 pub mod logs;
 pub mod plans;
+pub mod profile;
 pub(crate) mod release_downloads;
 pub mod support_routes;
 pub mod telemetry;
@@ -195,7 +196,11 @@ async fn handle(
 ) -> Response {
     if matches!(
         path,
-        "/user/info/v1" | "/user/info/v1/all/" | "/user/info/v1/fields/"
+        "/user/info/v1"
+            | "/user/info/v1/all/"
+            | "/user/info/v1/fields/"
+            | "/user/profile/v1"
+            | "/user/avatar/v1"
     ) {
         let target = if path.ends_with('/') {
             path.trim_end_matches('/').to_owned()
@@ -208,6 +213,9 @@ async fn handle(
             target
         };
         return (StatusCode::TEMPORARY_REDIRECT, [("location", target)]).into_response();
+    }
+    if profile::route(path) {
+        return profile::handle(s, m, path, h, b).await;
     }
     if plans::route(path) {
         return plans::handle(s, m, path, q, h, b).await;

@@ -219,6 +219,36 @@ mod tests {
         );
     }
     #[test]
+    fn tasks_upstream_uses_registered_and_overridable_listener() {
+        let settings = Settings {
+            values: Arc::new(HashMap::new()),
+            defaults: Arc::new(serde_json::json!({})),
+        };
+        assert_eq!(
+            settings.target("tasks").as_deref(),
+            Some("http://localhost:8011")
+        );
+        let port_override = Settings {
+            values: Arc::new(HashMap::from([("TASKS_API_PORT".into(), "8115".into())])),
+            defaults: Arc::new(serde_json::json!({})),
+        };
+        assert_eq!(
+            port_override.target("tasks").as_deref(),
+            Some("http://localhost:8115")
+        );
+        let upstream_override = Settings {
+            values: Arc::new(HashMap::from([(
+                "TASKS_UPSTREAM".into(),
+                "http://127.0.0.1:19011".into(),
+            )])),
+            ..port_override
+        };
+        assert_eq!(
+            upstream_override.target("tasks").as_deref(),
+            Some("http://127.0.0.1:19011")
+        );
+    }
+    #[test]
     fn glob_matches_python_slashes() {
         assert!(glob("/projects/*", "/projects/a/files/b"));
         assert!(glob("*/logs*", "/nested/logs/stream"));

@@ -449,7 +449,8 @@
         "/transcriptions",
         "/transcriptions/*",
         "/content_jobs",
-        "/tasks"
+        "/tasks",
+        "/tasks/*"
       ],
       "PUT": [
         "/notes/*",

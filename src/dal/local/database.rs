@@ -149,15 +149,15 @@ impl Database {
             bail!("Unsupported lookup")
         }
         if let Self::Pg(p) = self {
-            let typ = if table == "defaultdb_user" && key == "id" {
-                "integer"
-            } else {
-                "text"
-            };
+            let cols = self.fields_for(table).await?;
+            let typ = resolve_pg_column_type(&cols, table, key)?;
             let value = v
                 .as_str()
                 .map(str::to_owned)
                 .unwrap_or_else(|| v.to_string());
+            if typ.eq_ignore_ascii_case("uuid") && uuid::Uuid::parse_str(value.trim()).is_err() {
+                return Ok(None);
+            }
             return Ok(sqlx::query_scalar::<_, Value>(&format!(
                 "SELECT to_jsonb(t) FROM {table} t WHERE \"{key}\"=CAST($1 AS {typ})"
             ))
@@ -261,17 +261,18 @@ impl Database {
                         .push(format!(" AS {ty})"));
                 }
                 if let Some(id) = id {
-                    let ty = if table == "defaultdb_user" {
-                        "integer"
-                    } else {
-                        "text"
-                    };
+                    let ty = resolve_pg_column_type(&cols, table, "id")?;
+                    let id_str = id
+                        .as_str()
+                        .map(str::to_owned)
+                        .unwrap_or_else(|| id.to_string());
+                    if ty.eq_ignore_ascii_case("uuid")
+                        && uuid::Uuid::parse_str(id_str.trim()).is_err()
+                    {
+                        bail!("Invalid UUID identifier");
+                    }
                     qb.push(" WHERE id = CAST(")
-                        .push_bind(
-                            id.as_str()
-                                .map(str::to_owned)
-                                .unwrap_or_else(|| id.to_string()),
-                        )
+                        .push_bind(id_str)
                         .push(format!(" AS {ty})"));
                 }
                 qb.push(format!(" RETURNING to_jsonb({table}.*)"));
@@ -336,7 +337,7 @@ impl Database {
     async fn fields_for(&self, table: &str) -> Result<Value> {
         if let Self::Pg(p) = self {
             let r = sqlx::query(
-                "SELECT column_name,data_type FROM information_schema.columns WHERE table_name=$1",
+                "SELECT column_name,data_type FROM information_schema.columns WHERE table_schema = current_schema() AND table_name=$1",
             )
             .bind(table)
             .fetch_all(p)
@@ -350,6 +351,22 @@ impl Database {
             Ok(json!({}))
         }
     }
+}
+
+pub(crate) fn resolve_pg_column_type(cols: &Value, table: &str, key: &str) -> Result<String> {
+    let fallback = match (table, key) {
+        ("defaultdb_user", "id") => "integer",
+        ("defaultdb_support_ticket", "id") => "uuid",
+        _ => "text",
+    };
+    let ty = cols.get(key).and_then(Value::as_str).unwrap_or(fallback);
+    if !ty
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || c == ' ' || c == '_' || c == '[' || c == ']')
+    {
+        bail!("Unsupported SQL type");
+    }
+    Ok(ty.to_owned())
 }
 fn sqlite_row(table: &str, r: &sqlx::sqlite::SqliteRow) -> Value {
     let mut o = serde_json::Map::new();

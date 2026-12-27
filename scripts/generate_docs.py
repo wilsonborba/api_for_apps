@@ -2717,7 +2717,7 @@ def rust_autodroid(repo):
  base_src='autodroid/lib/presentation/api/mod.rs'
  gw_src='api_for_apps/src/presentation/autodroid.rs'
 
- operation('autodroid','/health','get','Check AutoDroid cloud health','Read-only liveness check for the AutoDroid v2 cloud service. Returns a Rule 28 Option 2 envelope.',[],None,{
+ operation('autodroid','/health','get','Check AutoDroid cloud health','Read-only liveness check for the AutoDroid v2 cloud service. Returns a structured JSON envelope.',[],None,{
   '200':json_resp('AutoDroid cloud is healthy.',envelope(sref('AutodroidHealthData'),'health_ok')),
  },base_src)
  operation('autodroid','/ready','get','Check AutoDroid cloud readiness','Read-only readiness check verifying AutoDroid cloud storage backends. Returns HTTP 503 when storage is unavailable.',[],None,{
@@ -3002,7 +3002,7 @@ def rust_tasks(repo):
    if path=='/health' and method=='get':
     responses={'200':json_resp('Tasks API service is healthy.',envelope(sref('TasksHealthData'),'health_ok'))}
     summary='Check Tasks API health'
-    desc='Read-only liveness check returning a Rule 28 Option 2 envelope.'
+    desc='Read-only liveness check returning a structured JSON envelope.'
    elif path=='/ready' and method=='get':
     responses={'200':json_resp('Tasks API stores are ready.',envelope(sref('TasksReadyData'),'ready')),'503':json_resp('One or more configured backing stores are unavailable.',envelope(sref('TasksReadyData'),'not_ready'))}
     summary='Check Tasks API readiness'

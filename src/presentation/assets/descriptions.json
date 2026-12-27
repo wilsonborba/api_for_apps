@@ -3458,12 +3458,12 @@
       {
         "lang": "Shell",
         "label": "Submit a tool output",
-        "source": "curl --request POST 'https://api.asodya.com/apps/cortex/v1/chats/{session_id}/outputs/{output_id}/tool-results' \\\n  --cookie 'sid=<session>; csrf=<csrf>' \\\n  --header 'X-CSRF-Token: <csrf>' \\\n  --header 'Content-Type: application/json' \\\n  --data '{\"call_id\":\"<call UUID>\",\"name\":\"run_command\",\"result\":{\"output\":\"<bounded result>\"}}'"
+        "source": "curl --request POST 'https://api.asodya.com/apps/cortex/v1/chats/{session_id}/outputs/{output_id}/tool-results' \\\n --cookie 'sid=<session>; csrf=<csrf>' \\\n --header 'X-CSRF-Token: <csrf>' \\\n --header 'Content-Type: application/json' \\\n --data '{\"call_id\":\"<call UUID>\",\"name\":\"run_command\",\"result\":{\"output\":\"<bounded result>\"}}'"
       },
       {
         "lang": "Shell",
         "label": "Defer for workspace context",
-        "source": "curl --request POST 'https://api.asodya.com/apps/cortex/v1/chats/{session_id}/outputs/{output_id}/tool-results' \\\n  --cookie 'sid=<session>; csrf=<csrf>' \\\n  --header 'X-CSRF-Token: <csrf>' \\\n  --header 'Content-Type: application/json' \\\n  --data '{\"call_id\":\"<call UUID>\",\"name\":\"view_file\",\"result\":{\"context_required\":{\"workspace_context_file_id\":\"<temporary file UUID>\",\"action_digest\":\"<64 lowercase hex digest for the bound call>\"}}}'"
+        "source": "curl --request POST 'https://api.asodya.com/apps/cortex/v1/chats/{session_id}/outputs/{output_id}/tool-results' \\\n --cookie 'sid=<session>; csrf=<csrf>' \\\n --header 'X-CSRF-Token: <csrf>' \\\n --header 'Content-Type: application/json' \\\n --data '{\"call_id\":\"<call UUID>\",\"name\":\"view_file\",\"result\":{\"context_required\":{\"workspace_context_file_id\":\"<temporary file UUID>\",\"action_digest\":\"<64 lowercase hex digest for the bound call>\"}}}'"
       }
     ],
     "x-discovery-gaps": []
@@ -3562,7 +3562,7 @@
       {
         "lang": "Shell",
         "label": "Report tool progress",
-        "source": "curl --request POST 'https://api.asodya.com/apps/cortex/v1/chats/{session_id}/outputs/{output_id}/tool-progress' \\\n  --cookie 'sid=<session>; csrf=<csrf>' \\\n  --header 'X-CSRF-Token: <csrf>' \\\n  --header 'Content-Type: application/json' \\\n  --data '{\"call_id\":\"<call UUID>\",\"name\":\"run_command\"}'"
+        "source": "curl --request POST 'https://api.asodya.com/apps/cortex/v1/chats/{session_id}/outputs/{output_id}/tool-progress' \\\n --cookie 'sid=<session>; csrf=<csrf>' \\\n --header 'X-CSRF-Token: <csrf>' \\\n --header 'Content-Type: application/json' \\\n --data '{\"call_id\":\"<call UUID>\",\"name\":\"run_command\"}'"
       }
     ],
     "x-discovery-gaps": []

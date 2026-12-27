@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.17.0] - 2026-12-27
+
+### Features
+
+- *(gateway)* Expose Tasks public download proxy routes ([`11b5073`](https://github.com/wilsonborba/api_for_apps/commit/11b5073d50dddf19df56aaf7460360c7d078d2bb))
+
+### Other Changes
+
+- Merge pull request #119 from wilsonborba/feature/118-tasks-download-proxy
+
+feat(gateway): expose Tasks public download proxy routes ([`29205fc`](https://github.com/wilsonborba/api_for_apps/commit/29205fc7b3f34ab7587a173080673ee2ae894d40))
+
+### Miscellaneous Tasks
+
+- *(gitflow)* Back-merge v1.16.2 into development ([`ce69574`](https://github.com/wilsonborba/api_for_apps/commit/ce695740ce7782e751ece448cc38a1bad07898b6))
+- *(gitflow)* Back-merge v1.16.2 into feature/main ([`b5bd7ac`](https://github.com/wilsonborba/api_for_apps/commit/b5bd7ac84d6d2dccf5b194cc76f4af7e0b84e4e9))
 ## [1.16.2] - 2026-12-26
 
 ### Bug Fixes
@@ -22,6 +38,8 @@ fix(profile): add Redis avatar cache, versioned URLs, and CORS/CORP headers ([`7
 
 - *(gitflow)* Back-merge v1.16.1 into development ([`9499daf`](https://github.com/wilsonborba/api_for_apps/commit/9499daf1e204f8d9d8defb2d774d9ab90065fe89))
 - *(gitflow)* Back-merge v1.16.1 into feature/main ([`b110efe`](https://github.com/wilsonborba/api_for_apps/commit/b110efef8ce14f3b0bdaf6cd606b6048e2260880))
+- *(gitflow)* Promote feature/main to development for v1.16.2 ([`738282f`](https://github.com/wilsonborba/api_for_apps/commit/738282fe17cf14f6a12beccb0c6f442439442a06))
+- *(release)* Publish v1.16.2 ([`33ccf04`](https://github.com/wilsonborba/api_for_apps/commit/33ccf047e83b0cbb6d29649a219f6a4c973d2d3d))
 ## [1.16.1] - 2026-12-26
 
 ### Bug Fixes

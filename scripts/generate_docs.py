@@ -2918,7 +2918,7 @@ def rust_tasks(repo):
  def json_resp(desc,sc):
   return {'description':desc,'content':{'application/json':{'schema':sc}}}
  def standard_responses(method, path):
-  ok_code='201' if method=='post' and not path.endswith(('/accept','/promote','/apply','/discard','/rotate','/revoke','/complete-occurrence')) else '200'
+  ok_code='201' if method=='post' and not path.endswith(('/accept','/promote','/activate','/apply','/discard','/rotate','/revoke','/complete-occurrence')) else '200'
   resp={
    ok_code:json_resp('Successful Tasks response.',envelope(sref('TasksPayloadObject'))),
    '401':json_resp('Missing or invalid authentication credential.',err_ref),
@@ -2996,7 +2996,7 @@ def rust_tasks(repo):
      schema_name='Tasks_'+bm.group(1)
      components[schema_name]=struct_schema(bm.group(1))
      body={'required':True,'content':{'application/json':{'schema':sref(schema_name)}}}
-    elif path!='/invites/{token}/accept' and not path.endswith(('/rotate','/revoke','/discard','/complete-occurrence','/promote')):
+    elif path!='/invites/{token}/accept' and not path.endswith(('/rotate','/revoke','/discard','/complete-occurrence','/promote','/activate')):
      body={'required':'Option<Json<' not in sig,'content':{'application/json':{'schema':sref('TasksPayloadObject')}}}
 
    if path=='/health' and method=='get':
@@ -3020,6 +3020,18 @@ def rust_tasks(repo):
     responses={'200':json_resp('Minimal public-safe task projection.',envelope(sref('TasksPublicTaskPayload'),'public_task_retrieved')),'404':json_resp('Public share not found, revoked, private, or workspace sharing disabled.',err_ref)}
     summary='Get anonymous public shared task card'
     desc='Read-only strict minimal public allowlist projection (T2.25). Private fields and identifiers are never exposed.'
+   elif path.startswith('/downloads/') and path.count('/')==2 and method=='get':
+    responses={'200':json_resp('Platform release metadata (FSM primary with GitHub Releases fallback).',envelope(sref('TasksPayloadObject'),'download_metadata_retrieved'))}
+    summary=f'Get public {path.rsplit("/",1)[-1]} release metadata'
+    desc='Public read-only release availability metadata proxied through /apps/tasks/v1.'
+   elif path=='/downloads/macos/installer' and method=='get':
+    responses={'200':json_resp('macOS .dmg installer availability metadata.',envelope(sref('TasksPayloadObject'),'download_metadata_retrieved'))}
+    summary='Get public macOS DMG installer metadata'
+    desc='Public read-only macOS disk image release availability metadata proxied through /apps/tasks/v1.'
+   elif path.startswith('/downloads/') and method in ('get','head'):
+    responses={'200':{'description':'Release binary artifact bytes with ETag, SHA-256, Accept-Ranges, and Content-Disposition.', 'content':{'application/octet-stream':{'schema':{'type':'string','format':'binary'}}}},'404':json_resp('Release artifact not available.',err_ref)}
+    summary=f'{method.upper()} {path}'
+    desc='Public proxied release artifact download backed by Tasks FSM storage and GitHub Releases fallback.'
    else:
     responses=standard_responses(method,path)
     summary=f'{method.upper()} {path}'

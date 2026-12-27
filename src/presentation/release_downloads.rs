@@ -117,6 +117,19 @@ const DESKTOPS: &[Desktop] = &[
             content_type: "application/vnd.android.package-archive",
         },
     },
+    Desktop {
+        catalog: "/apps/cortex/v1/downloads/macos/installer",
+        platform: "macos",
+        distribution: "dmg_installer",
+        exact_versioned_name: true,
+        file: RouteSpec {
+            path: "/apps/cortex/v1/downloads/macos/installer.dmg",
+            repository: "cortex",
+            filename_prefix: "cortex-",
+            filename_suffix: "-macos-universal-development.dmg",
+            content_type: "application/x-apple-diskimage",
+        },
+    },
 ];
 
 const ROUTES: &[RouteSpec] = &[
@@ -133,6 +146,7 @@ const ROUTES: &[RouteSpec] = &[
     DESKTOPS[3].file,
     DESKTOPS[4].file,
     DESKTOPS[5].file,
+    DESKTOPS[6].file,
     RouteSpec {
         path: "/apps/cortex/v1/downloads/cli/linux-arm64/tar.gz",
         repository: "cortex_cli",
@@ -821,7 +835,7 @@ mod tests {
 
     #[test]
     fn route_table_contains_only_cortex_and_parallax_with_no_pinned_versions() {
-        assert_eq!(ROUTES.len(), 13);
+        assert_eq!(ROUTES.len(), 14);
         let mut paths = HashSet::new();
         for spec in ROUTES {
             assert!(paths.insert(spec.path));

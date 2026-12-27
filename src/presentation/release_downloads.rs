@@ -130,16 +130,23 @@ const DESKTOPS: &[Desktop] = &[
             content_type: "application/x-apple-diskimage",
         },
     },
+    Desktop {
+        catalog: "/apps/cortex/v1/downloads/ios",
+        platform: "ios",
+        distribution: "manual_ipa",
+        exact_versioned_name: false,
+        file: RouteSpec {
+            path: "/apps/cortex/v1/downloads/ios/manual.ipa",
+            repository: "cortex",
+            filename_prefix: "cortex-",
+            filename_suffix: "-ios-manual.ipa",
+            content_type: "application/octet-stream",
+        },
+    },
 ];
 
 const ROUTES: &[RouteSpec] = &[
-    RouteSpec {
-        path: "/apps/cortex/v1/downloads/ios/manual.ipa",
-        repository: "cortex",
-        filename_prefix: "cortex-",
-        filename_suffix: "-ios-manual.ipa",
-        content_type: "application/octet-stream",
-    },
+    DESKTOPS[7].file,
     DESKTOPS[0].file,
     DESKTOPS[1].file,
     DESKTOPS[2].file,

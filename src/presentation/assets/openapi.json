@@ -1718,35 +1718,6 @@
         ],
         "type": "object"
       },
-      "AppState": {
-        "properties": {
-          "aggregate_sync": {},
-          "datasets": {},
-          "keys": {
-            "$ref": "#/components/schemas/ServiceKeyRing"
-          },
-          "settings": {
-            "$ref": "#/components/schemas/Settings"
-          },
-          "shutdown": {},
-          "shutdown_tx": {},
-          "stores": {
-            "$ref": "#/components/schemas/Stores"
-          },
-          "wilson": {}
-        },
-        "required": [
-          "stores",
-          "datasets",
-          "wilson",
-          "aggregate_sync",
-          "keys",
-          "settings",
-          "shutdown_tx",
-          "shutdown"
-        ],
-        "type": "object"
-      },
       "Attachment": {
         "properties": {
           "data_base64": {
@@ -1801,7 +1772,7 @@
               }
             ],
             "default": null,
-            "description": "The calling application. Replaces `app`. Default allowed values: annotations, autodroid, certifications, cortex, asodya-domain, reports, tasks, supports, profile, admin, oryzelo, parallax (overridable via configured applications)."
+            "description": "The calling application. Replaces `app`. Registered values: annotations, autodroid, certifications, cortex, asodya-domain, reports, tasks, supports, profile, admin, oryzelo, parallax."
           },
           "challenge": {
             "anyOf": [
@@ -12163,7 +12134,7 @@
               }
             ],
             "default": null,
-            "description": "Optional conversation id to tag and persist turn history in Hippocampus"
+            "description": "Optional conversation id to tag and persist turn history in memory storage"
           },
           "max_tokens": {
             "anyOf": [
@@ -12222,7 +12193,7 @@
           },
           "temporary": {
             "default": false,
-            "description": "When true (e.g. incognito mode), do not persist conversation turn to Hippocampus",
+            "description": "When true (e.g. incognito mode), do not persist conversation turn to memory storage",
             "type": "boolean"
           },
           "tenant_id": {
@@ -17777,118 +17748,6 @@
         ],
         "type": "object"
       },
-      "DatabaseUserModel": {
-        "properties": {
-          "access_level": {
-            "default": 1,
-            "type": "integer"
-          },
-          "date_joined": {
-            "type": "string"
-          },
-          "email": {
-            "type": "string"
-          },
-          "exp": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null
-          },
-          "first_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null
-          },
-          "id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null
-          },
-          "is_active": {
-            "default": true,
-            "type": "boolean"
-          },
-          "last_login": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null
-          },
-          "last_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null
-          },
-          "password": {
-            "type": "string"
-          },
-          "phone_number": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null
-          },
-          "supabase_user_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null
-          },
-          "username": {
-            "type": "string"
-          },
-          "uuid_id": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "uuid_id",
-          "username",
-          "email",
-          "password",
-          "date_joined"
-        ],
-        "type": "object"
-      },
       "DatasetBody": {
         "properties": {
           "audience": {
@@ -20168,7 +20027,7 @@
               }
             ],
             "default": null,
-            "description": "Optional conversation id to tag and persist turn history in Hippocampus"
+            "description": "Optional conversation id to tag and persist turn history in memory storage"
           },
           "force_context_format": {
             "anyOf": [
@@ -21246,7 +21105,7 @@
             "type": "boolean"
           },
           "status": {
-            "description": "ok, degraded (Redis down: no cache) or down (PostgreSQL or CouchDB down)"
+            "description": "ok, degraded (cache unavailable) or down (persistent storage unavailable)"
           },
           "version": {}
         },
@@ -21783,7 +21642,7 @@
             "type": "object"
           },
           "offline": {
-            "description": "When true, every call fails like an unreachable CouchDB."
+            "description": "When true, every call fails like an unreachable document store."
           },
           "snapshots": {}
         },
@@ -22207,7 +22066,7 @@
             "type": "string"
           },
           "app_id": {
-            "description": "The calling application. Replaces `app`. Default allowed values: annotations, autodroid, certifications, cortex, asodya-domain, reports, tasks, supports, profile, admin, oryzelo, parallax (overridable via configured applications).",
+            "description": "The calling application. Replaces `app`. Registered values: annotations, autodroid, certifications, cortex, asodya-domain, reports, tasks, supports, profile, admin, oryzelo, parallax.",
             "type": "string"
           },
           "challenge": {
@@ -23967,23 +23826,6 @@
         ],
         "type": "object"
       },
-      "RedisCache": {
-        "properties": {
-          "client": {},
-          "connection": {},
-          "last_failure": {},
-          "namespace": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "client",
-          "namespace",
-          "connection",
-          "last_failure"
-        ],
-        "type": "object"
-      },
       "RefSpec": {
         "properties": {
           "dataset": {
@@ -24691,144 +24533,6 @@
         },
         "required": [
           "entries"
-        ],
-        "type": "object"
-      },
-      "Settings": {
-        "properties": {
-          "aggregate_source_timeout_ms": {
-            "type": "integer"
-          },
-          "aggregate_sync_enabled": {
-            "description": "Explicit enablement and target project slug for automated Domain+Wilson aggregate sync.",
-            "type": "boolean"
-          },
-          "aggregate_sync_interval_minutes": {
-            "type": "integer"
-          },
-          "aggregate_sync_project": {
-            "type": "string"
-          },
-          "aggregate_sync_run_timeout_secs": {
-            "type": "integer"
-          },
-          "api_keys": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "description": "Named app keys, env REPORTS_API_KEYS (JSON object: app name to key).",
-            "type": "object"
-          },
-          "couchdb_database": {
-            "type": "string"
-          },
-          "couchdb_password": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "couchdb_url": {
-            "type": "string"
-          },
-          "couchdb_user": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "database_url": {
-            "description": "PostgreSQL `asodya_reports` in production (`postgres://...`), SQLite in tests (`sqlite:...`).",
-            "type": "string"
-          },
-          "domain_api_url": {
-            "description": "domain_api itself (server to server).",
-            "type": "string"
-          },
-          "domain_cache_ttl_secs": {
-            "type": "integer"
-          },
-          "domain_public_url": {
-            "description": "domain_api through the gateway (browser image links).",
-            "type": "string"
-          },
-          "domain_timeout_ms": {
-            "type": "integer"
-          },
-          "embed_chrome_binary": {
-            "description": "Browser used only for bounded previews of the original Flutter renderer.",
-            "type": "string"
-          },
-          "environment": {
-            "type": "string"
-          },
-          "gate_ttl_secs": {
-            "type": "integer"
-          },
-          "max_scan_rows": {
-            "type": "integer"
-          },
-          "redis_namespace": {
-            "type": "string"
-          },
-          "redis_url": {
-            "type": "string"
-          },
-          "result_ttl_secs": {
-            "type": "integer"
-          },
-          "row_cache_rows": {
-            "type": "integer"
-          },
-          "server_host": {
-            "type": "string"
-          },
-          "server_port": {
-            "type": "integer"
-          },
-          "service_api_key": {
-            "description": "Key of local operator tools (`x-reports-service-key`), env REPORTS_SERVICE_API_KEY.",
-            "type": "string"
-          },
-          "wilson_api_url": {
-            "description": "wilson_borba_api itself (server to server).",
-            "type": "string"
-          }
-        },
-        "required": [
-          "server_host",
-          "server_port",
-          "environment",
-          "database_url",
-          "couchdb_url",
-          "couchdb_database",
-          "redis_url",
-          "redis_namespace",
-          "service_api_key",
-          "api_keys",
-          "result_ttl_secs",
-          "gate_ttl_secs",
-          "max_scan_rows",
-          "row_cache_rows",
-          "domain_api_url",
-          "domain_public_url",
-          "domain_cache_ttl_secs",
-          "domain_timeout_ms",
-          "wilson_api_url",
-          "aggregate_sync_enabled",
-          "aggregate_sync_project",
-          "aggregate_sync_interval_minutes",
-          "aggregate_source_timeout_ms",
-          "aggregate_sync_run_timeout_secs",
-          "embed_chrome_binary"
         ],
         "type": "object"
       },
@@ -30389,7 +30093,7 @@
   "info": {
     "description": "Central English documentation for authentication, support, telemetry and every registered application. Documentation is public. Operation permissions remain enforced. All contracts and explanatory content are owned by api_for_apps. Source discovery never fetches downstream OpenAPI documents. Backends receive x-display-name only when account identity is attached and a first or last name exists. The value joins nonblank stored first and last names with one space and percent-encodes their UTF-8 bytes. Decode once with a UTF-8 percent decoder, not a form decoder. Client-sent copies are removed on all proxy routes. No route or setting is added.",
     "title": "Asodya Application Gateway API",
-    "version": "1.17.0"
+    "version": "1.17.1"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -41968,7 +41672,7 @@
     "/apps/api/v1/client-reports": {
       "post": {
         "deprecated": true,
-        "description": "Compatibility route for deployed reporters. New errors are validated and stored in appdb.defaultdb_client_error, never CouchDB. New clients must use /apps/api/v1/telemetry/errors. The gateway derives identity. Read operations are administrator-only. The same 65536-byte and 120-request-per-minute limits apply.",
+        "description": "Compatibility route for deployed reporters. New errors are validated and stored in primary telemetry storage. New clients must use /apps/api/v1/telemetry/errors. The gateway derives identity. Read operations are administrator-only. The same 65536-byte and 120-request-per-minute limits apply.",
         "operationId": "gateway_post__apps_api_v1_client_reports",
         "parameters": [],
         "requestBody": {
@@ -42133,7 +41837,7 @@
         "x-source": "api_for_apps/src/presentation/auth_routes.rs"
       },
       "post": {
-        "description": "Redeem a short-lived authentication artifact issued by this gateway. Send the registered application Origin header. Built-in web exchange apps and canonical origins include annotations (https://annotations.asodya.com), asodya-domain (https://asodya.com, https://www.asodya.com), certifications (https://certifications.asodya.com), cortex (https://cortex.asodya.com), reports (https://reports.asodya.com), tasks (https://tasks.asodya.com), supports (https://supports.asodya.com), profile (https://profile.asodya.com), admin (https://admin.asodya.com), oryzelo (https://oryzelo.asodya.com), and parallax (https://parallax.asodya.com). Runtime configured applications and configured origins settings can override these defaults; legacy oryza-elo.asodya.com stays permitted for CORS compatibility during redirect to https://oryzelo.asodya.com. The artifact can be redeemed once and must belong to that application. A successful response sets the HttpOnly sid session cookie and the readable csrf cookie. Browser clients must include credentials on later gateway calls. Mutable session requests send the csrf cookie value in X-CSRF-Token. Production cookies share the Asodya domain and use Secure when reached through HTTPS. This operation returns no user data. Installed-app branch: when handoff_id is present the body is {\"app\", \"handoff_id\", \"secret\"} and no Origin header is needed. The gateway checks that the handoff exists, its status is done and the login is less than 5 minutes old, SHA256(secret) equals the challenge (constant-time), app matches, and the app network equals the browser network at login (IPv4 /24, IPv6 /64). It then marks the handoff used, keeps the record for 30 minutes and returns {\"session_id\", \"csrf_token\", \"expires_in\"} without cookies. The app stores both values in OS secure storage and sends Cookie: sid=<session_id>; csrf=<csrf_token>, plus X-CSRF-Token on changes; POST /user/sync/v1/log-out ends only that device session. Native sessions renew a 30 day idle limit on each use and end 90 days after creation. Answers (data.code): HANDOFF_NOT_FINISHED 409 (no record yet: finish the login in the browser), HANDOFF_EXPIRED 410 (login older than 5 minutes; the status stays expired), LOGIN_REFUSED_NETWORK 403 (correct secret and app, but the app network differs from the browser network at login; message \"Login refused. The login came from a different location.\"; only the first such finish gets this answer, the handoff is then used and kept), HANDOFF_USED 409 (already used outside the retry window, wrong secret, wrong app, or any finish after a network refusal; the handoff cannot be used again), INVALID_HANDOFF 400, NATIVE_HANDOFF_DISABLED 403, RATE_LIMITED 429 (IP limits as for log-in). Retry: for 2 minutes after a successful finish the same handoff_id, secret and network return the same session, only while that session still exists. NATIVE_HANDOFF_ENABLED=false turns the installed-app path off, including existing native sessions. Browser continuation uses explicit action modes on this same route. create_browser_handoff requires a valid native sid session with its csrf cookie and X-CSRF-Token; JSON has only action,target_app=certifications,study_id. It binds the trusted source user/session, purpose and opaque study reference. It returns launch_url (<configured auth app>/continue?handoff_id=<opaque id>) and expires_at; this URL has no reusable credentials or source data. Validity is HANDOFF_VALID_SECONDS (300), record retention HANDOFF_RECORD_TTL_SECONDS (1800); its namespace is separate from native login. The target is constructed from the registered Certifications origin as /studies/<study_id>. Certifications independently checks study ownership; a continuation never grants resource access. The auth_apps continuation page first uses GET on this route with only handoff_id. Preview creates a host-only HttpOnly browser_handoff cookie, reuses or sets the shared csrf cookie, and returns browser_state and account/target metadata. Preview does not consume the continuation. Retain cookies with credentials on every call. Browser Origin must be the configured auth-app origin or a registered origin of the bound target app. Redeem/cancel also match the exact preview Origin, browser cookie, browser_state, csrf cookie and X-CSRF-Token, and the browser session seen at preview. A fresh preview in the same cookie store rotates browser_state; another cookie store cannot rebind it. redeem_browser_handoff takes handoff_id,browser_state and optional confirm_account_switch. A different current browser account returns BROWSER_HANDOFF_ACCOUNT_MISMATCH409 without consuming or switching. Only an explicit confirm_account_switch:true permits that switch. A same-account web session is reused; otherwise the gateway atomically consumes the continuation and creates the normal25-hour web session with Set-Cookie, returning only target_url in data. No session credentials are returned in JSON or URLs. A revoked/expired source native session refuses redemption; the native session is not copied or restored. Redemption is strictly one-use, with no saved-result retry. cancel_browser_handoff takes handoff_id and either the source native session plus CSRF, or browser_state plus the same browser binding. Cancelled continuations cannot be redeemed. All continuation responses use Cache-Control:no-store and Referrer-Policy:no-referrer. Codes: INVALID_BROWSER_HANDOFF400; BROWSER_HANDOFF_AUTH_REQUIRED401; BROWSER_HANDOFF_ORIGIN_REFUSED403; BROWSER_HANDOFF_BINDING_REFUSED403; BROWSER_HANDOFF_ACCOUNT_MISMATCH409; BROWSER_HANDOFF_USED409; BROWSER_HANDOFF_CANCELLED409; BROWSER_HANDOFF_EXPIRED410; NATIVE_HANDOFF_DISABLED403; SERVICE_UNAVAILABLE503. No polling or additional auth provider is introduced. Installed-app additions: success message is Logged in from <city, country>, country only when city is absent, or Logged in when both are absent. Optional data.location has city and/or country (ISO country code). It comes from CF-IPCity/CF-IPCountry at browser login only for a loopback tunnel peer, under the client IP header trust rule. Unknown country XX or T1 is omitted. Retry preserves the same location. Send {app,handoff_id,secret,cancel:true} to cancel before or after browser completion. It returns {status:cancelled}; repeats are idempotent. Cancel atomically prevents future Finish and late browser login for the retained handoff. A handoff already used cannot be cancelled. A cancelled handoff returns HANDOFF_CANCELLED 409 to Finish and browser login. The browser can send {app,handoff_id,challenge,status:true} once when the page regains focus (no polling) to show cancellation after completion. Status returns only status/expires_at, never credentials. Wrong challenge or app returns INVALID_HANDOFF. cancel and status are mutually exclusive booleans. All modes use the existing exchange rate limit and native feature switch. Clients display a localized country name when the platform provides one; otherwise display the ISO country code.",
+        "description": "Redeem a short-lived authentication artifact issued by this gateway. Send the registered application Origin header. Registered web exchange apps and canonical origins include annotations (https://annotations.asodya.com), asodya-domain (https://asodya.com, https://www.asodya.com), certifications (https://certifications.asodya.com), cortex (https://cortex.asodya.com), reports (https://reports.asodya.com), tasks (https://tasks.asodya.com), supports (https://supports.asodya.com), profile (https://profile.asodya.com), admin (https://admin.asodya.com), oryzelo (https://oryzelo.asodya.com), and parallax (https://parallax.asodya.com). Allowed applications and origins follow gateway configuration; legacy oryza-elo.asodya.com stays permitted for CORS compatibility during redirect to https://oryzelo.asodya.com. The artifact can be redeemed once and must belong to that application. A successful response sets the HttpOnly sid session cookie and the readable csrf cookie. Browser clients must include credentials on later gateway calls. Mutable session requests send the csrf cookie value in X-CSRF-Token. Production cookies share the Asodya domain and use Secure when reached through HTTPS. This operation returns no user data. Installed-app branch: when handoff_id is present the body is {\"app\", \"handoff_id\", \"secret\"} and no Origin header is needed. The gateway checks that the handoff exists, its status is done and the login is less than 5 minutes old, SHA256(secret) equals the challenge (constant-time), app matches, and the app network equals the browser network at login (same network). It then marks the handoff used, keeps the record for 30 minutes and returns {\"session_id\", \"csrf_token\", \"expires_in\"} without cookies. The app stores both values in OS secure storage and sends Cookie: sid=<session_id>; csrf=<csrf_token>, plus X-CSRF-Token on changes; POST /user/sync/v1/log-out ends only that device session. Native sessions renew a 30 day idle limit on each use and end 90 days after creation. Answers (data.code): HANDOFF_NOT_FINISHED 409 (no record yet: finish the login in the browser), HANDOFF_EXPIRED 410 (login older than 5 minutes; the status stays expired), LOGIN_REFUSED_NETWORK 403 (correct secret and app, but the app network differs from the browser network at login; message \"Login refused. The login came from a different location.\"; only the first such finish gets this answer, the handoff is then used and kept), HANDOFF_USED 409 (already used outside the retry window, wrong secret, wrong app, or any finish after a network refusal; the handoff cannot be used again), INVALID_HANDOFF 400, NATIVE_HANDOFF_DISABLED 403, RATE_LIMITED 429 (IP limits as for log-in). Retry: for 2 minutes after a successful finish the same handoff_id, secret and network return the same session, only while that session still exists. When installed-app handoff is disabled in gateway configuration, installed-app handoff and native sessions are refused. Browser continuation uses explicit action modes on this same route. create_browser_handoff requires a valid native sid session with its csrf cookie and X-CSRF-Token; JSON has only action,target_app=certifications,study_id. It binds the trusted source user/session, purpose and opaque study reference. It returns launch_url (<configured auth app>/continue?handoff_id=<opaque id>) and expires_at; this URL has no reusable credentials or source data. Continuation validity is 300 seconds with 1800-second record retention, isolated from native login handoffs. The target is constructed from the registered Certifications origin as /studies/<study_id>. Certifications independently checks study ownership; a continuation never grants resource access. The auth_apps continuation page first uses GET on this route with only handoff_id. Preview creates a host-only HttpOnly browser_handoff cookie, reuses or sets the shared csrf cookie, and returns browser_state and account/target metadata. Preview does not consume the continuation. Retain cookies with credentials on every call. Browser Origin must be the configured auth-app origin or a registered origin of the bound target app. Redeem/cancel also match the exact preview Origin, browser cookie, browser_state, csrf cookie and X-CSRF-Token, and the browser session seen at preview. A fresh preview in the same cookie store rotates browser_state; another cookie store cannot rebind it. redeem_browser_handoff takes handoff_id,browser_state and optional confirm_account_switch. A different current browser account returns BROWSER_HANDOFF_ACCOUNT_MISMATCH409 without consuming or switching. Only an explicit confirm_account_switch:true permits that switch. A same-account web session is reused; otherwise the gateway atomically consumes the continuation and creates the normal25-hour web session with Set-Cookie, returning only target_url in data. No session credentials are returned in JSON or URLs. A revoked/expired source native session refuses redemption; the native session is not copied or restored. Redemption is strictly one-use, with no saved-result retry. cancel_browser_handoff takes handoff_id and either the source native session plus CSRF, or browser_state plus the same browser binding. Cancelled continuations cannot be redeemed. All continuation responses use Cache-Control:no-store and Referrer-Policy:no-referrer. Codes: INVALID_BROWSER_HANDOFF400; BROWSER_HANDOFF_AUTH_REQUIRED401; BROWSER_HANDOFF_ORIGIN_REFUSED403; BROWSER_HANDOFF_BINDING_REFUSED403; BROWSER_HANDOFF_ACCOUNT_MISMATCH409; BROWSER_HANDOFF_USED409; BROWSER_HANDOFF_CANCELLED409; BROWSER_HANDOFF_EXPIRED410; NATIVE_HANDOFF_DISABLED403; SERVICE_UNAVAILABLE503. No polling or additional auth provider is introduced. Installed-app additions: success message is Logged in from <city, country>, country only when city is absent, or Logged in when both are absent. Optional data.location has city and/or country (ISO country code). It comes from trusted gateway location metadata captured at browser login when available. Unknown country XX or T1 is omitted. Retry preserves the same location. Send {app,handoff_id,secret,cancel:true} to cancel before or after browser completion. It returns {status:cancelled}; repeats are idempotent. Cancel atomically prevents future Finish and late browser login for the retained handoff. A handoff already used cannot be cancelled. A cancelled handoff returns HANDOFF_CANCELLED 409 to Finish and browser login. The browser can send {app,handoff_id,challenge,status:true} once when the page regains focus (no polling) to show cancellation after completion. Status returns only status/expires_at, never credentials. Wrong challenge or app returns INVALID_HANDOFF. cancel and status are mutually exclusive booleans. All modes use the existing exchange rate limit and native feature switch. Clients display a localized country name when the platform provides one; otherwise display the ISO country code.",
         "operationId": "gateway_post__apps_api_v1_exchange",
         "parameters": [
           {
@@ -54434,7 +54138,7 @@
             "description": "Attempt, question version, or visual not found."
           },
           "503": {
-            "description": "FSM visual store unavailable."
+            "description": "Visual store unavailable."
           }
         },
         "security": [
@@ -54742,7 +54446,7 @@
     },
     "/apps/certifications/v1/certificates": {
       "get": {
-        "description": "GET /certificates. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nRead only the authenticated account\u2019s already issued certificates, including active and revoked records. Stable issued_at descending then id descending. This read never issues a certificate or confirms a holder name. No answers, internal account identifiers or private activity details are returned.",
+        "description": "GET /certificates. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nRead only the authenticated account’s already issued certificates, including active and revoked records. Stable issued_at descending then id descending. This read never issues a certificate or confirms a holder name. No answers, internal account identifiers or private activity details are returned.",
         "operationId": "certifications_get__certificates",
         "parameters": [
           {
@@ -54923,7 +54627,7 @@
     },
     "/apps/certifications/v1/downloads/android": {
       "get": {
-        "description": "Read android release metadata. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nOnly these two platform paths are public. The returned download_url uses the gateway API; package bytes remain in FSM behind the backend.",
+        "description": "Read android release metadata. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nOnly these two platform paths are public. The returned download_url uses the gateway API; package bytes remain in private release storage behind the backend.",
         "operationId": "certifications_get__downloads_android",
         "parameters": [],
         "responses": {
@@ -54935,7 +54639,7 @@
                 }
               }
             },
-            "description": "Current approved release metadata. No FSM reference or credential is exposed."
+            "description": "Current approved release metadata. No internal storage reference or credential is exposed."
           },
           "404": {
             "description": "No active release exists for this platform."
@@ -54960,7 +54664,7 @@
     },
     "/apps/certifications/v1/downloads/android/apk": {
       "get": {
-        "description": "Download approved Android APK. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nPublic read-only API proxy. GET streams verified FSM bytes; HEAD has no body. Package metadata and activation are managed separately by an administrator.",
+        "description": "Download approved Android APK. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nPublic read-only API proxy. GET streams verified package bytes; HEAD has no body. Package metadata and activation are managed separately by an administrator.",
         "operationId": "certifications_get__downloads_android_apk",
         "parameters": [],
         "responses": {
@@ -54997,7 +54701,7 @@
             "description": "No active release exists."
           },
           "503": {
-            "description": "FSM content is unavailable or fails integrity verification."
+            "description": "Release content is unavailable or fails integrity verification."
           }
         },
         "security": [],
@@ -55017,7 +54721,7 @@
         "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
       },
       "head": {
-        "description": "Download approved Android APK. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nPublic read-only API proxy. GET streams verified FSM bytes; HEAD has no body. Package metadata and activation are managed separately by an administrator.",
+        "description": "Download approved Android APK. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nPublic read-only API proxy. GET streams verified package bytes; HEAD has no body. Package metadata and activation are managed separately by an administrator.",
         "operationId": "certifications_head__downloads_android_apk",
         "parameters": [],
         "responses": {
@@ -55046,7 +54750,7 @@
             "description": "No active release exists."
           },
           "503": {
-            "description": "FSM content is unavailable or fails integrity verification."
+            "description": "Release content is unavailable or fails integrity verification."
           }
         },
         "security": [],
@@ -55419,7 +55123,7 @@
     },
     "/apps/certifications/v1/downloads/linux-x64": {
       "get": {
-        "description": "Read linux-x64 release metadata. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nOnly these two platform paths are public. The returned download_url uses the gateway API; package bytes remain in FSM behind the backend.",
+        "description": "Read linux-x64 release metadata. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nOnly these two platform paths are public. The returned download_url uses the gateway API; package bytes remain in private release storage behind the backend.",
         "operationId": "certifications_get__downloads_linux_x64",
         "parameters": [],
         "responses": {
@@ -55431,7 +55135,7 @@
                 }
               }
             },
-            "description": "Current approved release metadata. No FSM reference or credential is exposed."
+            "description": "Current approved release metadata. No internal storage reference or credential is exposed."
           },
           "404": {
             "description": "No active release exists for this platform."
@@ -55456,7 +55160,7 @@
     },
     "/apps/certifications/v1/downloads/linux-x64/tar.gz": {
       "get": {
-        "description": "Download approved Linux x64 archive. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nPublic read-only API proxy. GET streams verified FSM bytes; HEAD has no body. Package metadata and activation are managed separately by an administrator.",
+        "description": "Download approved Linux x64 archive. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nPublic read-only API proxy. GET streams verified package bytes; HEAD has no body. Package metadata and activation are managed separately by an administrator.",
         "operationId": "certifications_get__downloads_linux_x64_tar_gz",
         "parameters": [],
         "responses": {
@@ -55493,7 +55197,7 @@
             "description": "No active release exists."
           },
           "503": {
-            "description": "FSM content is unavailable or fails integrity verification."
+            "description": "Release content is unavailable or fails integrity verification."
           }
         },
         "security": [],
@@ -55513,7 +55217,7 @@
         "x-source-tree-sha256": "9099bab4e9f99aa3a415423b20ef517c2c5b713dcee9575872711209119cf31c"
       },
       "head": {
-        "description": "Download approved Linux x64 archive. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nPublic read-only API proxy. GET streams verified FSM bytes; HEAD has no body. Package metadata and activation are managed separately by an administrator.",
+        "description": "Download approved Linux x64 archive. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nPublic read-only API proxy. GET streams verified package bytes; HEAD has no body. Package metadata and activation are managed separately by an administrator.",
         "operationId": "certifications_head__downloads_linux_x64_tar_gz",
         "parameters": [],
         "responses": {
@@ -55542,7 +55246,7 @@
             "description": "No active release exists."
           },
           "503": {
-            "description": "FSM content is unavailable or fails integrity verification."
+            "description": "Release content is unavailable or fails integrity verification."
           }
         },
         "security": [],
@@ -55677,7 +55381,7 @@
     },
     "/apps/certifications/v1/downloads/macos-arm64/zip": {
       "get": {
-        "description": "Download verified Mac ZIP. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nFixed gateway byte route. Uses app-scoped FSM identity. No caller URL or raw storage reference is accepted. GET checks size, digest and terminal EOF before releasing the final chunk.",
+        "description": "Download verified Mac ZIP. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nFixed gateway byte route. Uses app-scoped release storage. No caller URL or raw storage reference is accepted. GET checks size, digest and terminal EOF before releasing the final chunk.",
         "operationId": "certifications_get__downloads_macos_arm64_zip",
         "parameters": [],
         "responses": {
@@ -55714,7 +55418,7 @@
             "description": "No configured release exists."
           },
           "503": {
-            "description": "Release source or scoped FSM bytes are unavailable or invalid."
+            "description": "Release source or scoped release bytes are unavailable or invalid."
           }
         },
         "security": [],
@@ -55734,7 +55438,7 @@
         "x-source-tree-sha256": "c737673e241fef6352e20da2485a3fae6014c8360f801740a17d1ab48a4c830c"
       },
       "head": {
-        "description": "Download verified Mac ZIP. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nFixed gateway byte route. Uses app-scoped FSM identity. No caller URL or raw storage reference is accepted. GET checks size, digest and terminal EOF before releasing the final chunk.",
+        "description": "Download verified Mac ZIP. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nFixed gateway byte route. Uses app-scoped release storage. No caller URL or raw storage reference is accepted. GET checks size, digest and terminal EOF before releasing the final chunk.",
         "operationId": "certifications_head__downloads_macos_arm64_zip",
         "parameters": [],
         "responses": {
@@ -55763,7 +55467,7 @@
             "description": "No configured release exists."
           },
           "503": {
-            "description": "Release source or scoped FSM bytes are unavailable or invalid."
+            "description": "Release source or scoped release bytes are unavailable or invalid."
           }
         },
         "security": [],
@@ -55898,7 +55602,7 @@
     },
     "/apps/certifications/v1/downloads/macos-x64/zip": {
       "get": {
-        "description": "Download verified Mac ZIP. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nFixed gateway byte route. Uses app-scoped FSM identity. No caller URL or raw storage reference is accepted. GET checks size, digest and terminal EOF before releasing the final chunk.",
+        "description": "Download verified Mac ZIP. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nFixed gateway byte route. Uses app-scoped release storage. No caller URL or raw storage reference is accepted. GET checks size, digest and terminal EOF before releasing the final chunk.",
         "operationId": "certifications_get__downloads_macos_x64_zip",
         "parameters": [],
         "responses": {
@@ -55935,7 +55639,7 @@
             "description": "No configured release exists."
           },
           "503": {
-            "description": "Release source or scoped FSM bytes are unavailable or invalid."
+            "description": "Release source or scoped release bytes are unavailable or invalid."
           }
         },
         "security": [],
@@ -55955,7 +55659,7 @@
         "x-source-tree-sha256": "c737673e241fef6352e20da2485a3fae6014c8360f801740a17d1ab48a4c830c"
       },
       "head": {
-        "description": "Download verified Mac ZIP. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nFixed gateway byte route. Uses app-scoped FSM identity. No caller URL or raw storage reference is accepted. GET checks size, digest and terminal EOF before releasing the final chunk.",
+        "description": "Download verified Mac ZIP. This operation belongs to certifications. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nFixed gateway byte route. Uses app-scoped release storage. No caller URL or raw storage reference is accepted. GET checks size, digest and terminal EOF before releasing the final chunk.",
         "operationId": "certifications_head__downloads_macos_x64_zip",
         "parameters": [],
         "responses": {
@@ -55984,7 +55688,7 @@
             "description": "No configured release exists."
           },
           "503": {
-            "description": "Release source or scoped FSM bytes are unavailable or invalid."
+            "description": "Release source or scoped release bytes are unavailable or invalid."
           }
         },
         "security": [],
@@ -58958,7 +58662,7 @@
             "description": "Visual not found."
           },
           "503": {
-            "description": "FSM visual store unavailable."
+            "description": "Visual store unavailable."
           }
         },
         "security": [
@@ -61628,7 +61332,7 @@
                 }
               }
             },
-            "description": "Current Android release availability. `available` is false when the release is not configured or the FSM artifact is absent; true means the configured FSM artifact probe succeeded. This reports the endpoint result and does not assert a release is currently published. The `filename` field is the sanitized configured public release filename (default cortex-android.apk when unset), not the upstream FSM Content-Disposition value."
+            "description": "Current Android release availability. `available` is false when the release is not configured or the release artifact is absent; true means the configured release artifact probe succeeded. This reports the endpoint result and does not assert a release is currently published. The `filename` field is the sanitized configured public release filename (default cortex-android.apk when unset), not the upstream media storage Content-Disposition value."
           },
           "503": {
             "content": {
@@ -61671,7 +61375,7 @@
         "x-source-tree-sha256": "63509895566b6a2378d723b71c3def0543cf8c9d1cc1172a2cd7b8d214df4eae"
       },
       "head": {
-        "description": "Performs the availability probe without returning a response body. It follows the GET route status behavior: 200 for configured availability or an unavailable release pointer; 503 for invalid configuration or a blocked FSM probe.",
+        "description": "Performs the availability probe without returning a response body. It follows the GET route status behavior: 200 for configured availability or an unavailable release pointer; 503 for invalid configuration or a blocked storage metadata probe.",
         "operationId": "cortex_head__downloads_android",
         "parameters": [],
         "responses": {
@@ -61679,7 +61383,7 @@
             "description": "Availability status and representation headers; no response body."
           },
           "503": {
-            "description": "Release configuration is invalid or the FSM metadata probe is unavailable."
+            "description": "Release configuration is invalid or the release metadata probe is unavailable."
           }
         },
         "security": [],
@@ -61702,7 +61406,7 @@
     },
     "/apps/cortex/v1/downloads/android/apk": {
       "get": {
-        "description": "Streams the APK stored in FSM after validating its trusted release metadata (media type, size, and ETag) against the configured release. The request does not recompute a digest over the streamed body; publication must verify the immutable artifact beforehand. No Range/206 behavior is promised.",
+        "description": "Streams the APK stored in release media storage after validating its trusted release metadata (media type, size, and ETag) against the configured release. The request does not recompute a digest over the streamed body; publication must verify the immutable artifact beforehand. No Range/206 behavior is promised.",
         "operationId": "cortex_get__downloads_android_apk",
         "parameters": [],
         "responses": {
@@ -61715,7 +61419,7 @@
                 }
               }
             },
-            "description": "APK bytes streamed from the configured FSM media object.",
+            "description": "APK bytes streamed from the configured release media object.",
             "headers": {
               "Cache-Control": {
                 "schema": {
@@ -61726,7 +61430,7 @@
                 }
               },
               "Content-Disposition": {
-                "description": "The configured public release filename is sanitized, defaulting to cortex-android.apk when unset; the backend does not read the name from the upstream FSM Content-Disposition header.",
+                "description": "The configured public release filename is sanitized, defaulting to cortex-android.apk when unset; the backend does not read the name from the upstream media storage Content-Disposition header.",
                 "schema": {
                   "type": "string"
                 }
@@ -61747,7 +61451,7 @@
                 }
               },
               "ETag": {
-                "description": "Trusted FSM artifact SHA-256 metadata; the request path validates metadata before streaming and does not recompute a digest over the response body.",
+                "description": "Trusted release artifact SHA-256 metadata; the request path validates metadata before streaming and does not recompute a digest over the response body.",
                 "schema": {
                   "type": "string"
                 }
@@ -61825,7 +61529,7 @@
         "x-source-tree-sha256": "63509895566b6a2378d723b71c3def0543cf8c9d1cc1172a2cd7b8d214df4eae"
       },
       "head": {
-        "description": "Probes the configured FSM artifact and returns the GET download status and metadata/security headers without a response body. No Range/206 behavior is promised.",
+        "description": "Probes the configured release artifact and returns the GET download status and metadata/security headers without a response body. No Range/206 behavior is promised.",
         "operationId": "cortex_head__downloads_android_apk",
         "parameters": [],
         "responses": {
@@ -61841,7 +61545,7 @@
                 }
               },
               "Content-Disposition": {
-                "description": "The configured public release filename is sanitized, defaulting to cortex-android.apk when unset; the backend does not read the name from the upstream FSM Content-Disposition header.",
+                "description": "The configured public release filename is sanitized, defaulting to cortex-android.apk when unset; the backend does not read the name from the upstream media storage Content-Disposition header.",
                 "schema": {
                   "type": "string"
                 }
@@ -61862,7 +61566,7 @@
                 }
               },
               "ETag": {
-                "description": "Trusted FSM artifact SHA-256 metadata; the request path validates metadata before streaming and does not recompute a digest over the response body.",
+                "description": "Trusted release artifact SHA-256 metadata; the request path validates metadata before streaming and does not recompute a digest over the response body.",
                 "schema": {
                   "type": "string"
                 }
@@ -61878,10 +61582,10 @@
             }
           },
           "404": {
-            "description": "Release is not configured or the FSM artifact is absent."
+            "description": "Release is not configured or the release artifact is absent."
           },
           "503": {
-            "description": "Release configuration, FSM access, or artifact metadata validation failed."
+            "description": "Release configuration, media storage access, or artifact metadata validation failed."
           }
         },
         "security": [],
@@ -64496,7 +64200,7 @@
     },
     "/apps/cortex/v1/downloads/macos-arm64/zip": {
       "get": {
-        "description": "Download verified Mac ZIP. This operation belongs to cortex. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nFixed gateway byte route. Uses app-scoped FSM identity. No caller URL or raw storage reference is accepted. GET checks size, digest and terminal EOF before releasing the final chunk.",
+        "description": "Download verified Mac ZIP. This operation belongs to cortex. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nFixed gateway byte route. Uses app-scoped release storage. No caller URL or raw storage reference is accepted. GET checks size, digest and terminal EOF before releasing the final chunk.",
         "operationId": "cortex_get__downloads_macos_arm64_zip",
         "parameters": [],
         "responses": {
@@ -64533,7 +64237,7 @@
             "description": "No configured release exists."
           },
           "503": {
-            "description": "Release source or scoped FSM bytes are unavailable or invalid."
+            "description": "Release source or scoped release bytes are unavailable or invalid."
           }
         },
         "security": [],
@@ -64553,7 +64257,7 @@
         "x-source-tree-sha256": "fdec63c7463f93026d49f0899bc50183b2fb33845ab5fdaed33a99ddeac53744"
       },
       "head": {
-        "description": "Download verified Mac ZIP. This operation belongs to cortex. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nFixed gateway byte route. Uses app-scoped FSM identity. No caller URL or raw storage reference is accepted. GET checks size, digest and terminal EOF before releasing the final chunk.",
+        "description": "Download verified Mac ZIP. This operation belongs to cortex. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nFixed gateway byte route. Uses app-scoped release storage. No caller URL or raw storage reference is accepted. GET checks size, digest and terminal EOF before releasing the final chunk.",
         "operationId": "cortex_head__downloads_macos_arm64_zip",
         "parameters": [],
         "responses": {
@@ -64582,7 +64286,7 @@
             "description": "No configured release exists."
           },
           "503": {
-            "description": "Release source or scoped FSM bytes are unavailable or invalid."
+            "description": "Release source or scoped release bytes are unavailable or invalid."
           }
         },
         "security": [],
@@ -64729,7 +64433,7 @@
     },
     "/apps/cortex/v1/downloads/macos-x64/zip": {
       "get": {
-        "description": "Download verified Mac ZIP. This operation belongs to cortex. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nFixed gateway byte route. Uses app-scoped FSM identity. No caller URL or raw storage reference is accepted. GET checks size, digest and terminal EOF before releasing the final chunk.",
+        "description": "Download verified Mac ZIP. This operation belongs to cortex. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nFixed gateway byte route. Uses app-scoped release storage. No caller URL or raw storage reference is accepted. GET checks size, digest and terminal EOF before releasing the final chunk.",
         "operationId": "cortex_get__downloads_macos_x64_zip",
         "parameters": [],
         "responses": {
@@ -64766,7 +64470,7 @@
             "description": "No configured release exists."
           },
           "503": {
-            "description": "Release source or scoped FSM bytes are unavailable or invalid."
+            "description": "Release source or scoped release bytes are unavailable or invalid."
           }
         },
         "security": [],
@@ -64786,7 +64490,7 @@
         "x-source-tree-sha256": "fdec63c7463f93026d49f0899bc50183b2fb33845ab5fdaed33a99ddeac53744"
       },
       "head": {
-        "description": "Download verified Mac ZIP. This operation belongs to cortex. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nFixed gateway byte route. Uses app-scoped FSM identity. No caller URL or raw storage reference is accepted. GET checks size, digest and terminal EOF before releasing the final chunk.",
+        "description": "Download verified Mac ZIP. This operation belongs to cortex. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nFixed gateway byte route. Uses app-scoped release storage. No caller URL or raw storage reference is accepted. GET checks size, digest and terminal EOF before releasing the final chunk.",
         "operationId": "cortex_head__downloads_macos_x64_zip",
         "parameters": [],
         "responses": {
@@ -64815,7 +64519,7 @@
             "description": "No configured release exists."
           },
           "503": {
-            "description": "Release source or scoped FSM bytes are unavailable or invalid."
+            "description": "Release source or scoped release bytes are unavailable or invalid."
           }
         },
         "security": [],
@@ -65432,7 +65136,7 @@
                 }
               }
             },
-            "description": "Memory graph loaded from Hippocampus."
+            "description": "Memory graph loaded from memory service."
           },
           "400": {
             "description": "Cortex validation or business error. data.error_number identifies the process."
@@ -65462,7 +65166,7 @@
           }
         ],
         "x-discovery-gaps": [
-          "Upstream Hippocampus node/edge metadata fields vary by memory type and are passed through."
+          "Upstream memory graph node and edge metadata fields vary by memory type and are passed through."
         ],
         "x-source": "cortex_api/src/presentation/memory_graph.rs:26",
         "x-source-tree-sha256": "63509895566b6a2378d723b71c3def0543cf8c9d1cc1172a2cd7b8d214df4eae"
@@ -65876,7 +65580,7 @@
                 }
               }
             },
-            "description": "Memory graph node and neighbors loaded from Hippocampus, enriched with detail fields when node_type is memory."
+            "description": "Memory graph node and neighbors loaded from memory service, enriched with detail fields when node_type is memory."
           },
           "400": {
             "description": "Cortex validation or business error. data.error_number identifies the process."
@@ -65909,7 +65613,7 @@
           }
         ],
         "x-discovery-gaps": [
-          "Upstream Hippocampus node/edge metadata fields vary by memory type and are passed through."
+          "Upstream memory graph node and edge metadata fields vary by memory type and are passed through."
         ],
         "x-source": "cortex_api/src/presentation/memory_graph.rs:29",
         "x-source-tree-sha256": "63509895566b6a2378d723b71c3def0543cf8c9d1cc1172a2cd7b8d214df4eae"
@@ -66777,7 +66481,7 @@
     },
     "/apps/cortex/v1/remote/sessions": {
       "get": {
-        "description": "List the authenticated owner\u2019s Remote Control sessions. Each session includes nullable `chat_session_id`, the currently bound CLI-origin chat when one is selected; a null value means no chat is bound.",
+        "description": "List the authenticated owner’s Remote Control sessions. Each session includes nullable `chat_session_id`, the currently bound CLI-origin chat when one is selected; a null value means no chat is bound.",
         "operationId": "cortex_get__remote_sessions",
         "parameters": [],
         "responses": {
@@ -70373,7 +70077,7 @@
     },
     "/apps/domain/v1/landing/catalog-snapshot": {
       "get": {
-        "description": "Get cached homepage catalog snapshot. This operation belongs to domain. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nReturns a access policy Option 2 envelope backed by Redis and last-good fallback with Cache-Control and ETag headers, and supports conditional If-None-Match revalidation (HTTP 304).",
+        "description": "Get cached homepage catalog snapshot. This operation belongs to domain. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nReturns a access policy Option 2 envelope backed by cache and last-good fallback with Cache-Control and ETag headers, and supports conditional If-None-Match revalidation (HTTP 304).",
         "operationId": "domain_get__landing_catalog_snapshot",
         "parameters": [
           {
@@ -70491,7 +70195,7 @@
     },
     "/apps/domain/v1/landing/commits-over-time": {
       "get": {
-        "description": "Get cached homepage commits over time. This operation belongs to domain. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nReturns a access policy Option 2 envelope backed by Redis and last-good fallback with Cache-Control and ETag headers, and supports conditional If-None-Match revalidation (HTTP 304).",
+        "description": "Get cached homepage commits over time. This operation belongs to domain. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nReturns a access policy Option 2 envelope backed by cache and last-good fallback with Cache-Control and ETag headers, and supports conditional If-None-Match revalidation (HTTP 304).",
         "operationId": "domain_get__landing_commits_over_time",
         "parameters": [
           {
@@ -71895,7 +71599,7 @@
     },
     "/apps/reports/v1/admin/fixtures/{manifest}": {
       "delete": {
-        "description": "Remove the sample data of one fixture manifest (service key only). This operation belongs to reports. Send requests through the Asodya gateway at the path shown here. Administrative access is required before execution. Use the administrative credential or an authorized administrator session. Mutable session requests require CSRF validation.\n\nRemoves only entities that the manifest owns: cards, reports, calculation and schema versions, and the CouchDB records tagged with the manifest. A manually edited entity is no longer owned and stays. An owned report, calculation or schema that something not owned still uses stays too (listed in `kept`). Project catalog rows are never removed.",
+        "description": "Remove the sample data of one fixture manifest (service key only). This operation belongs to reports. Send requests through the Asodya gateway at the path shown here. Administrative access is required before execution. Use the administrative credential or an authorized administrator session. Mutable session requests require CSRF validation.\n\nRemoves only entities that the manifest owns: cards, reports, calculation and schema versions, and the persistent records tagged with the manifest. A manually edited entity is no longer owned and stays. An owned report, calculation or schema that something not owned still uses stays too (listed in `kept`). Project catalog rows are never removed.",
         "operationId": "reports_delete__admin_fixtures__manifest_",
         "parameters": [
           {
@@ -72873,7 +72577,7 @@
     },
     "/apps/reports/v1/admin/projects/{project}/ingest/{schema}": {
       "post": {
-        "description": "Receive records for a published schema version. This operation belongs to reports. Send requests through the Asodya gateway at the path shown here. Administrative access is required before execution. Use the administrative credential or an authorized administrator session. Mutable session requests require CSRF validation.\n\nAll records are validated first; one invalid record refuses the whole request. Success means CouchDB stored every record. A repeated idempotency key is counted as a duplicate and not written again. Example: `curl -X POST -H 'x-reports-service-key: ...' http://localhost:8109/projects/cortex/admin/ingest/telemetry_event -d '{\\",
+        "description": "Receive records for a published schema version. This operation belongs to reports. Send requests through the Asodya gateway at the path shown here. Administrative access is required before execution. Use the administrative credential or an authorized administrator session. Mutable session requests require CSRF validation.\n\nAll records are validated first; one invalid record refuses the whole request. Success means durable storage committed every record. A repeated idempotency key is counted as a duplicate and not written again. Example: `curl -X POST -H 'x-reports-service-key: ...' http://localhost:8109/projects/cortex/admin/ingest/telemetry_event -d '{\\",
         "operationId": "reports_post__admin_projects__project__ingest__schema_",
         "parameters": [
           {
@@ -72945,7 +72649,7 @@
             "description": "Invalid records; nothing written"
           },
           "503": {
-            "description": "CouchDB unavailable; nothing acknowledged"
+            "description": "Document store unavailable; nothing acknowledged"
           }
         },
         "security": [
@@ -73755,7 +73459,7 @@
         "x-source-tree-sha256": "aa0b8bbf1288601cf1957344ec2385db49af78498a60351e0be7ab575c50341b"
       },
       "post": {
-        "description": "Store a durable snapshot of the current result in CouchDB. This operation belongs to reports. Send requests through the Asodya gateway at the path shown here. Administrative access is required before execution. Use the administrative credential or an authorized administrator session. Mutable session requests require CSRF validation.\n\nThe snapshot keeps the rows and the lineage (calculation version, input schema versions, source watermark, time).",
+        "description": "Store a durable snapshot of the current result in persistent storage. This operation belongs to reports. Send requests through the Asodya gateway at the path shown here. Administrative access is required before execution. Use the administrative credential or an authorized administrator session. Mutable session requests require CSRF validation.\n\nThe snapshot keeps the rows and the lineage (calculation version, input schema versions, source watermark, time).",
         "operationId": "reports_post__admin_projects__project__reports__report__datasets__dataset__snapshots",
         "parameters": [
           {
@@ -73821,7 +73525,7 @@
             "AdminKey": []
           }
         ],
-        "summary": "Store a durable snapshot of the current result in CouchDB",
+        "summary": "Store a durable snapshot of the current result in persistent storage",
         "tags": [
           "reports"
         ],
@@ -76502,7 +76206,7 @@
     },
     "/apps/reports/v1/projects/{project}/admin/ingest/{schema}": {
       "post": {
-        "description": "Receive records for a published schema version. This operation belongs to reports. Send requests through the Asodya gateway at the path shown here. Administrative access is required before execution. Use the administrative credential or an authorized administrator session. Mutable session requests require CSRF validation.\n\nAll records are validated first; one invalid record refuses the whole request. Success means CouchDB stored every record. A repeated idempotency key is counted as a duplicate and not written again. Example: `curl -X POST -H 'x-reports-service-key: ...' http://localhost:8109/projects/cortex/admin/ingest/telemetry_event -d '{\\",
+        "description": "Receive records for a published schema version. This operation belongs to reports. Send requests through the Asodya gateway at the path shown here. Administrative access is required before execution. Use the administrative credential or an authorized administrator session. Mutable session requests require CSRF validation.\n\nAll records are validated first; one invalid record refuses the whole request. Success means durable storage committed every record. A repeated idempotency key is counted as a duplicate and not written again. Example: `curl -X POST -H 'x-reports-service-key: ...' http://localhost:8109/projects/cortex/admin/ingest/telemetry_event -d '{\\",
         "operationId": "reports_post__projects__project__admin_ingest__schema_",
         "parameters": [
           {
@@ -76574,7 +76278,7 @@
             "description": "Invalid records; nothing written"
           },
           "503": {
-            "description": "CouchDB unavailable; nothing acknowledged"
+            "description": "Document store unavailable; nothing acknowledged"
           }
         },
         "security": [
@@ -77324,7 +77028,7 @@
     },
     "/apps/reports/v1/projects/{project}/admin/reports/{report}/datasets/{dataset}/snapshots": {
       "post": {
-        "description": "Store a durable snapshot of the current result in CouchDB. This operation belongs to reports. Send requests through the Asodya gateway at the path shown here. Administrative access is required before execution. Use the administrative credential or an authorized administrator session. Mutable session requests require CSRF validation.\n\nThe snapshot keeps the rows and the lineage (calculation version, input schema versions, source watermark, time).",
+        "description": "Store a durable snapshot of the current result in persistent storage. This operation belongs to reports. Send requests through the Asodya gateway at the path shown here. Administrative access is required before execution. Use the administrative credential or an authorized administrator session. Mutable session requests require CSRF validation.\n\nThe snapshot keeps the rows and the lineage (calculation version, input schema versions, source watermark, time).",
         "operationId": "reports_post__projects__project__admin_reports__report__datasets__dataset__snapshots",
         "parameters": [
           {
@@ -77390,7 +77094,7 @@
             "AdminKey": []
           }
         ],
-        "summary": "Store a durable snapshot of the current result in CouchDB",
+        "summary": "Store a durable snapshot of the current result in persistent storage",
         "tags": [
           "reports"
         ],
@@ -79943,7 +79647,7 @@
     },
     "/apps/reports/v1/ready": {
       "get": {
-        "description": "Readiness. This operation belongs to reports. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\n200 when PostgreSQL and CouchDB answer. Redis down gives `degraded` but stays ready, because Redis is only a cache.",
+        "description": "Readiness. This operation belongs to reports. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\n200 when primary persistent stores answer. Cache unavailability gives `degraded` but stays ready, because cache is non-critical.",
         "operationId": "reports_get__ready",
         "parameters": [],
         "responses": {
@@ -80109,7 +79813,7 @@
     },
     "/apps/reports/v1/render_jobs/{job_id}": {
       "delete": {
-        "description": "Delete a temporary render job after durable FSM save confirmation. This operation belongs to reports. Send requests through the Asodya gateway at the path shown here. Administrative access is required before execution. Use the administrative credential or an authorized administrator session. Mutable session requests require CSRF validation.\n\nMust be true after durable save",
+        "description": "Delete a temporary render job after durable storage save confirmation. This operation belongs to reports. Send requests through the Asodya gateway at the path shown here. Administrative access is required before execution. Use the administrative credential or an authorized administrator session. Mutable session requests require CSRF validation.\n\nMust be true after durable save",
         "operationId": "reports_delete__render_jobs__job_id_",
         "parameters": [
           {
@@ -80165,7 +79869,7 @@
             "SessionCookie": []
           }
         ],
-        "summary": "Delete a temporary render job after durable FSM save confirmation",
+        "summary": "Delete a temporary render job after durable storage save confirmation",
         "tags": [
           "reports"
         ],
@@ -80473,7 +80177,7 @@
     },
     "/apps/support/v1/attachments/{attachment_ref}": {
       "get": {
-        "description": "Download a support ticket attachment. This operation belongs to gateway. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie.\n\nStreams attachment bytes from isolated FSM support storage using SUPPORT_FSM_APP_KEY. The caller must own a support ticket whose messages reference attachment_ref or hold administrator access (access_level 1). Active media types are downgraded to application/octet-stream, Content-Disposition is forced to attachment, and X-Content-Type-Options is set to nosniff. Error responses use the access policy Option 2 envelope.",
+        "description": "Download a support ticket attachment. This operation belongs to gateway. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie.\n\nStreams attachment bytes from isolated support media storage. The caller must own a support ticket whose messages reference attachment_ref or hold administrator access (access_level 1). Active media types are downgraded to application/octet-stream, Content-Disposition is forced to attachment, and X-Content-Type-Options is set to nosniff. Error responses use the access policy Option 2 envelope.",
         "operationId": "gateway_get__apps_support_v1_attachments__attachment_ref_",
         "parameters": [
           {
@@ -80497,7 +80201,7 @@
                 }
               }
             },
-            "description": "Attachment bytes streamed from isolated FSM support storage.",
+            "description": "Attachment bytes streamed from isolated support media storage.",
             "headers": {
               "Cache-Control": {
                 "description": "Private non-cacheable directive.",
@@ -80918,7 +80622,7 @@
     },
     "/apps/support/v1/tickets/{ticket_id}/internal-notes": {
       "post": {
-        "description": "Add an administrator internal note to a support ticket. This operation belongs to gateway. Send requests through the Asodya gateway at the path shown here. Administrator session access (access_level 1) is required, with the csrf cookie and matching X-CSRF-Token header.\n\nAppends a private staff note to the CouchDB support_tickets document internal_notes array and returns a access policy Option 2 envelope. Internal notes are returned only to administrators on GET /apps/support/v1/tickets/{ticket_id} and are strictly stripped from non-admin reads.",
+        "description": "Add an administrator internal note to a support ticket. This operation belongs to gateway. Send requests through the Asodya gateway at the path shown here. Administrator session access (access_level 1) is required, with the csrf cookie and matching X-CSRF-Token header.\n\nAppends a private staff note to the support ticket internal notes and returns a access policy Option 2 envelope. Internal notes are returned only to administrators on GET /apps/support/v1/tickets/{ticket_id} and are strictly stripped from non-admin reads.",
         "operationId": "gateway_post__apps_support_v1_tickets__ticket_id__internal_notes",
         "parameters": [
           {
@@ -82962,7 +82666,7 @@
                 }
               }
             },
-            "description": "Platform release metadata (FSM primary with GitHub Releases fallback)."
+            "description": "Platform release metadata (primary media storage with GitHub Releases fallback)."
           }
         },
         "security": [],
@@ -82984,7 +82688,7 @@
     },
     "/apps/tasks/v1/downloads/android/apk": {
       "get": {
-        "description": "GET /downloads/android/apk. This operation belongs to tasks. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nPublic proxied release artifact download backed by Tasks FSM storage and GitHub Releases fallback.",
+        "description": "GET /downloads/android/apk. This operation belongs to tasks. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nPublic proxied release artifact download backed by Tasks media storage and GitHub Releases fallback.",
         "operationId": "tasks_get__downloads_android_apk",
         "parameters": [],
         "responses": {
@@ -83027,7 +82731,7 @@
         "x-source-tree-sha256": "c988122157604579b9cfb7f854966059043333d1f24da27fed5cee0996086912"
       },
       "head": {
-        "description": "HEAD /downloads/android/apk. This operation belongs to tasks. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nPublic proxied release artifact download backed by Tasks FSM storage and GitHub Releases fallback.",
+        "description": "HEAD /downloads/android/apk. This operation belongs to tasks. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nPublic proxied release artifact download backed by Tasks media storage and GitHub Releases fallback.",
         "operationId": "tasks_head__downloads_android_apk",
         "parameters": [],
         "responses": {
@@ -83120,7 +82824,7 @@
                 }
               }
             },
-            "description": "Platform release metadata (FSM primary with GitHub Releases fallback)."
+            "description": "Platform release metadata (primary media storage with GitHub Releases fallback)."
           }
         },
         "security": [],
@@ -83142,7 +82846,7 @@
     },
     "/apps/tasks/v1/downloads/ios/manual.ipa": {
       "get": {
-        "description": "GET /downloads/ios/manual.ipa. This operation belongs to tasks. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nPublic proxied release artifact download backed by Tasks FSM storage and GitHub Releases fallback.",
+        "description": "GET /downloads/ios/manual.ipa. This operation belongs to tasks. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nPublic proxied release artifact download backed by Tasks media storage and GitHub Releases fallback.",
         "operationId": "tasks_get__downloads_ios_manual_ipa",
         "parameters": [],
         "responses": {
@@ -83185,7 +82889,7 @@
         "x-source-tree-sha256": "c988122157604579b9cfb7f854966059043333d1f24da27fed5cee0996086912"
       },
       "head": {
-        "description": "HEAD /downloads/ios/manual.ipa. This operation belongs to tasks. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nPublic proxied release artifact download backed by Tasks FSM storage and GitHub Releases fallback.",
+        "description": "HEAD /downloads/ios/manual.ipa. This operation belongs to tasks. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nPublic proxied release artifact download backed by Tasks media storage and GitHub Releases fallback.",
         "operationId": "tasks_head__downloads_ios_manual_ipa",
         "parameters": [],
         "responses": {
@@ -83278,7 +82982,7 @@
                 }
               }
             },
-            "description": "Platform release metadata (FSM primary with GitHub Releases fallback)."
+            "description": "Platform release metadata (primary media storage with GitHub Releases fallback)."
           }
         },
         "security": [],
@@ -83300,7 +83004,7 @@
     },
     "/apps/tasks/v1/downloads/linux-x64/tar.gz": {
       "get": {
-        "description": "GET /downloads/linux-x64/tar.gz. This operation belongs to tasks. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nPublic proxied release artifact download backed by Tasks FSM storage and GitHub Releases fallback.",
+        "description": "GET /downloads/linux-x64/tar.gz. This operation belongs to tasks. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nPublic proxied release artifact download backed by Tasks media storage and GitHub Releases fallback.",
         "operationId": "tasks_get__downloads_linux_x64_tar_gz",
         "parameters": [],
         "responses": {
@@ -83343,7 +83047,7 @@
         "x-source-tree-sha256": "c988122157604579b9cfb7f854966059043333d1f24da27fed5cee0996086912"
       },
       "head": {
-        "description": "HEAD /downloads/linux-x64/tar.gz. This operation belongs to tasks. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nPublic proxied release artifact download backed by Tasks FSM storage and GitHub Releases fallback.",
+        "description": "HEAD /downloads/linux-x64/tar.gz. This operation belongs to tasks. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nPublic proxied release artifact download backed by Tasks media storage and GitHub Releases fallback.",
         "operationId": "tasks_head__downloads_linux_x64_tar_gz",
         "parameters": [],
         "responses": {
@@ -83436,7 +83140,7 @@
                 }
               }
             },
-            "description": "Platform release metadata (FSM primary with GitHub Releases fallback)."
+            "description": "Platform release metadata (primary media storage with GitHub Releases fallback)."
           }
         },
         "security": [],
@@ -83458,7 +83162,7 @@
     },
     "/apps/tasks/v1/downloads/macos/development.zip": {
       "get": {
-        "description": "GET /downloads/macos/development.zip. This operation belongs to tasks. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nPublic proxied release artifact download backed by Tasks FSM storage and GitHub Releases fallback.",
+        "description": "GET /downloads/macos/development.zip. This operation belongs to tasks. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nPublic proxied release artifact download backed by Tasks media storage and GitHub Releases fallback.",
         "operationId": "tasks_get__downloads_macos_development_zip",
         "parameters": [],
         "responses": {
@@ -83501,7 +83205,7 @@
         "x-source-tree-sha256": "c988122157604579b9cfb7f854966059043333d1f24da27fed5cee0996086912"
       },
       "head": {
-        "description": "HEAD /downloads/macos/development.zip. This operation belongs to tasks. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nPublic proxied release artifact download backed by Tasks FSM storage and GitHub Releases fallback.",
+        "description": "HEAD /downloads/macos/development.zip. This operation belongs to tasks. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nPublic proxied release artifact download backed by Tasks media storage and GitHub Releases fallback.",
         "operationId": "tasks_head__downloads_macos_development_zip",
         "parameters": [],
         "responses": {
@@ -83616,7 +83320,7 @@
     },
     "/apps/tasks/v1/downloads/macos/installer.dmg": {
       "get": {
-        "description": "GET /downloads/macos/installer.dmg. This operation belongs to tasks. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nPublic proxied release artifact download backed by Tasks FSM storage and GitHub Releases fallback.",
+        "description": "GET /downloads/macos/installer.dmg. This operation belongs to tasks. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nPublic proxied release artifact download backed by Tasks media storage and GitHub Releases fallback.",
         "operationId": "tasks_get__downloads_macos_installer_dmg",
         "parameters": [],
         "responses": {
@@ -83659,7 +83363,7 @@
         "x-source-tree-sha256": "c988122157604579b9cfb7f854966059043333d1f24da27fed5cee0996086912"
       },
       "head": {
-        "description": "HEAD /downloads/macos/installer.dmg. This operation belongs to tasks. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nPublic proxied release artifact download backed by Tasks FSM storage and GitHub Releases fallback.",
+        "description": "HEAD /downloads/macos/installer.dmg. This operation belongs to tasks. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nPublic proxied release artifact download backed by Tasks media storage and GitHub Releases fallback.",
         "operationId": "tasks_head__downloads_macos_installer_dmg",
         "parameters": [],
         "responses": {
@@ -86673,7 +86377,7 @@
     },
     "/apps/tasks/v1/ready": {
       "get": {
-        "description": "Check Tasks API readiness. This operation belongs to tasks. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nRead-only readiness probe verifying configured backing stores (PostgreSQL, CouchDB, Redis, FSM).",
+        "description": "Check Tasks API readiness. This operation belongs to tasks. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nRead-only readiness probe verifying configured backing stores.",
         "operationId": "tasks_get__ready",
         "parameters": [],
         "responses": {
@@ -104985,7 +104689,7 @@
     },
     "/apps/wilson_borba/v1/content/refresh": {
       "post": {
-        "description": "Refresh cache. This operation belongs to wilson_borba. Send requests through the Asodya gateway at the path shown here. Administrative access is required before execution. Use the administrative credential or an authorized administrator session. Mutable session requests require CSRF validation.\n\nInvalidates the Redis cache on demand and immediately re-warms fresh content\nfrom the live database. Protected upstream by api_for_apps (POST method).",
+        "description": "Refresh cache. This operation belongs to wilson_borba. Send requests through the Asodya gateway at the path shown here. Administrative access is required before execution. Use the administrative credential or an authorized administrator session. Mutable session requests require CSRF validation.\n\nInvalidates the cache on demand and immediately re-warms fresh content\nfrom the live database. Protected upstream by api_for_apps (POST method).",
         "operationId": "wilson_borba_post__content_refresh",
         "parameters": [
           {
@@ -107796,7 +107500,7 @@
     },
     "/apps/wilson_borba/v1/system/cache/refresh": {
       "post": {
-        "description": "Refresh cache. This operation belongs to wilson_borba. Send requests through the Asodya gateway at the path shown here. Administrative access is required before execution. Use the administrative credential or an authorized administrator session. Mutable session requests require CSRF validation.\n\nInvalidates the Redis cache on demand and immediately re-warms fresh content\nfrom the live database. Protected upstream by api_for_apps (POST method).",
+        "description": "Refresh cache. This operation belongs to wilson_borba. Send requests through the Asodya gateway at the path shown here. Administrative access is required before execution. Use the administrative credential or an authorized administrator session. Mutable session requests require CSRF validation.\n\nInvalidates the cache on demand and immediately re-warms fresh content\nfrom the live database. Protected upstream by api_for_apps (POST method).",
         "operationId": "wilson_borba_post__system_cache_refresh",
         "parameters": [
           {
@@ -107911,7 +107615,7 @@
     },
     "/user/avatar/v1/": {
       "delete": {
-        "description": "Remove the authenticated user's avatar. Deletes the stored FSM object from the isolated profile namespace using PROFILE_FSM_APP_KEY, clears avatar_reference in user_profile_details, and immediately invalidates the cached avatar entry in Redis. Idempotent when no avatar is set. Requires sid cookie and matching csrf cookie plus X-CSRF-Token header.",
+        "description": "Remove the authenticated user's avatar. Deletes the stored avatar object from isolated profile media storage, clears avatar_reference in the user profile, and immediately invalidates the cached avatar entry. Idempotent when no avatar is set. Requires sid cookie and matching csrf cookie plus X-CSRF-Token header.",
         "operationId": "gateway_delete__user_avatar_v1_",
         "parameters": [
           {
@@ -107973,7 +107677,7 @@
                 }
               }
             },
-            "description": "FSM avatar deletion failed."
+            "description": "Profile media storage avatar deletion failed."
           },
           "503": {
             "content": {
@@ -107983,7 +107687,7 @@
                 }
               }
             },
-            "description": "PROFILE_FSM_APP_KEY or profile database storage is unavailable."
+            "description": "Profile media storage or profile database storage is unavailable."
           }
         },
         "security": [
@@ -108006,7 +107710,7 @@
         "x-source": "api_for_apps/src/presentation/profile.rs"
       },
       "post": {
-        "description": "Upload or replace the authenticated user's avatar image. Accepts multipart/form-data with field file up to 5 MiB (5,242,880 bytes) validated strictly by PNG, JPEG, or WebP magic bytes. Stores the object in the isolated FSM profile namespace using PROFILE_FSM_APP_KEY, persists avatar_reference in user_profile_details, immediately invalidates the cached avatar entry in Redis, and removes any previous FSM avatar object. Requires sid cookie and matching csrf cookie plus X-CSRF-Token header.",
+        "description": "Upload or replace the authenticated user's avatar image. Accepts multipart/form-data with field file up to 5 MiB (5,242,880 bytes) validated strictly by PNG, JPEG, or WebP magic bytes. Stores the object in isolated profile media storage, persists avatar_reference in the user profile, immediately invalidates the cached avatar entry, and removes any previous avatar object. Requires sid cookie and matching csrf cookie plus X-CSRF-Token header.",
         "operationId": "gateway_post__user_avatar_v1_",
         "parameters": [
           {
@@ -108118,7 +107822,7 @@
                 }
               }
             },
-            "description": "FSM avatar upload failed."
+            "description": "Profile media storage avatar upload failed."
           },
           "503": {
             "content": {
@@ -108128,7 +107832,7 @@
                 }
               }
             },
-            "description": "PROFILE_FSM_APP_KEY or profile database storage is unavailable."
+            "description": "Profile media storage or profile database storage is unavailable."
           }
         },
         "security": [
@@ -108153,7 +107857,7 @@
     },
     "/user/avatar/v1/{user_uuid_id}": {
       "get": {
-        "description": "Stream a user's shared avatar image bytes from Redis cache ({REDIS_NAMESPACE}avatar:{user_uuid_id}, TTL 3600s) with fail-open fallback to the isolated FSM profile namespace. Public read-only route so every Asodya app renders the same avatar. Supports optional query parameter v matching avatar_reference for immutable browser caching (Cache-Control: public, max-age=31536000, immutable; otherwise public, max-age=60, must-revalidate), conditional If-None-Match (HTTP 304), CORS/CORP headers (Access-Control-Allow-Origin, Vary: Origin, Access-Control-Expose-Headers: ETag, Cross-Origin-Resource-Policy: cross-origin), and HTTP 404 when no avatar is configured.",
+        "description": "Stream a user's shared avatar image bytes from cache (TTL 3600s) with fail-open fallback to isolated profile media storage. Public read-only route so every Asodya app renders the same avatar. Supports optional query parameter v matching avatar_reference for immutable browser caching (Cache-Control: public, max-age=31536000, immutable; otherwise public, max-age=60, must-revalidate), conditional If-None-Match (HTTP 304), CORS/CORP headers (Access-Control-Allow-Origin, Vary: Origin, Access-Control-Expose-Headers: ETag, Cross-Origin-Resource-Policy: cross-origin), and HTTP 404 when no avatar is configured.",
         "operationId": "gateway_get__user_avatar_v1__user_uuid_id_",
         "parameters": [
           {
@@ -108313,7 +108017,7 @@
                 }
               }
             },
-            "description": "FSM avatar download failed."
+            "description": "Profile media storage avatar download failed."
           },
           "503": {
             "content": {
@@ -108323,7 +108027,7 @@
                 }
               }
             },
-            "description": "PROFILE_FSM_APP_KEY or profile database storage is unavailable."
+            "description": "Profile media storage or profile database storage is unavailable."
           }
         },
         "security": [],
@@ -108789,7 +108493,7 @@
     },
     "/user/sync/v1/log-in": {
       "patch": {
-        "description": "Sign in through the gateway using email and password, or an authenticated provider access token supplied by the Auth flow. The response data is a short-lived opaque exchange artifact, not a session cookie or a user profile. Pass that artifact to the registered application exchange endpoint. The optional app identifies the initiating application and defaults to certifications. Built-in configured applications defaults include annotations, autodroid, certifications, cortex, asodya-domain, reports, tasks, supports, profile, admin, oryzelo, and parallax (overridable at runtime). Email and IP limits apply, with progressive delay for repeated attempts. Invalid credentials return 401. Installed apps (handoff mode): send the optional handoff_id, challenge and platform with app. handoff_id and challenge are base64url without padding of 32 bytes; challenge is base64url(SHA256(the 32 raw secret bytes)); the secret never leaves the device. platform must be listed in the effective configured native platforms setting. Built-in defaults are annotations: linux, macos, android, ios, ipados cortex: android, cli, linux, macos, ios and certifications: android, linux, macos, ios (including iPad); a runtime configured native platforms JSON value can override these defaults, so the built-in lists do not establish deployment availability. After the normal user check the gateway stores the handoff (one login per handoff_id, valid 5 minutes) with the browser IP and network and answers \"Login complete. Return to the app.\" with data {\"expires_at\": <unix seconds>} and no exchange artifact. Errors carry data.code: INVALID_HANDOFF (400), NATIVE_HANDOFF_DISABLED (403), HANDOFF_USED (409, handoff_id already used). Without handoff_id the response is unchanged. Installed-app cancellation returns HANDOFF_CANCELLED (409) instead of completing a cancelled login.",
+        "description": "Sign in through the gateway using email and password, or an authenticated provider access token supplied by the Auth flow. The response data is a short-lived opaque exchange artifact, not a session cookie or a user profile. Pass that artifact to the registered application exchange endpoint. The optional app identifies the initiating application and defaults to certifications. Registered applications include annotations, autodroid, certifications, cortex, asodya-domain, reports, tasks, supports, profile, admin, oryzelo, and parallax. Email and IP limits apply, with progressive delay for repeated attempts. Invalid credentials return 401. Installed apps (handoff mode): send the optional handoff_id, challenge and platform with app. handoff_id and challenge are base64url without padding of 32 bytes; challenge is base64url(SHA256(the 32 raw secret bytes)); the secret never leaves the device. platform must be a supported native client platform for that application. After the normal user check the gateway stores the handoff (one login per handoff_id, valid 5 minutes) with the browser IP and network and answers \"Login complete. Return to the app.\" with data {\"expires_at\": <unix seconds>} and no exchange artifact. Errors carry data.code: INVALID_HANDOFF (400), NATIVE_HANDOFF_DISABLED (403), HANDOFF_USED (409, handoff_id already used). Without handoff_id the response is unchanged. Installed-app cancellation returns HANDOFF_CANCELLED (409) instead of completing a cancelled login.",
         "operationId": "gateway_patch__user_sync_v1_log_in",
         "parameters": [],
         "requestBody": {
@@ -108862,7 +108566,7 @@
     },
     "/user/sync/v1/log-out": {
       "post": {
-        "description": "Revoke the current Redis-backed session and clear sid and csrf cookies. Session authentication and matching CSRF cookie/header are required for browser calls.",
+        "description": "Revoke the current session and clear sid and csrf cookies. Session authentication and matching CSRF cookie/header are required for browser calls.",
         "operationId": "gateway_post__user_sync_v1_log_out",
         "parameters": [
           {
@@ -108979,7 +108683,7 @@
     },
     "/user/sync/v1/oauth/start": {
       "post": {
-        "description": "Start backend-driven OAuth for the initiating application. Built-in configured applications defaults include annotations, autodroid, certifications, cortex, asodya-domain, reports, tasks, supports, profile, admin, oryzelo, and parallax (overridable at runtime). Supported configured providers include Google, GitHub, and Microsoft/Azure. Microsoft is normalized to Azure. The response contains authorization_url for browser navigation. The gateway stores a short-lived state and PKCE verifier. Navigate authorization_url unchanged. The app state is carried in the redirect_to callback query; Supabase owns its separate provider-facing state and appends the PKCE code to that preserved callback URL. Submit code and the app state from the callback query together. This operation does not establish a browser session. Installed apps may add handoff_id, challenge and platform (same rules as log-in); they are kept inside the stored OAuth state.",
+        "description": "Start backend-driven OAuth for the initiating application. Registered applications include annotations, autodroid, certifications, cortex, asodya-domain, reports, tasks, supports, profile, admin, oryzelo, and parallax. Supported configured providers include Google, GitHub, and Microsoft/Azure. Microsoft is normalized to Azure. The response contains authorization_url for browser navigation. The gateway stores a short-lived state and PKCE verifier. Navigate authorization_url unchanged. The app state is carried in the redirect_to callback query; The identity provider owns its separate provider-facing state and appends the PKCE code to that preserved callback URL. Submit code and the app state from the callback query together. This operation does not establish a browser session. Installed apps may add handoff_id, challenge and platform (same rules as log-in); they are kept inside the stored OAuth state.",
         "operationId": "gateway_post__user_sync_v1_oauth_start",
         "parameters": [],
         "requestBody": {
@@ -109150,7 +108854,7 @@
     },
     "/user/sync/v1/sign-up": {
       "post": {
-        "description": "Create an account through the configured identity provider. Send email, password, optional display_name, and the initiating app. Built-in configured applications defaults include annotations, autodroid, certifications, cortex, asodya-domain, reports, tasks, supports, profile, admin, oryzelo, and parallax (overridable at runtime). If the provider establishes a session immediately, data contains an exchange artifact. If email confirmation is required, the response is still 201 but data is null and the message explains the confirmation requirement. Use password sign-in after confirmation. Requests are limited by IP and email. Installed apps (handoff mode): send the optional handoff_id, challenge and platform with app. handoff_id and challenge are base64url without padding of 32 bytes; challenge is base64url(SHA256(the 32 raw secret bytes)); the secret never leaves the device. platform must be listed in the effective configured native platforms setting. Built-in defaults are annotations: linux, macos, android, ios, ipados cortex: android, cli, linux, macos, ios and certifications: android, linux, macos, ios (including iPad); a runtime configured native platforms JSON value can override these defaults, so the built-in lists do not establish deployment availability. When the provider returns a session immediately, the gateway stores the handoff (one login per handoff_id, valid 5 minutes) with the browser IP and network and answers \"Login complete. Return to the app.\" with data {\"expires_at\": <unix seconds>} and no exchange artifact. Errors carry data.code: INVALID_HANDOFF (400), NATIVE_HANDOFF_DISABLED (403), HANDOFF_USED (409, handoff_id already used). Without handoff_id the response is unchanged. When email confirmation is required no handoff is stored; the user confirms, then logs in again in the same browser with the same fields. Installed-app cancellation returns HANDOFF_CANCELLED (409) instead of completing a cancelled login.",
+        "description": "Create an account through the configured identity provider. Send email, password, optional display_name, and the initiating app. Registered applications include annotations, autodroid, certifications, cortex, asodya-domain, reports, tasks, supports, profile, admin, oryzelo, and parallax. If the provider establishes a session immediately, data contains an exchange artifact. If email confirmation is required, the response is still 201 but data is null and the message explains the confirmation requirement. Use password sign-in after confirmation. Requests are limited by IP and email. Installed apps (handoff mode): send the optional handoff_id, challenge and platform with app. handoff_id and challenge are base64url without padding of 32 bytes; challenge is base64url(SHA256(the 32 raw secret bytes)); the secret never leaves the device. platform must be a supported native client platform for that application. When the provider returns a session immediately, the gateway stores the handoff (one login per handoff_id, valid 5 minutes) with the browser IP and network and answers \"Login complete. Return to the app.\" with data {\"expires_at\": <unix seconds>} and no exchange artifact. Errors carry data.code: INVALID_HANDOFF (400), NATIVE_HANDOFF_DISABLED (403), HANDOFF_USED (409, handoff_id already used). Without handoff_id the response is unchanged. When email confirmation is required no handoff is stored; the user confirms, then logs in again in the same browser with the same fields. Installed-app cancellation returns HANDOFF_CANCELLED (409) instead of completing a cancelled login.",
         "operationId": "gateway_post__user_sync_v1_sign_up",
         "parameters": [],
         "requestBody": {
@@ -109268,14 +108972,14 @@
   "x-discovery-gaps": [
     {
       "gaps": [
-        "Upstream Hippocampus node/edge metadata fields vary by memory type and are passed through."
+        "Upstream memory graph node and edge metadata fields vary by memory type and are passed through."
       ],
       "method": "get",
       "path": "/apps/cortex/v1/memory-graph"
     },
     {
       "gaps": [
-        "Upstream Hippocampus node/edge metadata fields vary by memory type and are passed through."
+        "Upstream memory graph node and edge metadata fields vary by memory type and are passed through."
       ],
       "method": "get",
       "path": "/apps/cortex/v1/memory-graph/nodes/{node_id}"

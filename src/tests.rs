@@ -9055,6 +9055,16 @@ async fn tasks_gateway_proxy_auth_public_logs_and_openapi() {
         "/apps/tasks/v1/ready",
         "/apps/tasks/v1/version",
         "/apps/tasks/v1/public/tasks/share-abc-123",
+        "/apps/tasks/v1/downloads/android",
+        "/apps/tasks/v1/downloads/android/apk",
+        "/apps/tasks/v1/downloads/linux-x64",
+        "/apps/tasks/v1/downloads/linux-x64/tar.gz",
+        "/apps/tasks/v1/downloads/macos",
+        "/apps/tasks/v1/downloads/macos/installer",
+        "/apps/tasks/v1/downloads/macos/installer.dmg",
+        "/apps/tasks/v1/downloads/macos/development.zip",
+        "/apps/tasks/v1/downloads/ios",
+        "/apps/tasks/v1/downloads/ios/manual.ipa",
     ] {
         let (status, body) = call(
             s.clone(),
@@ -9067,6 +9077,27 @@ async fn tasks_gateway_proxy_auth_public_logs_and_openapi() {
         assert_eq!(status, StatusCode::OK, "expected 200 on {path}: {body}");
         assert!(body["data"]["x_uuid"].is_null(), "spoofed uuid on {path}");
         assert!(!body["data"]["has_auth"].as_bool().unwrap());
+    }
+
+    // Public HEAD checks on download binary routes succeed without auth.
+    for path in [
+        "/apps/tasks/v1/downloads/android/apk",
+        "/apps/tasks/v1/downloads/linux-x64/tar.gz",
+        "/apps/tasks/v1/downloads/macos/installer.dmg",
+        "/apps/tasks/v1/downloads/macos/development.zip",
+        "/apps/tasks/v1/downloads/ios/manual.ipa",
+    ] {
+        let req = Request::builder()
+            .method("HEAD")
+            .uri(path)
+            .header("x-uuid", "forged-uuid")
+            .extension(ConnectInfo(
+                "127.0.0.1:5000".parse::<std::net::SocketAddr>().unwrap(),
+            ))
+            .body(Body::empty())
+            .unwrap();
+        let resp = presentation::router(s.clone()).oneshot(req).await.unwrap();
+        assert_eq!(resp.status(), StatusCode::OK, "expected HEAD 200 on {path}");
     }
 
     // Protected routes require authenticated session and enforce CSRF on mutations.
@@ -9195,6 +9226,42 @@ async fn tasks_gateway_proxy_auth_public_logs_and_openapi() {
         .0,
         StatusCode::FORBIDDEN
     );
+    for (method, path) in [
+        ("GET", "/apps/tasks/v1/admin/downloads/android"),
+        ("POST", "/apps/tasks/v1/admin/downloads/macos"),
+        ("DELETE", "/apps/tasks/v1/admin/downloads/ios/rel-1"),
+    ] {
+        assert_eq!(
+            call(s.clone(), method, path, json!({}), &[]).await.0,
+            StatusCode::FORBIDDEN,
+            "anonymous caller must be rejected on {method} {path}"
+        );
+        assert_eq!(
+            call(
+                s.clone(),
+                method,
+                path,
+                json!({}),
+                &[("cookie", "sid=tasks-user-sid; csrf=tasks-csrf"), ("x-csrf-token", "tasks-csrf")]
+            )
+            .await
+            .0,
+            StatusCode::FORBIDDEN,
+            "non-admin caller must be rejected on {method} {path}"
+        );
+    }
+    assert_eq!(
+        call(
+            s.clone(),
+            "GET",
+            "/apps/tasks/v1/admin/downloads/android",
+            json!({}),
+            &[("cookie", "sid=tasks-admin-sid")]
+        )
+        .await
+        .0,
+        StatusCode::OK
+    );
 
     let req = Request::builder()
         .method("GET")
@@ -9231,12 +9298,31 @@ async fn tasks_gateway_proxy_auth_public_logs_and_openapi() {
         "/apps/tasks/v1/milestones/{milestone_id}/tasks",
         "/apps/tasks/v1/workspaces/{workspace_id}/views/{view_id}/execute",
         "/apps/tasks/v1/workspaces/{workspace_id}/webhooks",
+        "/apps/tasks/v1/downloads/android",
+        "/apps/tasks/v1/downloads/android/apk",
+        "/apps/tasks/v1/downloads/linux-x64",
+        "/apps/tasks/v1/downloads/linux-x64/tar.gz",
+        "/apps/tasks/v1/downloads/macos",
+        "/apps/tasks/v1/downloads/macos/installer",
+        "/apps/tasks/v1/downloads/macos/installer.dmg",
+        "/apps/tasks/v1/downloads/macos/development.zip",
+        "/apps/tasks/v1/downloads/ios",
+        "/apps/tasks/v1/downloads/ios/manual.ipa",
+        "/apps/tasks/v1/admin/downloads/{platform}",
     ] {
         assert!(
             spec["paths"][path].is_object(),
             "missing tasks openapi path {path}"
         );
     }
+    assert_eq!(
+        spec["paths"]["/apps/tasks/v1/downloads/linux-x64"]["get"]["security"],
+        json!([])
+    );
+    assert_eq!(
+        spec["paths"]["/apps/tasks/v1/admin/downloads/{platform}"]["get"]["x-access-level"],
+        "administrator"
+    );
     assert_eq!(
         spec["components"]["schemas"]["TasksVersionData"]["properties"]["app_id"]["const"],
         "tasks"

@@ -8337,6 +8337,14 @@ async fn dynamic_cortex_release_routes_and_backend_proxied_apple_downloads() {
         "/apps/cortex/v1/downloads/macos",
         "/apps/cortex/v1/downloads/macos/development.zip",
         "/apps/cortex/v1/downloads/cli/linux-arm64/tar.gz",
+        "/apps/parallax/v1/downloads/linux-amd64",
+        "/apps/parallax/v1/downloads/linux-amd64/deb",
+        "/apps/parallax/v1/downloads/macos-arm64",
+        "/apps/parallax/v1/downloads/macos-arm64/tar.gz",
+        "/apps/parallax/v1/downloads/macos-x64",
+        "/apps/parallax/v1/downloads/macos-x64/tar.gz",
+        "/apps/parallax/v1/downloads/quest",
+        "/apps/parallax/v1/downloads/quest/apk",
     ] {
         assert!(presentation::release_downloads::route(path));
         let request = Request::builder()
@@ -8364,7 +8372,12 @@ async fn dynamic_cortex_release_routes_and_backend_proxied_apple_downloads() {
             .unwrap();
         let response = app.clone().oneshot(request).await.unwrap();
         assert_eq!(response.status(), 405);
-        let catalog = path.ends_with("/macos") || path.ends_with("/linux-x64");
+        let catalog = path.ends_with("/macos")
+            || path.ends_with("/linux-x64")
+            || path.ends_with("/linux-amd64")
+            || path.ends_with("/macos-arm64")
+            || path.ends_with("/macos-x64")
+            || path.ends_with("/quest");
         assert_eq!(
             response.headers()["allow"],
             if catalog { "GET" } else { "GET, HEAD" }
@@ -13508,6 +13521,11 @@ async fn public_openapi_and_assets_sanitize_internal_details() {
         "ipv4 /24",
         "ipv6 /64",
         "hippocampus",
+        "rule 28",
+        "option 2 json envelope",
+        "access_level == 1",
+        "access_level!=1",
+        "(access_level 1)",
     ];
     let banned_vendors = [
         "supabase",
@@ -13583,4 +13601,157 @@ async fn public_openapi_and_assets_sanitize_internal_details() {
             );
         }
     }
+}
+
+#[tokio::test]
+async fn support_ticket_pg_column_type_and_end_to_end_lifecycle() {
+    // Verify PG SQL cast resolver uses uuid for defaultdb_support_ticket.id
+    // and integer for defaultdb_user.id even before schema metadata loads.
+    let empty = json!({});
+    assert_eq!(
+        dal::local::database::resolve_pg_column_type(&empty, "defaultdb_support_ticket", "id")
+            .unwrap(),
+        "uuid"
+    );
+    assert_eq!(
+        dal::local::database::resolve_pg_column_type(&empty, "defaultdb_user", "id").unwrap(),
+        "integer"
+    );
+    assert_eq!(
+        dal::local::database::resolve_pg_column_type(&empty, "defaultdb_support_ticket", "status")
+            .unwrap(),
+        "text"
+    );
+    let pg_cols = json!({"id": "uuid", "status": "character varying"});
+    assert_eq!(
+        dal::local::database::resolve_pg_column_type(&pg_cols, "defaultdb_support_ticket", "id")
+            .unwrap(),
+        "uuid"
+    );
+    assert_eq!(
+        dal::local::database::resolve_pg_column_type(
+            &pg_cols,
+            "defaultdb_support_ticket",
+            "status"
+        )
+        .unwrap(),
+        "character varying"
+    );
+    assert!(
+        dal::local::database::resolve_pg_column_type(
+            &json!({"id": "uuid; DROP TABLE users"}),
+            "defaultdb_support_ticket",
+            "id"
+        )
+        .is_err()
+    );
+
+    // End-to-end support ticket lifecycle across owner + admin operations.
+    let s = state().await;
+    seed_support_apps_and_sessions(&s).await;
+
+    let owner_headers = [
+        ("content-type", "application/json"),
+        ("cookie", "sid=owner-sid; csrf=csrf-owner"),
+        ("x-csrf-token", "csrf-owner"),
+    ];
+    let admin_headers = [
+        ("content-type", "application/json"),
+        ("cookie", "sid=admin-sid; csrf=csrf-admin"),
+        ("x-csrf-token", "csrf-admin"),
+    ];
+
+    // Malformed ticket ID cleanly returns 404 instead of a 400 SQL cast error.
+    let (st, _) = call(
+        s.clone(),
+        "GET",
+        "/apps/support/v1/tickets/not-a-uuid",
+        json!({}),
+        &owner_headers,
+    )
+    .await;
+    assert_eq!(st, StatusCode::NOT_FOUND);
+
+    // 1. Create ticket
+    let (st, created) = call(
+        s.clone(),
+        "POST",
+        "/apps/support/v1/tickets",
+        json!({"source_app": "reports", "subject": "UUID lifecycle", "body": "Initial report"}),
+        &owner_headers,
+    )
+    .await;
+    assert_eq!(st, StatusCode::CREATED);
+    let ticket_id = created["data"]["id"].as_str().unwrap().to_owned();
+    assert!(uuid::Uuid::parse_str(&ticket_id).is_ok());
+
+    // 2. Get ticket
+    let (st, fetched) = call(
+        s.clone(),
+        "GET",
+        &format!("/apps/support/v1/tickets/{ticket_id}"),
+        json!({}),
+        &owner_headers,
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(fetched["data"]["id"], ticket_id);
+
+    // 3. Post message
+    let (st, _) = call(
+        s.clone(),
+        "POST",
+        &format!("/apps/support/v1/tickets/{ticket_id}/messages"),
+        json!({"body": "Follow up details"}),
+        &owner_headers,
+    )
+    .await;
+    assert_eq!(st, StatusCode::CREATED);
+
+    // 4. Patch status
+    let (st, status_res) = call(
+        s.clone(),
+        "PATCH",
+        &format!("/apps/support/v1/tickets/{ticket_id}/status"),
+        json!({"status": "pending"}),
+        &admin_headers,
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(status_res["data"]["status"], "pending");
+
+    // 5. Patch metadata
+    let (st, meta_res) = call(
+        s.clone(),
+        "PATCH",
+        &format!("/apps/support/v1/tickets/{ticket_id}"),
+        json!({"priority": "high"}),
+        &admin_headers,
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(meta_res["data"]["priority"], "high");
+
+    // 6. Post internal note
+    let (st, note_res) = call(
+        s.clone(),
+        "POST",
+        &format!("/apps/support/v1/tickets/{ticket_id}/internal-notes"),
+        json!({"body": "Investigating UUID cast"}),
+        &admin_headers,
+    )
+    .await;
+    assert_eq!(st, StatusCode::CREATED);
+    assert_eq!(note_res["data"]["body"], "Investigating UUID cast");
+
+    // 7. Mark read
+    let (st, _) = call(
+        s.clone(),
+        "PATCH",
+        &format!("/apps/support/v1/tickets/{ticket_id}/read"),
+        json!({}),
+        &owner_headers,
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
 }

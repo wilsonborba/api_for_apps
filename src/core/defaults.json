@@ -349,12 +349,27 @@
         "/health",
         "/ready",
         "/version",
-        "/public/tasks/*"
+        "/public/tasks/*",
+        "/downloads/android",
+        "/downloads/android/apk",
+        "/downloads/linux-x64",
+        "/downloads/linux-x64/tar.gz",
+        "/downloads/macos",
+        "/downloads/macos/installer",
+        "/downloads/macos/installer.dmg",
+        "/downloads/macos/development.zip",
+        "/downloads/ios",
+        "/downloads/ios/manual.ipa"
       ],
       "HEAD": [
         "/health",
         "/ready",
-        "/version"
+        "/version",
+        "/downloads/android/apk",
+        "/downloads/linux-x64/tar.gz",
+        "/downloads/macos/installer.dmg",
+        "/downloads/macos/development.zip",
+        "/downloads/ios/manual.ipa"
       ],
       "OPTIONS": [
         "/*"

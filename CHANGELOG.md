@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.17.1] - 2026-12-27
+
+### Security
+
+- Sanitize public OpenAPI, contract JSON assets, `defaults.json`, and documentation to remove internal environment variables, proxy headers, network matching thresholds, backend vendor names, and private LAN IPs (`AS3.SECURITY.OPENAPI.01`)
+
 ## [1.17.0] - 2026-12-27
 
 ### Features

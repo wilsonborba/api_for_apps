@@ -13464,3 +13464,123 @@ fn domain_and_annotations_openapi_contracts_match_rule_28_and_rule_29() {
         );
     }
 }
+
+#[tokio::test]
+async fn public_openapi_and_assets_sanitize_internal_details() {
+    fn collect_prose_strings(value: &Value, parent_key: &str, out: &mut Vec<String>) {
+        match value {
+            Value::Object(map) => {
+                for (k, v) in map {
+                    collect_prose_strings(v, k, out);
+                }
+            }
+            Value::Array(items) => {
+                for item in items {
+                    collect_prose_strings(item, parent_key, out);
+                }
+            }
+            Value::String(s) => {
+                if !parent_key.is_empty() && parent_key != "required" {
+                    out.push(s.clone());
+                }
+            }
+            _ => {}
+        }
+    }
+
+    let banned_env_and_proxy = [
+        "exchange_allowed_apps",
+        "app_exchange_origins",
+        "native_app_platforms",
+        "native_handoff_enabled",
+        "profile_fsm_app_key",
+        "support_fsm_app_key",
+        "reports_service_api_key",
+        "reports_api_keys",
+        "redis_namespace",
+        "handoff_valid_seconds",
+        "handoff_record_ttl_seconds",
+        "fernet_key_secret",
+        "cf-connecting-ip",
+        "cf-ipcity",
+        "cf-ipcountry",
+        "loopback tunnel",
+        "ipv4 /24",
+        "ipv6 /64",
+        "hippocampus",
+    ];
+    let banned_vendors = [
+        "supabase",
+        "postgresql",
+        "postgres",
+        "redis",
+        "couchdb",
+        "hippocampus",
+    ];
+    let banned_lan = [
+        "192.168.",
+        "100.93.",
+        "172.20.",
+        "172.17.",
+        "/home/main-server",
+    ];
+    let fsm_re = regex::Regex::new(r"(?i)\bfsm\b").unwrap();
+
+    let openapi_raw = include_str!("presentation/assets/openapi.json");
+    let descriptions_raw = include_str!("presentation/assets/descriptions.json");
+    let contracts_raw = include_str!("presentation/assets/gateway_contracts.json");
+    let defaults_raw = include_str!("core/defaults.json");
+
+    let s = state().await;
+    let (status, live_spec) = call(s, "GET", "/openapi.json", json!({}), &[]).await;
+    assert_eq!(status, 200);
+    let live_raw = serde_json::to_string(&live_spec).unwrap();
+
+    for (label, raw) in [
+        ("openapi.json", openapi_raw),
+        ("descriptions.json", descriptions_raw),
+        ("gateway_contracts.json", contracts_raw),
+        ("defaults.json", defaults_raw),
+        ("GET /openapi.json", live_raw.as_str()),
+    ] {
+        let lower = raw.to_lowercase();
+        for pat in banned_lan {
+            assert!(
+                !lower.contains(pat),
+                "{label} must not contain private LAN/path literal '{pat}'"
+            );
+        }
+    }
+
+    for (label, raw) in [
+        ("openapi.json", openapi_raw),
+        ("descriptions.json", descriptions_raw),
+        ("gateway_contracts.json", contracts_raw),
+        ("GET /openapi.json", live_raw.as_str()),
+    ] {
+        let lower = raw.to_lowercase();
+        for pat in banned_env_and_proxy {
+            assert!(
+                !lower.contains(pat),
+                "{label} must not expose internal token '{pat}'"
+            );
+        }
+
+        let parsed: Value = serde_json::from_str(raw).unwrap();
+        let mut strings = Vec::new();
+        collect_prose_strings(&parsed, "", &mut strings);
+        for text in strings {
+            let text_lower = text.to_lowercase();
+            for vendor in banned_vendors {
+                assert!(
+                    !text_lower.contains(vendor),
+                    "{label} prose must not expose vendor '{vendor}': {text}"
+                );
+            }
+            assert!(
+                !fsm_re.is_match(&text),
+                "{label} prose must not expose 'FSM': {text}"
+            );
+        }
+    }
+}

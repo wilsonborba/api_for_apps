@@ -7,7 +7,7 @@
           "gateway"
         ],
         "summary": "Ingest frontend client error reports",
-        "description": "Compatibility route for deployed reporters. New errors are validated and stored in appdb.defaultdb_client_error, never CouchDB. New clients must use /apps/api/v1/telemetry/errors. The gateway derives identity. Read operations are administrator-only. The same 65536-byte and 120-request-per-minute limits apply.",
+        "description": "Compatibility route for deployed reporters. New errors are validated and stored in primary telemetry storage. New clients must use /apps/api/v1/telemetry/errors. The gateway derives identity. Read operations are administrator-only. The same 65536-byte and 120-request-per-minute limits apply.",
         "parameters": [],
         "responses": {
           "202": {
@@ -112,7 +112,7 @@
           "gateway"
         ],
         "summary": "Query recent client errors (Admin only)",
-        "description": "Compatibility route for deployed reporters. New errors are validated and stored in appdb.defaultdb_client_error, never CouchDB. New clients must use /apps/api/v1/telemetry/errors. The gateway derives identity. Read operations are administrator-only. The same 65536-byte and 120-request-per-minute limits apply.",
+        "description": "Compatibility route for deployed reporters. New errors are validated and stored in primary telemetry storage. New clients must use /apps/api/v1/telemetry/errors. The gateway derives identity. Read operations are administrator-only. The same 65536-byte and 120-request-per-minute limits apply.",
         "parameters": [
           {
             "name": "limit",
@@ -195,7 +195,7 @@
           "gateway"
         ],
         "summary": "Ingest frontend client error reports",
-        "description": "Compatibility route for deployed reporters. New errors are validated and stored in appdb.defaultdb_client_error, never CouchDB. New clients must use /apps/api/v1/telemetry/errors. The gateway derives identity. Read operations are administrator-only. The same 65536-byte and 120-request-per-minute limits apply.",
+        "description": "Compatibility route for deployed reporters. New errors are validated and stored in primary telemetry storage. New clients must use /apps/api/v1/telemetry/errors. The gateway derives identity. Read operations are administrator-only. The same 65536-byte and 120-request-per-minute limits apply.",
         "parameters": [],
         "responses": {
           "202": {
@@ -549,7 +549,7 @@
           "gateway"
         ],
         "summary": "Upload a support ticket attachment",
-        "description": "Upload a support ticket attachment. This operation belongs to gateway. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nUploads a file to FSM's media storage and returns its reference. Pass the returned attachment_reference when creating a ticket or posting a message; this endpoint never touches a ticket itself.",
+        "description": "Upload a support ticket attachment. This operation belongs to gateway. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nUploads a file to isolated media storage and returns its reference. Pass the returned attachment_reference when creating a ticket or posting a message; this endpoint never touches a ticket itself.",
         "parameters": [
           {
             "name": "X-CSRF-Token",
@@ -619,7 +619,7 @@
           "gateway"
         ],
         "summary": "Download a support ticket attachment",
-        "description": "Download a support ticket attachment. This operation belongs to gateway. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie.\n\nStreams attachment bytes from isolated FSM support storage using SUPPORT_FSM_APP_KEY. The caller must own a support ticket whose messages reference attachment_ref or hold administrator access (access_level 1). Active media types are downgraded to application/octet-stream, Content-Disposition is forced to attachment, and X-Content-Type-Options is set to nosniff. Error responses use the Rule 28 Option 2 envelope.",
+        "description": "Download a support ticket attachment. This operation belongs to gateway. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie.\n\nStreams attachment bytes from isolated support media storage. The caller must own a support ticket whose messages reference attachment_ref or hold administrator access (access_level 1). Active media types are downgraded to application/octet-stream, Content-Disposition is forced to attachment, and X-Content-Type-Options is set to nosniff. Error responses use the Rule 28 Option 2 envelope.",
         "parameters": [
           {
             "name": "attachment_ref",
@@ -634,7 +634,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Attachment bytes streamed from isolated FSM support storage.",
+            "description": "Attachment bytes streamed from isolated support media storage.",
             "headers": {
               "Content-Type": {
                 "description": "Sanitized media type; active scriptable types are served as application/octet-stream.",
@@ -1064,7 +1064,7 @@
           "gateway"
         ],
         "summary": "Add an administrator internal note to a support ticket",
-        "description": "Add an administrator internal note to a support ticket. This operation belongs to gateway. Send requests through the Asodya gateway at the path shown here. Administrator session access (access_level 1) is required, with the csrf cookie and matching X-CSRF-Token header.\n\nAppends a private staff note to the CouchDB support_tickets document internal_notes array and returns a Rule 28 Option 2 envelope. Internal notes are returned only to administrators on GET /apps/support/v1/tickets/{ticket_id} and are strictly stripped from non-admin reads.",
+        "description": "Add an administrator internal note to a support ticket. This operation belongs to gateway. Send requests through the Asodya gateway at the path shown here. Administrator session access (access_level 1) is required, with the csrf cookie and matching X-CSRF-Token header.\n\nAppends a private staff note to the support ticket internal notes and returns a Rule 28 Option 2 envelope. Internal notes are returned only to administrators on GET /apps/support/v1/tickets/{ticket_id} and are strictly stripped from non-admin reads.",
         "parameters": [
           {
             "name": "ticket_id",
@@ -1812,7 +1812,7 @@
           "gateway"
         ],
         "summary": "Log out user",
-        "description": "Revoke the current Redis-backed session and clear sid and csrf cookies. Session authentication and matching CSRF cookie/header are required for browser calls.",
+        "description": "Revoke the current session and clear sid and csrf cookies. Session authentication and matching CSRF cookie/header are required for browser calls.",
         "parameters": [
           {
             "name": "X-CSRF-Token",
@@ -2100,7 +2100,7 @@
           "gateway"
         ],
         "summary": "Sign Up User",
-        "description": "Sign Up User. This operation belongs to gateway. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nThis endpoint creates a Supabase account and returns a short-lived app exchange artifact when a session exists.",
+        "description": "Sign Up User. This operation belongs to gateway. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nThis endpoint creates a user account through the identity provider and returns a short-lived app exchange artifact when a session exists.",
         "parameters": [],
         "responses": {
           "201": {
@@ -9579,7 +9579,7 @@
     },
     "/user/avatar/v1/": {
       "delete": {
-        "description": "Remove the authenticated user's avatar. Deletes the stored FSM object from the isolated profile namespace using PROFILE_FSM_APP_KEY, clears avatar_reference in user_profile_details, and immediately invalidates the cached avatar entry in Redis. Idempotent when no avatar is set. Requires sid cookie and matching csrf cookie plus X-CSRF-Token header.",
+        "description": "Remove the authenticated user's avatar. Deletes the stored avatar object from isolated profile media storage, clears avatar_reference in the user profile, and immediately invalidates the cached avatar entry. Idempotent when no avatar is set. Requires sid cookie and matching csrf cookie plus X-CSRF-Token header.",
         "operationId": "gateway_delete__user_avatar_v1_",
         "parameters": [
           {
@@ -9641,7 +9641,7 @@
                 }
               }
             },
-            "description": "FSM avatar deletion failed."
+            "description": "Profile media storage avatar deletion failed."
           },
           "503": {
             "content": {
@@ -9651,7 +9651,7 @@
                 }
               }
             },
-            "description": "PROFILE_FSM_APP_KEY or profile database storage is unavailable."
+            "description": "Profile media storage or profile database storage is unavailable."
           }
         },
         "security": [
@@ -9674,7 +9674,7 @@
         "x-source": "api_for_apps/src/presentation/profile.rs"
       },
       "post": {
-        "description": "Upload or replace the authenticated user's avatar image. Accepts multipart/form-data with field file up to 5 MiB (5,242,880 bytes) validated strictly by PNG, JPEG, or WebP magic bytes. Stores the object in the isolated FSM profile namespace using PROFILE_FSM_APP_KEY, persists avatar_reference in user_profile_details, immediately invalidates the cached avatar entry in Redis, and removes any previous FSM avatar object. Requires sid cookie and matching csrf cookie plus X-CSRF-Token header.",
+        "description": "Upload or replace the authenticated user's avatar image. Accepts multipart/form-data with field file up to 5 MiB (5,242,880 bytes) validated strictly by PNG, JPEG, or WebP magic bytes. Stores the object in isolated profile media storage, persists avatar_reference in the user profile, immediately invalidates the cached avatar entry, and removes any previous avatar object. Requires sid cookie and matching csrf cookie plus X-CSRF-Token header.",
         "operationId": "gateway_post__user_avatar_v1_",
         "parameters": [
           {
@@ -9786,7 +9786,7 @@
                 }
               }
             },
-            "description": "FSM avatar upload failed."
+            "description": "Profile media storage avatar upload failed."
           },
           "503": {
             "content": {
@@ -9796,7 +9796,7 @@
                 }
               }
             },
-            "description": "PROFILE_FSM_APP_KEY or profile database storage is unavailable."
+            "description": "Profile media storage or profile database storage is unavailable."
           }
         },
         "security": [
@@ -9821,7 +9821,7 @@
     },
     "/user/avatar/v1/{user_uuid_id}": {
       "get": {
-        "description": "Stream a user's shared avatar image bytes from Redis cache ({REDIS_NAMESPACE}avatar:{user_uuid_id}, TTL 3600s) with fail-open fallback to the isolated FSM profile namespace. Public read-only route so every Asodya app renders the same avatar. Supports optional query parameter v matching avatar_reference for immutable browser caching (Cache-Control: public, max-age=31536000, immutable; otherwise public, max-age=60, must-revalidate), conditional If-None-Match (HTTP 304), CORS/CORP headers (Access-Control-Allow-Origin, Vary: Origin, Access-Control-Expose-Headers: ETag, Cross-Origin-Resource-Policy: cross-origin), and HTTP 404 when no avatar is configured.",
+        "description": "Stream a user's shared avatar image bytes from cache (TTL 3600s) with fail-open fallback to isolated profile media storage. Public read-only route so every Asodya app renders the same avatar. Supports optional query parameter v matching avatar_reference for immutable browser caching (Cache-Control: public, max-age=31536000, immutable; otherwise public, max-age=60, must-revalidate), conditional If-None-Match (HTTP 304), CORS/CORP headers (Access-Control-Allow-Origin, Vary: Origin, Access-Control-Expose-Headers: ETag, Cross-Origin-Resource-Policy: cross-origin), and HTTP 404 when no avatar is configured.",
         "operationId": "gateway_get__user_avatar_v1__user_uuid_id_",
         "parameters": [
           {
@@ -9981,7 +9981,7 @@
                 }
               }
             },
-            "description": "FSM avatar download failed."
+            "description": "Profile media storage avatar download failed."
           },
           "503": {
             "content": {
@@ -9991,7 +9991,7 @@
                 }
               }
             },
-            "description": "PROFILE_FSM_APP_KEY or profile database storage is unavailable."
+            "description": "Profile media storage or profile database storage is unavailable."
           }
         },
         "security": [],
@@ -10962,7 +10962,7 @@
             }
           ],
           "default": null,
-          "description": "The calling application. Replaces `app`. Default allowed values: annotations, autodroid, certifications, cortex, asodya-domain, reports, tasks, supports, profile, admin, oryzelo, parallax (overridable via EXCHANGE_ALLOWED_APPS)."
+          "description": "The calling application. Replaces `app`. Registered values: annotations, autodroid, certifications, cortex, asodya-domain, reports, tasks, supports, profile, admin, oryzelo, parallax."
         },
         "app": {
           "anyOf": [
@@ -11059,7 +11059,7 @@
         },
         "app_id": {
           "type": "string",
-          "description": "The calling application. Replaces `app`. Default allowed values: annotations, autodroid, certifications, cortex, asodya-domain, reports, tasks, supports, profile, admin, oryzelo, parallax (overridable via EXCHANGE_ALLOWED_APPS)."
+          "description": "The calling application. Replaces `app`. Registered values: annotations, autodroid, certifications, cortex, asodya-domain, reports, tasks, supports, profile, admin, oryzelo, parallax."
         },
         "app": {
           "type": "string",
@@ -11518,118 +11518,6 @@
         "error_title",
         "error_message",
         "server_timestamp"
-      ]
-    },
-    "DatabaseUserModel": {
-      "type": "object",
-      "properties": {
-        "id": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "uuid_id": {
-          "type": "string"
-        },
-        "username": {
-          "type": "string"
-        },
-        "first_name": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "last_name": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "email": {
-          "type": "string"
-        },
-        "password": {
-          "type": "string"
-        },
-        "access_level": {
-          "type": "integer",
-          "default": 1
-        },
-        "is_active": {
-          "type": "boolean",
-          "default": true
-        },
-        "last_login": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "date_joined": {
-          "type": "string"
-        },
-        "phone_number": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "supabase_user_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "exp": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        }
-      },
-      "required": [
-        "uuid_id",
-        "username",
-        "email",
-        "password",
-        "date_joined"
       ]
     },
     "SupportTicketIndexModel": {
@@ -12977,12 +12865,12 @@
               "type": "null"
             }
           ],
-          "description": "Optional conversation id to tag and persist turn history in Hippocampus",
+          "description": "Optional conversation id to tag and persist turn history in memory storage",
           "default": null
         },
         "temporary": {
           "type": "boolean",
-          "description": "When true (e.g. incognito mode), do not persist conversation turn to Hippocampus",
+          "description": "When true (e.g. incognito mode), do not persist conversation turn to memory storage",
           "default": false
         },
         "tenant_id": {
@@ -13868,7 +13756,7 @@
               "type": "null"
             }
           ],
-          "description": "Optional conversation id to tag and persist turn history in Hippocampus",
+          "description": "Optional conversation id to tag and persist turn history in memory storage",
           "default": null
         },
         "auto_retrieval": {
@@ -16876,109 +16764,6 @@
         "stale"
       ]
     },
-    "Settings": {
-      "type": "object",
-      "properties": {
-        "server_host": {
-          "type": "string"
-        },
-        "server_port": {},
-        "environment": {
-          "type": "string"
-        },
-        "database_url": {
-          "type": "string",
-          "description": "PostgreSQL `asodya_reports` in production (`postgres://...`), SQLite in tests (`sqlite:...`)."
-        },
-        "couchdb_url": {
-          "type": "string"
-        },
-        "couchdb_database": {
-          "type": "string"
-        },
-        "couchdb_user": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "couchdb_password": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "redis_url": {
-          "type": "string"
-        },
-        "redis_namespace": {
-          "type": "string"
-        },
-        "service_api_key": {
-          "type": "string",
-          "description": "Key of local operator tools (`x-reports-service-key`), env REPORTS_SERVICE_API_KEY."
-        },
-        "api_keys": {
-          "type": "object",
-          "additionalProperties": true,
-          "description": "Named app keys, env REPORTS_API_KEYS (JSON object: app name to key)."
-        },
-        "result_ttl_secs": {
-          "type": "integer"
-        },
-        "gate_ttl_secs": {
-          "type": "integer"
-        },
-        "max_scan_rows": {
-          "type": "integer"
-        },
-        "row_cache_rows": {
-          "type": "integer"
-        },
-        "domain_api_url": {
-          "type": "string",
-          "description": "domain_api itself (server to server)."
-        },
-        "domain_public_url": {
-          "type": "string",
-          "description": "domain_api through the gateway (browser image links)."
-        },
-        "domain_cache_ttl_secs": {
-          "type": "integer"
-        },
-        "domain_timeout_ms": {
-          "type": "integer"
-        }
-      },
-      "required": [
-        "server_host",
-        "server_port",
-        "environment",
-        "database_url",
-        "couchdb_url",
-        "couchdb_database",
-        "redis_url",
-        "redis_namespace",
-        "service_api_key",
-        "api_keys",
-        "result_ttl_secs",
-        "gate_ttl_secs",
-        "max_scan_rows",
-        "row_cache_rows",
-        "domain_api_url",
-        "domain_public_url",
-        "domain_cache_ttl_secs",
-        "domain_timeout_ms"
-      ]
-    },
     "ProjectRecord": {
       "type": "object",
       "properties": {
@@ -17196,10 +16981,6 @@
         "project",
         "is_project_admin"
       ]
-    },
-    "RedisCache": {
-      "type": "object",
-      "properties": {}
     },
     "MemoryCache": {
       "type": "object",
@@ -17718,7 +17499,7 @@
       "type": "object",
       "properties": {
         "offline": {
-          "description": "When true, every call fails like an unreachable CouchDB."
+          "description": "When true, every call fails like an unreachable document store."
         }
       },
       "required": [
@@ -17802,32 +17583,11 @@
         "command"
       ]
     },
-    "AppState": {
-      "type": "object",
-      "properties": {
-        "stores": {
-          "$ref": "#/components/schemas/Stores"
-        },
-        "datasets": {},
-        "keys": {
-          "$ref": "#/components/schemas/ServiceKeyRing"
-        },
-        "settings": {
-          "$ref": "#/components/schemas/Settings"
-        }
-      },
-      "required": [
-        "stores",
-        "datasets",
-        "keys",
-        "settings"
-      ]
-    },
     "HealthResponse": {
       "type": "object",
       "properties": {
         "status": {
-          "description": "ok, degraded (Redis down: no cache) or down (PostgreSQL or CouchDB down)"
+          "description": "ok, degraded (cache unavailable) or down (persistent storage unavailable)"
         },
         "version": {},
         "postgres": {

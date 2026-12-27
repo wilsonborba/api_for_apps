@@ -7,7 +7,7 @@ The public API is `https://api.asodya.com`. Public English documentation uses Sc
 ## Requirements
 
 - Rust stable and Cargo.
-- PostgreSQL, Redis or Valkey, CouchDB, and configured Supabase/FSM services.
+- Primary database, cache, document store, and configured identity/media storage services.
 - Python 3 for the build-time source documentation extractor and isolated test scripts. The API process runs entirely in Rust.
 
 Keep private connection values and credentials in the canonical `.env`. Start from `.env.example`. Non-secret defaults and application registration live in `src/core/defaults.json` and `src/core/apps.json`.
@@ -37,17 +37,17 @@ scripts/app_dev_run.sh
 ## Architecture
 
 - `src/core`: configuration and logging.
-- `src/dal`: PostgreSQL/SQLite, Redis MessagePack, and CouchDB adapters.
+- `src/dal`: database, cache, and document store adapters.
 - `src/domain`: authentication, support, proxying, and central source discovery.
 - `src/presentation`: request handlers, validation, Scalar, and documentation assets.
 - `src/main.rs`: startup, listener, operational commands, and shutdown.
 
-The gateway forwards `/apps/{app}/v1/{path}` to each registered backend. It validates sessions and permissions before adding internal identity headers. Authentication uses Supabase through the gateway, single-use Fernet exchange artifacts, and Redis-backed `sid`/`csrf` sessions. Installed apps use the same routes: the browser login stores a one-use handoff, and the app finishes it with one `POST /apps/api/v1/exchange` carrying `handoff_id` and `secret` (no polling, no new route). Add `cancel:true` to cancel a pending login with the same device secret, even before browser completion. Cancelled logins answer `HANDOFF_CANCELLED`; a late browser login cannot complete them. The browser can check once on focus with `status:true`, `app`, `handoff_id`, and `challenge` to show cancellation. Finish and retry return optional `data.location` from trusted Cloudflare browser-login location headers, with city and/or ISO country code. Clients show a localized country name when available, otherwise the code. The success message uses `Logged in from <city, country>` or `Logged in` when absent. Their sessions renew a 30 day idle limit on each use and end after 90 days. `NATIVE_HANDOFF_ENABLED=false` turns this path off. The central API documentation lists the fields and answers.
+The gateway forwards `/apps/{app}/v1/{path}` to each registered backend. It validates sessions and permissions before adding internal identity headers. Authentication uses the configured identity provider through the gateway, single-use exchange artifacts, and session cache `sid`/`csrf` sessions. Installed apps use the same routes: the browser login stores a one-use handoff, and the app finishes it with one `POST /apps/api/v1/exchange` carrying `handoff_id` and `secret` (no polling, no new route). Add `cancel:true` to cancel a pending login with the same device secret, even before browser completion. Cancelled logins answer `HANDOFF_CANCELLED`; a late browser login cannot complete them. The browser can check once on focus with `status:true`, `app`, `handoff_id`, and `challenge` to show cancellation. Finish and retry return optional `data.location` from trusted gateway browser-login location headers, with city and/or ISO country code. Clients show a localized country name when available, otherwise the code. The success message uses `Logged in from <city, country>` or `Logged in` when absent. Their sessions renew a 30 day idle limit on each use and end after 90 days. Installed-app handoff can be toggled off in server configuration. The central API documentation lists the fields and answers.
 
 Backends receive `x-display-name` when an authenticated account has a first or last name. The gateway reads the current account record, joins nonblank stored first and last names with one space, and percent-encodes the UTF-8 bytes. Decode once with a UTF-8 percent decoder, not a form decoder. For example, `Jos%C3%A9%20Silva` decodes to `José Silva`. The header is omitted when no name exists or no account identity is attached. Client-sent copies are always removed, including on public routes. This adds no route or user setting.
 
 
-PostgreSQL stores identity, the ticket index, logs and frontend telemetry. CouchDB stores support threads. SQLite is limited to isolated test fixtures.
+The primary database stores identity, the ticket index, logs and frontend telemetry. The document store keeps support threads. Local SQLite fixtures are limited to isolated tests.
 
 ## Central documentation
 
@@ -100,15 +100,15 @@ session from another application grants no publishing/private-read access.
 
 Temporary multipart uploads stream through the gateway with a bounded byte count;
 JSON bodies are limited to 2 MiB. Client identity headers supplied by a browser are
-removed. Client IP comes from the socket, except that a loopback reverse proxy may
-supply a validated `CF-Connecting-IP`. Annotations receives the resulting IP for
-its aggregate temporary upload quota. No downstream service credential or LAN
+removed. Client IP comes from the socket, except when a trusted reverse proxy
+supplies a validated forwarded client IP header. Annotations receives the resulting
+IP for its aggregate temporary upload quota. No downstream service credential or LAN
 authentication system was introduced. Central source discovery includes the
 Annotations Rust `lib/presentation` routes and namespaced request contracts. The
 Annotations public browser origin (`https://annotations.asodya.com`) and loopback
-defaults (`http://localhost:8112`, `http://127.0.0.1:8112`) are registered in
-`APP_EXCHANGE_ORIGINS` for `POST /apps/api/v1/exchange`; any deployment-specific
-development/preview origins are configured through runtime `APP_EXCHANGE_ORIGINS`.
+defaults (`http://localhost:8112`, `http://127.0.0.1:8112`) are registered for
+`POST /apps/api/v1/exchange`; any deployment-specific development/preview origins
+are configured through runtime environment settings.
 
 ## App catalog schema foundation
 
@@ -157,7 +157,7 @@ target is a plan or a feature of the same application (composite foreign keys)
 or a stated communication-interest code. Status is `pending`, `contacted`,
 `converted` or `declined`. There are no JSON columns, seed rows or legacy data
 copies. Old waitlist rows are not copied.
-Support attachments use the FSM namespace `support` and the dedicated server-side secret `SUPPORT_FSM_APP_KEY`. The authenticated user determines the `user-<id>` album. Ticket and message records keep the existing opaque attachment reference. The gateway’s own FSM credential is reserved for gateway-owned files.
+Support attachments use an isolated support media namespace and dedicated server-side credential. The authenticated user determines the `user-<id>` album. Ticket and message records keep the existing opaque attachment reference. The gateway's own media credential is reserved for gateway-owned files.
 
 Support tickets get foreign keys from `source_app` to `defaultdb_app` and from
 `user_id` to `defaultdb_user(uuid_id)` (no cascade; the gateway never deletes
@@ -267,7 +267,7 @@ and normal startup never create schemas or populate application data.
   per minute and 65,536 bytes per request. Unavailable rate limits fail closed.
 - `GET` on `errors`, `events` and `sessions` requires an administrator. Filter by
   app/session/from/to/limit; errors/events support a `before_id` cursor.
-- PostgreSQL has relational tables and foreign keys, with no JSON, JSONB or array
+- The primary relational database uses tables and foreign keys with no JSON, JSONB or array
   columns. Unit tests use the equivalent SQLite schema only.
 
 The shared Flutter package is [`screen_trail`](https://pub.dev/packages/screen_trail).
@@ -280,7 +280,7 @@ Existing consent remains unchanged. No additional banner is required.
 
 The old `client-error` and `client-reports` routes remain compatible with deployed
 reporters but write to the relational error table. The gateway no longer initializes
-or writes the telemetry CouchDB store. Historical CouchDB data remains untouched.
+or writes the legacy telemetry document store. Historical telemetry records remain untouched.
 
 ## Recent service contracts (pending review / unreleased cutover)
 

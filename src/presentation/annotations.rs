@@ -276,8 +276,15 @@ pub async fn forward(
                 parts.as_slice(),
                 ["transcriptions" | "content_jobs", _, "events"]
             ));
-    let model_download =
-        method == Method::GET && matches!(parts.as_slice(), ["model_downloads", _, "content"]);
+    let model_download = method == Method::GET
+        && (matches!(parts.as_slice(), ["model_downloads", _, "content"])
+            || matches!(
+                parts.as_slice(),
+                ["downloads", "android", "apk"]
+                    | ["downloads", "linux-x64", "tar.gz"]
+                    | ["downloads", "macos", "development.zip" | "installer.dmg"]
+                    | ["downloads", "ios", "manual.ipa"]
+            ));
 
     let limit = if voice {
         20_000_000

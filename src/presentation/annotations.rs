@@ -270,12 +270,13 @@ pub async fn forward(
                 | ["admin", "files", _, "content"]
                 | ["instant", _, "files", _, "content"]
         );
-    let sse = method == Method::GET
+    let sse = (method == Method::GET
         && (path == "/logs/stream"
             || matches!(
                 parts.as_slice(),
                 ["transcriptions" | "content_jobs", _, "events"]
-            ));
+            )))
+        || (method == Method::POST && path == "/tasks/ai-extract/stream");
     let model_download = method == Method::GET
         && (matches!(parts.as_slice(), ["model_downloads", _, "content"])
             || matches!(

@@ -16,7 +16,7 @@
   "TELEMETRY_COUCHDB_USERNAME": "",
   "TELEMETRY_COUCHDB_PASSWORD": "",
   "TELEMETRY_COUCHDB_DATABASE": "client_errors",
-  "FSM_MEDIA_ENDPOINT": "http://198.51.100.10:8484",
+  "FSM_MEDIA_ENDPOINT": "http://127.0.0.1:8484",
   "FSM_APP_NAME": "api_for_apps",
   "FSM_APP_KEY": null,
   "SUPPORT_FSM_APP_KEY": null,
@@ -50,6 +50,18 @@
       "macos",
       "ios"
     ],
+    "tasks": [
+      "linux",
+      "macos",
+      "android",
+      "ios",
+      "ipados"
+    ],
+    "parallax": [
+      "android",
+      "linux",
+      "macos"
+    ],
     "autodroid": [
       "linux",
       "macos",
@@ -76,37 +88,21 @@
     "certifications": [
       "http://localhost:8102",
       "http://127.0.0.1:8102",
-      "http://198.51.100.10:8102",
-      "http://172.20.10.4:8102",
-      "http://198.51.100.10:8102",
-      "http://172.17.0.1:8102",
       "https://certifications.asodya.com"
     ],
     "cortex": [
       "http://localhost:8105",
       "http://127.0.0.1:8105",
-      "http://198.51.100.10:8105",
-      "http://172.20.10.4:8105",
-      "http://198.51.100.10:8105",
-      "http://172.17.0.1:8105",
       "https://cortex.asodya.com"
     ],
     "reports": [
       "http://localhost:8110",
       "http://127.0.0.1:8110",
-      "http://198.51.100.10:8110",
-      "http://172.20.10.4:8110",
-      "http://198.51.100.10:8110",
-      "http://172.17.0.1:8110",
       "https://reports.asodya.com"
     ],
     "asodya-domain": [
       "http://localhost:8106",
       "http://127.0.0.1:8106",
-      "http://198.51.100.10:8106",
-      "http://172.20.10.4:8106",
-      "http://198.51.100.10:8106",
-      "http://172.17.0.1:8106",
       "https://asodya.com",
       "https://www.asodya.com"
     ],
@@ -139,7 +135,7 @@
   "CORTEX_WEB_LOCAL_ORIGIN": "",
   "environment": "development",
   "ASODYA_MAIN_DOMAIN": "asodya.com",
-  "AUTH_APP_LOCAL_URL": "http://198.51.100.10:8100",
+  "AUTH_APP_LOCAL_URL": "http://127.0.0.1:8100",
   "AUTH_APP_PROD_URL": "https://auth.asodya.com",
   "COOKIE_DOMAIN_PROD": ".asodya.com",
   "PUBLIC_PROXY_ROUTES": {
@@ -186,6 +182,8 @@
         "/downloads/linux-x64/tar.gz",
         "/downloads/macos",
         "/downloads/macos/development.zip",
+        "/downloads/macos/installer",
+        "/downloads/macos/installer.dmg",
         "/downloads/macos-arm64",
         "/downloads/macos-x64",
         "/downloads/ios",
@@ -205,6 +203,7 @@
         "/downloads/android/apk",
         "/downloads/linux-x64/tar.gz",
         "/downloads/macos/development.zip",
+        "/downloads/macos/installer.dmg",
         "/downloads/ios/manual.ipa",
         "/downloads/macos-arm64/zip",
         "/downloads/macos-x64/zip"
@@ -313,6 +312,8 @@
         "/downloads/linux-x64/tar.gz",
         "/downloads/macos",
         "/downloads/macos/development.zip",
+        "/downloads/macos/installer",
+        "/downloads/macos/installer.dmg",
         "/downloads/ios",
         "/downloads/ios/manual.ipa"
       ],

@@ -5,6 +5,26 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.17.2] - 2026-12-27
+
+### Bug Fixes
+
+- Resolve PostgreSQL column types dynamically in `Database::find()` and `Database::write()` `UPDATE` so `defaultdb_support_ticket.id` casts cleanly as `uuid` instead of `text`
+
+### Features
+
+- Add public Parallax release download metadata and binary proxy routes (`/apps/parallax/v1/downloads/{linux-amd64,macos-arm64,macos-x64,quest}`) with `.sha256` sidecar support
+
+### Security
+
+- Scrub remaining internal rule numbers and authorization expression prose from public OpenAPI and contract JSON assets
+
+## [1.17.1] - 2026-12-27
+
+### Security
+
+- Sanitize public OpenAPI, contract JSON assets, `defaults.json`, and documentation to remove internal environment variables, proxy headers, network matching thresholds, backend vendor names, and private LAN IPs (`AS3.SECURITY.OPENAPI.01`)
+
 ## [1.17.0] - 2026-12-27
 
 ### Features

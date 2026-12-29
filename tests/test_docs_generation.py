@@ -1203,7 +1203,7 @@ pub struct ParserRegressionTarget {
 
   mg=paths['/apps/cortex/v1/memory-graph']['get']
   self.assertIn('x-discovery-gaps',mg)
-  self.assertEqual(mg['x-discovery-gaps'],['Upstream Hippocampus node/edge metadata fields vary by memory type and are passed through.'])
+  self.assertEqual(mg['x-discovery-gaps'],['Upstream memory graph node and edge metadata fields vary by memory type and are passed through.'])
 
   # 2. Reports consumer schemas & integer scale
   embed_op=paths['/apps/reports/v1/projects/{project}/reports/{report}/cards/{dataset}/embed']['get']

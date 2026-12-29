@@ -7,7 +7,7 @@
           "gateway"
         ],
         "summary": "Ingest frontend client error reports",
-        "description": "Compatibility route for deployed reporters. New errors are validated and stored in appdb.defaultdb_client_error, never CouchDB. New clients must use /apps/api/v1/telemetry/errors. The gateway derives identity. Read operations are administrator-only. The same 65536-byte and 120-request-per-minute limits apply.",
+        "description": "Compatibility route for deployed reporters. New errors are validated and stored in primary telemetry storage. New clients must use /apps/api/v1/telemetry/errors. The gateway derives identity. Read operations are administrator-only. The same 65536-byte and 120-request-per-minute limits apply.",
         "parameters": [],
         "responses": {
           "202": {
@@ -112,7 +112,7 @@
           "gateway"
         ],
         "summary": "Query recent client errors (Admin only)",
-        "description": "Compatibility route for deployed reporters. New errors are validated and stored in appdb.defaultdb_client_error, never CouchDB. New clients must use /apps/api/v1/telemetry/errors. The gateway derives identity. Read operations are administrator-only. The same 65536-byte and 120-request-per-minute limits apply.",
+        "description": "Compatibility route for deployed reporters. New errors are validated and stored in primary telemetry storage. New clients must use /apps/api/v1/telemetry/errors. The gateway derives identity. Read operations are administrator-only. The same 65536-byte and 120-request-per-minute limits apply.",
         "parameters": [
           {
             "name": "limit",
@@ -181,7 +181,7 @@
           {
             "lang": "Shell",
             "label": "cURL",
-            "source": "curl --request GET 'https://api.asodya.com/apps/api/v1/client-error' \\\n  --cookie \"sid=<session>; csrf=<csrf>\""
+            "source": "curl --request GET 'https://api.asodya.com/apps/api/v1/client-error' \\\n --cookie \"sid=<session>; csrf=<csrf>\""
           }
         ],
         "x-python-baseline-source": "api_for_apps/src/presentation/routes/telemetry_route.py:120",
@@ -195,7 +195,7 @@
           "gateway"
         ],
         "summary": "Ingest frontend client error reports",
-        "description": "Compatibility route for deployed reporters. New errors are validated and stored in appdb.defaultdb_client_error, never CouchDB. New clients must use /apps/api/v1/telemetry/errors. The gateway derives identity. Read operations are administrator-only. The same 65536-byte and 120-request-per-minute limits apply.",
+        "description": "Compatibility route for deployed reporters. New errors are validated and stored in primary telemetry storage. New clients must use /apps/api/v1/telemetry/errors. The gateway derives identity. Read operations are administrator-only. The same 65536-byte and 120-request-per-minute limits apply.",
         "parameters": [],
         "responses": {
           "202": {
@@ -455,7 +455,7 @@
           "gateway"
         ],
         "summary": "Stream gateway logs",
-        "description": "Live SSE. Authorization is rechecked during the stream; slow consumers receive gap events. No local rotating log files. Administrator access (access_level 1) is required. Cookie-authenticated mutations also require the CSRF cookie and matching X-CSRF-Token header. Administrative API-key calls use the existing Authorization header.",
+        "description": "Live SSE. Authorization is rechecked during the stream; slow consumers receive gap events. No local rotating log files. Administrator access is required. Cookie-authenticated mutations also require the CSRF cookie and matching X-CSRF-Token header. Administrative API-key calls use the existing Authorization header.",
         "parameters": [],
         "responses": {
           "200": {
@@ -549,7 +549,7 @@
           "gateway"
         ],
         "summary": "Upload a support ticket attachment",
-        "description": "Upload a support ticket attachment. This operation belongs to gateway. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nUploads a file to FSM's media storage and returns its reference. Pass the returned attachment_reference when creating a ticket or posting a message; this endpoint never touches a ticket itself.",
+        "description": "Upload a support ticket attachment. This operation belongs to gateway. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Mutable session requests also require the csrf cookie and matching X-CSRF-Token header.\n\nUploads a file to isolated media storage and returns its reference. Pass the returned attachment_reference when creating a ticket or posting a message; this endpoint never touches a ticket itself.",
         "parameters": [
           {
             "name": "X-CSRF-Token",
@@ -606,7 +606,7 @@
           {
             "lang": "Shell",
             "label": "cURL",
-            "source": "curl --request POST 'https://api.asodya.com/apps/support/v1/attachments' \\\n  --cookie \"sid=<session>; csrf=<csrf>\" \\\n  --header \"X-CSRF-Token: <csrf>\""
+            "source": "curl --request POST 'https://api.asodya.com/apps/support/v1/attachments' \\\n --cookie \"sid=<session>; csrf=<csrf>\" \\\n --header \"X-CSRF-Token: <csrf>\""
           }
         ],
         "x-python-baseline-source": "api_for_apps/src/presentation/routes/support_route.py:102"
@@ -619,7 +619,7 @@
           "gateway"
         ],
         "summary": "Download a support ticket attachment",
-        "description": "Download a support ticket attachment. This operation belongs to gateway. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie.\n\nStreams attachment bytes from isolated FSM support storage using SUPPORT_FSM_APP_KEY. The caller must own a support ticket whose messages reference attachment_ref or hold administrator access (access_level 1). Active media types are downgraded to application/octet-stream, Content-Disposition is forced to attachment, and X-Content-Type-Options is set to nosniff. Error responses use the access policy Option 2 envelope.",
+        "description": "Download a support ticket attachment. This operation belongs to gateway. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie.\n\nStreams attachment bytes from isolated support media storage. The caller must own a support ticket whose messages reference attachment_ref or hold administrator access. Active media types are downgraded to application/octet-stream, Content-Disposition is forced to attachment, and X-Content-Type-Options is set to nosniff. Error responses use the structured JSON envelope.",
         "parameters": [
           {
             "name": "attachment_ref",
@@ -634,7 +634,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Attachment bytes streamed from isolated FSM support storage.",
+            "description": "Attachment bytes streamed from isolated support media storage.",
             "headers": {
               "Content-Type": {
                 "description": "Sanitized media type; active scriptable types are served as application/octet-stream.",
@@ -735,7 +735,7 @@
           {
             "lang": "Shell",
             "label": "cURL",
-            "source": "curl --request GET 'https://api.asodya.com/apps/support/v1/attachments/{attachment_ref}' \\\n  --cookie \"sid=<session>\""
+            "source": "curl --request GET 'https://api.asodya.com/apps/support/v1/attachments/{attachment_ref}' \\\n --cookie \"sid=<session>\""
           }
         ]
       }
@@ -900,7 +900,7 @@
           {
             "lang": "Shell",
             "label": "cURL",
-            "source": "curl --request GET 'https://api.asodya.com/apps/support/v1/tickets' \\\n  --cookie \"sid=<session>; csrf=<csrf>\""
+            "source": "curl --request GET 'https://api.asodya.com/apps/support/v1/tickets' \\\n --cookie \"sid=<session>; csrf=<csrf>\""
           }
         ],
         "x-python-baseline-source": "api_for_apps/src/presentation/routes/support_route.py:187"
@@ -913,7 +913,7 @@
           "gateway"
         ],
         "summary": "Get a support ticket with its full thread",
-        "description": "Get a support ticket with its full thread. This operation belongs to gateway. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Returns ticket metadata (category, priority, assigned_admin_id, resolved_at) and messages. The internal_notes array is returned only to administrators (access_level 1) and is strictly stripped from non-admin responses.",
+        "description": "Get a support ticket with its full thread. This operation belongs to gateway. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie. Returns ticket metadata (category, priority, assigned_admin_id, resolved_at) and messages. The internal_notes array is returned only to administrators and is strictly stripped from non-admin responses.",
         "parameters": [
           {
             "name": "ticket_id",
@@ -953,7 +953,7 @@
           {
             "lang": "Shell",
             "label": "cURL",
-            "source": "curl --request GET 'https://api.asodya.com/apps/support/v1/tickets/{ticket_id}' \\\n  --cookie \"sid=<session>; csrf=<csrf>\""
+            "source": "curl --request GET 'https://api.asodya.com/apps/support/v1/tickets/{ticket_id}' \\\n --cookie \"sid=<session>; csrf=<csrf>\""
           }
         ],
         "x-python-baseline-source": "api_for_apps/src/presentation/routes/support_route.py:228"
@@ -964,7 +964,7 @@
           "gateway"
         ],
         "summary": "Update support ticket metadata (Admin only)",
-        "description": "Update support ticket metadata. This operation belongs to gateway. Send requests through the Asodya gateway at the path shown here. Administrator session access (access_level 1) is required, with the csrf cookie and matching X-CSRF-Token header.\n\nUpdates selected metadata fields on a support ticket and returns a access policy Option 2 envelope. Accepted fields are category (bug, account, feature, general), priority (low, normal, high, urgent), and assigned_admin_id (string up to 64 characters, or null to unassign). Omitted fields remain unchanged. At least one accepted field is required.",
+        "description": "Update support ticket metadata. This operation belongs to gateway. Send requests through the Asodya gateway at the path shown here. Administrator session access is required, with the csrf cookie and matching X-CSRF-Token header.\n\nUpdates selected metadata fields on a support ticket and returns a structured JSON envelope. Accepted fields are category (bug, account, feature, general), priority (low, normal, high, urgent), and assigned_admin_id (string up to 64 characters, or null to unassign). Omitted fields remain unchanged. At least one accepted field is required.",
         "parameters": [
           {
             "name": "ticket_id",
@@ -1064,7 +1064,7 @@
           "gateway"
         ],
         "summary": "Add an administrator internal note to a support ticket",
-        "description": "Add an administrator internal note to a support ticket. This operation belongs to gateway. Send requests through the Asodya gateway at the path shown here. Administrator session access (access_level 1) is required, with the csrf cookie and matching X-CSRF-Token header.\n\nAppends a private staff note to the CouchDB support_tickets document internal_notes array and returns a access policy Option 2 envelope. Internal notes are returned only to administrators on GET /apps/support/v1/tickets/{ticket_id} and are strictly stripped from non-admin reads.",
+        "description": "Add an administrator internal note to a support ticket. This operation belongs to gateway. Send requests through the Asodya gateway at the path shown here. Administrator session access is required, with the csrf cookie and matching X-CSRF-Token header.\n\nAppends a private staff note to the support ticket internal notes and returns a structured JSON envelope. Internal notes are returned only to administrators on GET /apps/support/v1/tickets/{ticket_id} and are strictly stripped from non-admin reads.",
         "parameters": [
           {
             "name": "ticket_id",
@@ -1172,7 +1172,7 @@
           "gateway"
         ],
         "summary": "Update a support ticket status",
-        "description": "Update a support ticket status. This operation belongs to gateway. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie with the csrf cookie and matching X-CSRF-Token header.\n\nReturns a access policy Option 2 envelope. Administrators (access_level 1) may transition between open, pending, resolved, and closed. Setting resolved records resolved_at; setting open or pending clears resolved_at; setting closed preserves resolved_at. Ticket owners may only transition their own ticket to closed or open (reopen). Non-owners receive 404. Transitions to resolved or closed emit a best-effort non-blocking lifecycle event to reports.",
+        "description": "Update a support ticket status. This operation belongs to gateway. Send requests through the Asodya gateway at the path shown here. Use the sid session cookie with the csrf cookie and matching X-CSRF-Token header.\n\nReturns a structured JSON envelope. Administrators may transition between open, pending, resolved, and closed. Setting resolved records resolved_at; setting open or pending clears resolved_at; setting closed preserves resolved_at. Ticket owners may only transition their own ticket to closed or open (reopen). Non-owners receive 404. Transitions to resolved or closed emit a best-effort non-blocking lifecycle event to reports.",
         "parameters": [
           {
             "name": "ticket_id",
@@ -1403,7 +1403,7 @@
           {
             "lang": "Shell",
             "label": "cURL",
-            "source": "curl --request PATCH 'https://api.asodya.com/apps/support/v1/tickets/{ticket_id}/messages/{message_id}/read' \\\n  --cookie \"sid=<session>; csrf=<csrf>\" \\\n  --header \"X-CSRF-Token: <csrf>\""
+            "source": "curl --request PATCH 'https://api.asodya.com/apps/support/v1/tickets/{ticket_id}/messages/{message_id}/read' \\\n --cookie \"sid=<session>; csrf=<csrf>\" \\\n --header \"X-CSRF-Token: <csrf>\""
           }
         ],
         "x-python-baseline-source": "api_for_apps/src/presentation/routes/support_route.py:345"
@@ -1465,7 +1465,7 @@
           {
             "lang": "Shell",
             "label": "cURL",
-            "source": "curl --request PATCH 'https://api.asodya.com/apps/support/v1/tickets/{ticket_id}/read' \\\n  --cookie \"sid=<session>; csrf=<csrf>\" \\\n  --header \"X-CSRF-Token: <csrf>\""
+            "source": "curl --request PATCH 'https://api.asodya.com/apps/support/v1/tickets/{ticket_id}/read' \\\n --cookie \"sid=<session>; csrf=<csrf>\" \\\n --header \"X-CSRF-Token: <csrf>\""
           }
         ],
         "x-python-baseline-source": "api_for_apps/src/presentation/routes/support_route.py:308"
@@ -1509,7 +1509,7 @@
           {
             "lang": "Shell",
             "label": "cURL",
-            "source": "curl --request GET 'https://api.asodya.com/user/info/v1/' \\\n  --cookie \"sid=<session>; csrf=<csrf>\""
+            "source": "curl --request GET 'https://api.asodya.com/user/info/v1/' \\\n --cookie \"sid=<session>; csrf=<csrf>\""
           }
         ],
         "x-python-baseline-source": "api_for_apps/src/presentation/routes/user_route.py:133"
@@ -1623,7 +1623,7 @@
           {
             "lang": "Shell",
             "label": "cURL",
-            "source": "curl --request GET 'https://api.asodya.com/user/info/v1/all' \\\n  --cookie \"sid=<session>; csrf=<csrf>\""
+            "source": "curl --request GET 'https://api.asodya.com/user/info/v1/all' \\\n --cookie \"sid=<session>; csrf=<csrf>\""
           }
         ],
         "x-python-baseline-source": "api_for_apps/src/presentation/routes/user_route.py:109"
@@ -1670,7 +1670,7 @@
           {
             "lang": "Shell",
             "label": "cURL",
-            "source": "curl --request GET 'https://api.asodya.com/user/info/v1/fields' \\\n  --cookie \"sid=<session>; csrf=<csrf>\""
+            "source": "curl --request GET 'https://api.asodya.com/user/info/v1/fields' \\\n --cookie \"sid=<session>; csrf=<csrf>\""
           }
         ],
         "x-python-baseline-source": "api_for_apps/src/presentation/routes/user_route.py:164"
@@ -1812,7 +1812,7 @@
           "gateway"
         ],
         "summary": "Log out user",
-        "description": "Revoke the current Redis-backed session and clear sid and csrf cookies. Session authentication and matching CSRF cookie/header are required for browser calls.",
+        "description": "Revoke the current session and clear sid and csrf cookies. Session authentication and matching CSRF cookie/header are required for browser calls.",
         "parameters": [
           {
             "name": "X-CSRF-Token",
@@ -2100,7 +2100,7 @@
           "gateway"
         ],
         "summary": "Sign Up User",
-        "description": "Sign Up User. This operation belongs to gateway. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nThis endpoint creates a Supabase account and returns a short-lived app exchange artifact when a session exists.",
+        "description": "Sign Up User. This operation belongs to gateway. Send requests through the Asodya gateway at the path shown here. The gateway allows anonymous access to this operation. The backend can apply additional validation.\n\nThis endpoint creates a user account through the identity provider and returns a short-lived app exchange artifact when a session exists.",
         "parameters": [],
         "responses": {
           "201": {
@@ -2211,7 +2211,7 @@
           "gateway"
         ],
         "summary": "List active app log recordings",
-        "description": "Safety locks: a recording auto-stops after 30 minutes (1800 seconds), and saved rows older than 15 days are purged. Only one app can be recorded at a time. These are deliberate code constants, not client settings. Administrator access (access_level 1) is required. Cookie-authenticated mutations also require the CSRF cookie and matching X-CSRF-Token header. Administrative API-key calls use the existing Authorization header.",
+        "description": "Safety locks: a recording auto-stops after 30 minutes (1800 seconds), and saved rows older than 15 days are purged. Only one app can be recorded at a time. These are deliberate code constants, not client settings. Administrator access is required. Cookie-authenticated mutations also require the CSRF cookie and matching X-CSRF-Token header. Administrative API-key calls use the existing Authorization header.",
         "parameters": [],
         "responses": {
           "200": {
@@ -2248,7 +2248,7 @@
           "gateway"
         ],
         "summary": "Start recording one registered app",
-        "description": "Safety locks: a recording auto-stops after 30 minutes (1800 seconds), and saved rows older than 15 days are purged. Only one app can be recorded at a time. These are deliberate code constants, not client settings. The gateway records the stream in appdb.defaultdb_app_log; backends never write appdb. Register apps with the explicit sync-log-apps command first. Administrator access (access_level 1) is required. Cookie-authenticated mutations also require the CSRF cookie and matching X-CSRF-Token header. Administrative API-key calls use the existing Authorization header.",
+        "description": "Safety locks: a recording auto-stops after 30 minutes (1800 seconds), and saved rows older than 15 days are purged. Only one app can be recorded at a time. These are deliberate code constants, not client settings. The gateway records the stream in appdb.defaultdb_app_log; backends never write appdb. Register apps with the explicit sync-log-apps command first. Administrator access is required. Cookie-authenticated mutations also require the CSRF cookie and matching X-CSRF-Token header. Administrative API-key calls use the existing Authorization header.",
         "parameters": [],
         "responses": {
           "200": {
@@ -2303,7 +2303,7 @@
           "gateway"
         ],
         "summary": "Stop saving an app log stream",
-        "description": "Stopping is idempotent and does not stop live streaming. Safety locks: a recording auto-stops after 30 minutes (1800 seconds), and saved rows older than 15 days are purged. Only one app can be recorded at a time. These are deliberate code constants, not client settings. Administrator access (access_level 1) is required. Cookie-authenticated mutations also require the CSRF cookie and matching X-CSRF-Token header. Administrative API-key calls use the existing Authorization header.",
+        "description": "Stopping is idempotent and does not stop live streaming. Safety locks: a recording auto-stops after 30 minutes (1800 seconds), and saved rows older than 15 days are purged. Only one app can be recorded at a time. These are deliberate code constants, not client settings. Administrator access is required. Cookie-authenticated mutations also require the CSRF cookie and matching X-CSRF-Token header. Administrative API-key calls use the existing Authorization header.",
         "parameters": [
           {
             "name": "app_id",
@@ -2352,7 +2352,7 @@
           "gateway"
         ],
         "summary": "Read saved app logs",
-        "description": "Read relational saved logs. Safety locks: a recording auto-stops after 30 minutes (1800 seconds), and saved rows older than 15 days are purged. Only one app can be recorded at a time. These are deliberate code constants, not client settings. Administrator access (access_level 1) is required. Cookie-authenticated mutations also require the CSRF cookie and matching X-CSRF-Token header. Administrative API-key calls use the existing Authorization header.",
+        "description": "Read relational saved logs. Safety locks: a recording auto-stops after 30 minutes (1800 seconds), and saved rows older than 15 days are purged. Only one app can be recorded at a time. These are deliberate code constants, not client settings. Administrator access is required. Cookie-authenticated mutations also require the CSRF cookie and matching X-CSRF-Token header. Administrative API-key calls use the existing Authorization header.",
         "parameters": [
           {
             "name": "app_id",
@@ -2443,7 +2443,7 @@
           "gateway"
         ],
         "summary": "Stream certifications logs",
-        "description": "Live SSE from a fixed registered LAN source. Authorization is rechecked while connected. No caller credentials are forwarded upstream. Existing Cortex and Certifications WebSocket upgrades remain supported until their issue-only migrations ship. Administrator access (access_level 1) is required. Cookie-authenticated mutations also require the CSRF cookie and matching X-CSRF-Token header. Administrative API-key calls use the existing Authorization header.",
+        "description": "Live SSE from a fixed registered LAN source. Authorization is rechecked while connected. No caller credentials are forwarded upstream. Existing Cortex and Certifications WebSocket upgrades remain supported until their issue-only migrations ship. Administrator access is required. Cookie-authenticated mutations also require the CSRF cookie and matching X-CSRF-Token header. Administrative API-key calls use the existing Authorization header.",
         "parameters": [],
         "responses": {
           "200": {
@@ -2526,7 +2526,7 @@
           "gateway"
         ],
         "summary": "Stream domain logs",
-        "description": "Live SSE from a fixed registered LAN source. Authorization is rechecked while connected. No caller credentials are forwarded upstream. Existing Cortex and Certifications WebSocket upgrades remain supported until their issue-only migrations ship. Administrator access (access_level 1) is required. Cookie-authenticated mutations also require the CSRF cookie and matching X-CSRF-Token header. Administrative API-key calls use the existing Authorization header.",
+        "description": "Live SSE from a fixed registered LAN source. Authorization is rechecked while connected. No caller credentials are forwarded upstream. Existing Cortex and Certifications WebSocket upgrades remain supported until their issue-only migrations ship. Administrator access is required. Cookie-authenticated mutations also require the CSRF cookie and matching X-CSRF-Token header. Administrative API-key calls use the existing Authorization header.",
         "parameters": [],
         "responses": {
           "200": {
@@ -2565,7 +2565,7 @@
           "gateway"
         ],
         "summary": "Stream wilson_borba logs",
-        "description": "Live SSE from a fixed registered LAN source. Authorization is rechecked while connected. No caller credentials are forwarded upstream. Existing Cortex and Certifications WebSocket upgrades remain supported until their issue-only migrations ship. Administrator access (access_level 1) is required. Cookie-authenticated mutations also require the CSRF cookie and matching X-CSRF-Token header. Administrative API-key calls use the existing Authorization header.",
+        "description": "Live SSE from a fixed registered LAN source. Authorization is rechecked while connected. No caller credentials are forwarded upstream. Existing Cortex and Certifications WebSocket upgrades remain supported until their issue-only migrations ship. Administrator access is required. Cookie-authenticated mutations also require the CSRF cookie and matching X-CSRF-Token header. Administrative API-key calls use the existing Authorization header.",
         "parameters": [],
         "responses": {
           "200": {
@@ -2604,7 +2604,7 @@
           "gateway"
         ],
         "summary": "Stream reports logs",
-        "description": "Live SSE from a fixed registered LAN source. Authorization is rechecked while connected. No caller credentials are forwarded upstream. Existing Cortex and Certifications WebSocket upgrades remain supported until their issue-only migrations ship. Administrator access (access_level 1) is required. Cookie-authenticated mutations also require the CSRF cookie and matching X-CSRF-Token header. Administrative API-key calls use the existing Authorization header.",
+        "description": "Live SSE from a fixed registered LAN source. Authorization is rechecked while connected. No caller credentials are forwarded upstream. Existing Cortex and Certifications WebSocket upgrades remain supported until their issue-only migrations ship. Administrator access is required. Cookie-authenticated mutations also require the CSRF cookie and matching X-CSRF-Token header. Administrative API-key calls use the existing Authorization header.",
         "parameters": [],
         "responses": {
           "200": {
@@ -2643,7 +2643,7 @@
           "gateway"
         ],
         "summary": "Stream annotations logs",
-        "description": "Live SSE from a fixed registered LAN source. Authorization is rechecked while connected. No caller credentials are forwarded upstream. Existing Cortex and Certifications WebSocket upgrades remain supported until their issue-only migrations ship. Administrator access (access_level 1) is required. Cookie-authenticated mutations also require the CSRF cookie and matching X-CSRF-Token header. Administrative API-key calls use the existing Authorization header.",
+        "description": "Live SSE from a fixed registered LAN source. Authorization is rechecked while connected. No caller credentials are forwarded upstream. Existing Cortex and Certifications WebSocket upgrades remain supported until their issue-only migrations ship. Administrator access is required. Cookie-authenticated mutations also require the CSRF cookie and matching X-CSRF-Token header. Administrative API-key calls use the existing Authorization header.",
         "parameters": [],
         "responses": {
           "200": {
@@ -3974,7 +3974,7 @@
           "gateway"
         ],
         "summary": "Create a waitlist entry",
-        "description": "Administrator manual waitlist entry creation. Validates app_id, target_type, target, email, status, and optional user_uuid_id. Requires administrator session (administrator role) with CSRF token or AdminKey. Returns access policy Option 2 JSON envelope with cache-control: no-store.",
+        "description": "Administrator manual waitlist entry creation. Validates app_id, target_type, target, email, status, and optional user_uuid_id. Requires administrator session with CSRF token or AdminKey. Returns structured JSON envelope with cache-control: no-store.",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -4214,7 +4214,7 @@
           "gateway"
         ],
         "summary": "Delete a waitlist entry",
-        "description": "Administrator deletion of a single waitlist entry by entry_id. Requires administrator session (administrator role) with CSRF token or AdminKey. Returns access policy Option 2 JSON envelope with cache-control: no-store.",
+        "description": "Administrator deletion of a single waitlist entry by entry_id. Requires administrator session with CSRF token or AdminKey. Returns structured JSON envelope with cache-control: no-store.",
         "parameters": [
           {
             "name": "entry_id",
@@ -4358,7 +4358,7 @@
           "gateway"
         ],
         "summary": "Bulk import waitlist entries",
-        "description": "Administrator bulk import of waitlist entries from a JSON array (application/json), CSV body (text/csv), or multipart file upload (multipart/form-data field 'file'). Pass ?dry_run=true to validate every row without persisting changes. When dry_run=false, valid rows are inserted safely while duplicates are skipped via ON CONFLICT DO NOTHING. Requires administrator session (administrator role) with CSRF token or AdminKey.",
+        "description": "Administrator bulk import of waitlist entries from a JSON array (application/json), CSV body (text/csv), or multipart file upload (multipart/form-data field 'file'). Pass ?dry_run=true to validate every row without persisting changes. When dry_run=false, valid rows are inserted safely while duplicates are skipped via ON CONFLICT DO NOTHING. Requires administrator session with CSRF token or AdminKey.",
         "parameters": [
           {
             "name": "dry_run",
@@ -4512,7 +4512,7 @@
           "gateway"
         ],
         "summary": "Update a user account as administrator",
-        "description": "Administrator user account update for is_active, access_level (1, 2, or 3), first_name, last_name, and phone_number. Strictly blocks self-deactivation (is_active=false on own uuid_id) and self-demotion (non-administrator role on own uuid_id) with HTTP 400. Password is never returned. Requires administrator session (administrator role) with CSRF token or AdminKey.",
+        "description": "Administrator user account update for is_active, account role, first_name, last_name, and phone_number. Strictly blocks self-deactivation and self-demotion with HTTP 400. Password is never returned. Requires administrator session with CSRF token or AdminKey.",
         "parameters": [
           {
             "name": "uuid_id",
@@ -4666,7 +4666,7 @@
           "gateway"
         ],
         "summary": "List dynamic platform rules",
-        "description": "Administrator read of dynamic platform rules with optional scope_app_id (use __global__ for global-only rules), is_enabled, limit, and offset filters. Requires administrator session (administrator role) or AdminKey. Returns access policy Option 2 JSON envelope with cache-control: no-store.",
+        "description": "Administrator read of dynamic platform rules with optional scope_app_id (use __global__ for global-only rules), is_enabled, limit, and offset filters. Requires administrator session or AdminKey. Returns structured JSON envelope with cache-control: no-store.",
         "parameters": [
           {
             "name": "scope_app_id",
@@ -4820,7 +4820,7 @@
           "gateway"
         ],
         "summary": "Create a dynamic platform rule",
-        "description": "Administrator creation of a global or app-scoped dynamic platform rule. Validates rule_key, value_type (string, boolean, integer, decimal), typed rule_value, and registered scope_app_id. Requires administrator session (administrator role) with CSRF token or AdminKey.",
+        "description": "Administrator creation of a global or app-scoped dynamic platform rule. Validates rule_key, value_type (string, boolean, integer, decimal), typed rule_value, and registered scope_app_id. Requires administrator session with CSRF token or AdminKey.",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -4985,7 +4985,7 @@
           "gateway"
         ],
         "summary": "Update a dynamic platform rule",
-        "description": "Administrator partial update of an existing platform rule. Validates resulting value_type and rule_value pair. Requires administrator session (administrator role) with CSRF token or AdminKey.",
+        "description": "Administrator partial update of an existing platform rule. Validates resulting value_type and rule_value pair. Requires administrator session with CSRF token or AdminKey.",
         "parameters": [
           {
             "name": "rule_id",
@@ -5159,7 +5159,7 @@
           "gateway"
         ],
         "summary": "Delete a dynamic platform rule",
-        "description": "Administrator deletion of a platform rule by rule_id. Requires administrator session (administrator role) with CSRF token or AdminKey.",
+        "description": "Administrator deletion of a platform rule by rule_id. Requires administrator session with CSRF token or AdminKey.",
         "parameters": [
           {
             "name": "rule_id",
@@ -5303,7 +5303,7 @@
           "gateway"
         ],
         "summary": "Bulk import or update dynamic platform rules",
-        "description": "Administrator bulk import of dynamic platform rules from a JSON array (application/json), CSV body (text/csv), or multipart file upload (multipart/form-data field 'file'). Pass ?dry_run=true to validate rows without persisting changes. When dry_run=false, valid rows are upserted by (COALESCE(scope_app_id, '__global__'), rule_key). Requires administrator session (administrator role) with CSRF token or AdminKey.",
+        "description": "Administrator bulk import of dynamic platform rules from a JSON array (application/json), CSV body (text/csv), or multipart file upload (multipart/form-data field 'file'). Pass ?dry_run=true to validate rows without persisting changes. When dry_run=false, valid rows are upserted by (COALESCE(scope_app_id, '__global__'), rule_key). Requires administrator session with CSRF token or AdminKey.",
         "parameters": [
           {
             "name": "dry_run",
@@ -9579,7 +9579,7 @@
     },
     "/user/avatar/v1/": {
       "delete": {
-        "description": "Remove the authenticated user's avatar. Deletes the stored FSM object from the isolated profile namespace using PROFILE_FSM_APP_KEY, clears avatar_reference in user_profile_details, and immediately invalidates the cached avatar entry in Redis. Idempotent when no avatar is set. Requires sid cookie and matching csrf cookie plus X-CSRF-Token header.",
+        "description": "Remove the authenticated user's avatar. Deletes the stored avatar object from isolated profile media storage, clears avatar_reference in the user profile, and immediately invalidates the cached avatar entry. Idempotent when no avatar is set. Requires sid cookie and matching csrf cookie plus X-CSRF-Token header.",
         "operationId": "gateway_delete__user_avatar_v1_",
         "parameters": [
           {
@@ -9641,7 +9641,7 @@
                 }
               }
             },
-            "description": "FSM avatar deletion failed."
+            "description": "Profile media storage avatar deletion failed."
           },
           "503": {
             "content": {
@@ -9651,7 +9651,7 @@
                 }
               }
             },
-            "description": "PROFILE_FSM_APP_KEY or profile database storage is unavailable."
+            "description": "Profile media storage or profile database storage is unavailable."
           }
         },
         "security": [
@@ -9668,13 +9668,13 @@
           {
             "label": "cURL",
             "lang": "Shell",
-            "source": "curl --request DELETE 'https://api.asodya.com/user/avatar/v1/' \\\n  --cookie 'sid=<session>; csrf=<csrf>' \\\n  --header 'X-CSRF-Token: <csrf>'"
+            "source": "curl --request DELETE 'https://api.asodya.com/user/avatar/v1/' \\\n --cookie 'sid=<session>; csrf=<csrf>' \\\n --header 'X-CSRF-Token: <csrf>'"
           }
         ],
         "x-source": "api_for_apps/src/presentation/profile.rs"
       },
       "post": {
-        "description": "Upload or replace the authenticated user's avatar image. Accepts multipart/form-data with field file up to 5 MiB (5,242,880 bytes) validated strictly by PNG, JPEG, or WebP magic bytes. Stores the object in the isolated FSM profile namespace using PROFILE_FSM_APP_KEY, persists avatar_reference in user_profile_details, immediately invalidates the cached avatar entry in Redis, and removes any previous FSM avatar object. Requires sid cookie and matching csrf cookie plus X-CSRF-Token header.",
+        "description": "Upload or replace the authenticated user's avatar image. Accepts multipart/form-data with field file up to 5 MiB (5,242,880 bytes) validated strictly by PNG, JPEG, or WebP magic bytes. Stores the object in isolated profile media storage, persists avatar_reference in the user profile, immediately invalidates the cached avatar entry, and removes any previous avatar object. Requires sid cookie and matching csrf cookie plus X-CSRF-Token header.",
         "operationId": "gateway_post__user_avatar_v1_",
         "parameters": [
           {
@@ -9786,7 +9786,7 @@
                 }
               }
             },
-            "description": "FSM avatar upload failed."
+            "description": "Profile media storage avatar upload failed."
           },
           "503": {
             "content": {
@@ -9796,7 +9796,7 @@
                 }
               }
             },
-            "description": "PROFILE_FSM_APP_KEY or profile database storage is unavailable."
+            "description": "Profile media storage or profile database storage is unavailable."
           }
         },
         "security": [
@@ -9813,7 +9813,7 @@
           {
             "label": "cURL",
             "lang": "Shell",
-            "source": "curl --request POST 'https://api.asodya.com/user/avatar/v1/' \\\n  --cookie 'sid=<session>; csrf=<csrf>' \\\n  --header 'X-CSRF-Token: <csrf>' \\\n  --form 'file=@avatar.png'"
+            "source": "curl --request POST 'https://api.asodya.com/user/avatar/v1/' \\\n --cookie 'sid=<session>; csrf=<csrf>' \\\n --header 'X-CSRF-Token: <csrf>' \\\n --form 'file=@avatar.png'"
           }
         ],
         "x-source": "api_for_apps/src/presentation/profile.rs"
@@ -9821,7 +9821,7 @@
     },
     "/user/avatar/v1/{user_uuid_id}": {
       "get": {
-        "description": "Stream a user's shared avatar image bytes from Redis cache ({REDIS_NAMESPACE}avatar:{user_uuid_id}, TTL 3600s) with fail-open fallback to the isolated FSM profile namespace. Public read-only route so every Asodya app renders the same avatar. Supports optional query parameter v matching avatar_reference for immutable browser caching (Cache-Control: public, max-age=31536000, immutable; otherwise public, max-age=60, must-revalidate), conditional If-None-Match (HTTP 304), CORS/CORP headers (Access-Control-Allow-Origin, Vary: Origin, Access-Control-Expose-Headers: ETag, Cross-Origin-Resource-Policy: cross-origin), and HTTP 404 when no avatar is configured.",
+        "description": "Stream a user's shared avatar image bytes from cache (TTL 3600s) with fail-open fallback to isolated profile media storage. Public read-only route so every Asodya app renders the same avatar. Supports optional query parameter v matching avatar_reference for immutable browser caching (Cache-Control: public, max-age=31536000, immutable; otherwise public, max-age=60, must-revalidate), conditional If-None-Match (HTTP 304), CORS/CORP headers (Access-Control-Allow-Origin, Vary: Origin, Access-Control-Expose-Headers: ETag, Cross-Origin-Resource-Policy: cross-origin), and HTTP 404 when no avatar is configured.",
         "operationId": "gateway_get__user_avatar_v1__user_uuid_id_",
         "parameters": [
           {
@@ -9981,7 +9981,7 @@
                 }
               }
             },
-            "description": "FSM avatar download failed."
+            "description": "Profile media storage avatar download failed."
           },
           "503": {
             "content": {
@@ -9991,7 +9991,7 @@
                 }
               }
             },
-            "description": "PROFILE_FSM_APP_KEY or profile database storage is unavailable."
+            "description": "Profile media storage or profile database storage is unavailable."
           }
         },
         "security": [],
@@ -10012,7 +10012,7 @@
     },
     "/user/profile/v1/": {
       "get": {
-        "description": "Read the authenticated user's unified profile under /user/. Merges safe account fields from defaultdb_user with normalized 1-to-1 user_profile_details fields, the shared avatar_url when an avatar exists, and the connected Asodya apps summary. Requires a valid sid session cookie. Responses use Option 2 JSON envelope and disable caching.",
+        "description": "Read the authenticated user's unified profile under /user/. Merges safe account fields from defaultdb_user with normalized 1-to-1 user_profile_details fields, the shared avatar_url when an avatar exists, and the connected Asodya apps summary. Requires a valid sid session cookie. Responses use structured JSON envelope and disable caching.",
         "operationId": "gateway_get__user_profile_v1_",
         "parameters": [],
         "responses": {
@@ -10071,13 +10071,13 @@
           {
             "label": "cURL",
             "lang": "Shell",
-            "source": "curl --request GET 'https://api.asodya.com/user/profile/v1/' \\\n  --cookie \"sid=<session>; csrf=<csrf>\""
+            "source": "curl --request GET 'https://api.asodya.com/user/profile/v1/' \\\n --cookie \"sid=<session>; csrf=<csrf>\""
           }
         ],
         "x-source": "api_for_apps/src/presentation/profile.rs"
       },
       "patch": {
-        "description": "Update allowed account fields (first_name, last_name, phone_number) on defaultdb_user and upsert normalized fields on user_profile_details. Omitted fields remain unchanged; explicit null clears nullable fields; unknown fields are rejected. Requires an authenticated user session cookie and matching csrf cookie plus X-CSRF-Token header. Responses use Option 2 JSON envelope.",
+        "description": "Update allowed account fields (first_name, last_name, phone_number) on defaultdb_user and upsert normalized fields on user_profile_details. Omitted fields remain unchanged; explicit null clears nullable fields; unknown fields are rejected. Requires an authenticated user session cookie and matching csrf cookie plus X-CSRF-Token header. Responses use structured JSON envelope.",
         "operationId": "gateway_patch__user_profile_v1_",
         "parameters": [
           {
@@ -10188,7 +10188,7 @@
           {
             "label": "cURL",
             "lang": "Shell",
-            "source": "curl --request PATCH 'https://api.asodya.com/user/profile/v1/' \\\n  --header 'Content-Type: application/json' \\\n  --cookie 'sid=<session>; csrf=<csrf>' \\\n  --header 'X-CSRF-Token: <csrf>' \\\n  --data '{\"first_name\":\"Ada\",\"theme_mode\":\"dark\"}'"
+            "source": "curl --request PATCH 'https://api.asodya.com/user/profile/v1/' \\\n --header 'Content-Type: application/json' \\\n --cookie 'sid=<session>; csrf=<csrf>' \\\n --header 'X-CSRF-Token: <csrf>' \\\n --data '{\"first_name\":\"Ada\",\"theme_mode\":\"dark\"}'"
           }
         ],
         "x-source": "api_for_apps/src/presentation/profile.rs"
@@ -10962,7 +10962,7 @@
             }
           ],
           "default": null,
-          "description": "The calling application. Replaces `app`. Default allowed values: annotations, autodroid, certifications, cortex, asodya-domain, reports, tasks, supports, profile, admin, oryzelo, parallax (overridable via configured applications)."
+          "description": "The calling application. Replaces `app`. Registered values: annotations, autodroid, certifications, cortex, asodya-domain, reports, tasks, supports, profile, admin, oryzelo, parallax."
         },
         "app": {
           "anyOf": [
@@ -11059,7 +11059,7 @@
         },
         "app_id": {
           "type": "string",
-          "description": "The calling application. Replaces `app`. Default allowed values: annotations, autodroid, certifications, cortex, asodya-domain, reports, tasks, supports, profile, admin, oryzelo, parallax (overridable via configured applications)."
+          "description": "The calling application. Replaces `app`. Registered values: annotations, autodroid, certifications, cortex, asodya-domain, reports, tasks, supports, profile, admin, oryzelo, parallax."
         },
         "app": {
           "type": "string",
@@ -11518,118 +11518,6 @@
         "error_title",
         "error_message",
         "server_timestamp"
-      ]
-    },
-    "DatabaseUserModel": {
-      "type": "object",
-      "properties": {
-        "id": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "uuid_id": {
-          "type": "string"
-        },
-        "username": {
-          "type": "string"
-        },
-        "first_name": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "last_name": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "email": {
-          "type": "string"
-        },
-        "password": {
-          "type": "string"
-        },
-        "access_level": {
-          "type": "integer",
-          "default": 1
-        },
-        "is_active": {
-          "type": "boolean",
-          "default": true
-        },
-        "last_login": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "date_joined": {
-          "type": "string"
-        },
-        "phone_number": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "supabase_user_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "exp": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        }
-      },
-      "required": [
-        "uuid_id",
-        "username",
-        "email",
-        "password",
-        "date_joined"
       ]
     },
     "SupportTicketIndexModel": {
@@ -12977,12 +12865,12 @@
               "type": "null"
             }
           ],
-          "description": "Optional conversation id to tag and persist turn history in Hippocampus",
+          "description": "Optional conversation id to tag and persist turn history in memory storage",
           "default": null
         },
         "temporary": {
           "type": "boolean",
-          "description": "When true (e.g. incognito mode), do not persist conversation turn to Hippocampus",
+          "description": "When true (e.g. incognito mode), do not persist conversation turn to memory storage",
           "default": false
         },
         "tenant_id": {
@@ -13868,7 +13756,7 @@
               "type": "null"
             }
           ],
-          "description": "Optional conversation id to tag and persist turn history in Hippocampus",
+          "description": "Optional conversation id to tag and persist turn history in memory storage",
           "default": null
         },
         "auto_retrieval": {
@@ -16876,109 +16764,6 @@
         "stale"
       ]
     },
-    "Settings": {
-      "type": "object",
-      "properties": {
-        "server_host": {
-          "type": "string"
-        },
-        "server_port": {},
-        "environment": {
-          "type": "string"
-        },
-        "database_url": {
-          "type": "string",
-          "description": "PostgreSQL `asodya_reports` in production (`postgres://...`), SQLite in tests (`sqlite:...`)."
-        },
-        "couchdb_url": {
-          "type": "string"
-        },
-        "couchdb_database": {
-          "type": "string"
-        },
-        "couchdb_user": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "couchdb_password": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "redis_url": {
-          "type": "string"
-        },
-        "redis_namespace": {
-          "type": "string"
-        },
-        "service_api_key": {
-          "type": "string",
-          "description": "Key of local operator tools (`x-reports-service-key`), env REPORTS_SERVICE_API_KEY."
-        },
-        "api_keys": {
-          "type": "object",
-          "additionalProperties": true,
-          "description": "Named app keys, env REPORTS_API_KEYS (JSON object: app name to key)."
-        },
-        "result_ttl_secs": {
-          "type": "integer"
-        },
-        "gate_ttl_secs": {
-          "type": "integer"
-        },
-        "max_scan_rows": {
-          "type": "integer"
-        },
-        "row_cache_rows": {
-          "type": "integer"
-        },
-        "domain_api_url": {
-          "type": "string",
-          "description": "domain_api itself (server to server)."
-        },
-        "domain_public_url": {
-          "type": "string",
-          "description": "domain_api through the gateway (browser image links)."
-        },
-        "domain_cache_ttl_secs": {
-          "type": "integer"
-        },
-        "domain_timeout_ms": {
-          "type": "integer"
-        }
-      },
-      "required": [
-        "server_host",
-        "server_port",
-        "environment",
-        "database_url",
-        "couchdb_url",
-        "couchdb_database",
-        "redis_url",
-        "redis_namespace",
-        "service_api_key",
-        "api_keys",
-        "result_ttl_secs",
-        "gate_ttl_secs",
-        "max_scan_rows",
-        "row_cache_rows",
-        "domain_api_url",
-        "domain_public_url",
-        "domain_cache_ttl_secs",
-        "domain_timeout_ms"
-      ]
-    },
     "ProjectRecord": {
       "type": "object",
       "properties": {
@@ -17196,10 +16981,6 @@
         "project",
         "is_project_admin"
       ]
-    },
-    "RedisCache": {
-      "type": "object",
-      "properties": {}
     },
     "MemoryCache": {
       "type": "object",
@@ -17718,7 +17499,7 @@
       "type": "object",
       "properties": {
         "offline": {
-          "description": "When true, every call fails like an unreachable CouchDB."
+          "description": "When true, every call fails like an unreachable document store."
         }
       },
       "required": [
@@ -17802,32 +17583,11 @@
         "command"
       ]
     },
-    "AppState": {
-      "type": "object",
-      "properties": {
-        "stores": {
-          "$ref": "#/components/schemas/Stores"
-        },
-        "datasets": {},
-        "keys": {
-          "$ref": "#/components/schemas/ServiceKeyRing"
-        },
-        "settings": {
-          "$ref": "#/components/schemas/Settings"
-        }
-      },
-      "required": [
-        "stores",
-        "datasets",
-        "keys",
-        "settings"
-      ]
-    },
     "HealthResponse": {
       "type": "object",
       "properties": {
         "status": {
-          "description": "ok, degraded (Redis down: no cache) or down (PostgreSQL or CouchDB down)"
+          "description": "ok, degraded (cache unavailable) or down (persistent storage unavailable)"
         },
         "version": {},
         "postgres": {
@@ -20119,7 +19879,7 @@
       "type": "object",
       "additionalProperties": false,
       "minProperties": 1,
-      "description": "At least one mutable field is required. Self-deactivation (is_active=false) and self-demotion (non-administrator role) are rejected with HTTP 400.",
+      "description": "At least one mutable field is required. Self-deactivation and self-demotion are rejected with HTTP 400.",
       "properties": {
         "is_active": {
           "type": "boolean"

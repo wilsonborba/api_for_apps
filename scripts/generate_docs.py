@@ -1135,24 +1135,24 @@ def rust_certifications(repo):
      params.append({'name':p_match.group(1),'in':'path','required':True,'schema':{'type':'string'}})
     if path=='/downloads/{platform}' and method=='get':
      release_responses={
-      '200':{'description':'Current approved release metadata. No FSM reference or credential is exposed.','content':{'application/json':{'schema':{'$ref':'#/components/schemas/Certifications_AppReleaseMetadata'}}}},
+      '200':{'description':'Current approved release metadata. No internal storage reference or credential is exposed.','content':{'application/json':{'schema':{'$ref':'#/components/schemas/Certifications_AppReleaseMetadata'}}}},
       '404':{'description':'No active release exists for this platform.'}
      }
      for platform in ('android','linux-x64'):
       concrete='/downloads/'+platform
       operation('certifications',concrete,method,'Read '+platform+' release metadata',
-       'Only these two platform paths are public. The returned download_url uses the gateway API; package bytes remain in FSM behind the backend.',[],None,release_responses,str(f.relative_to(a.workspace))+':'+str(text[:match.start()].count('\n')+1))
+       'Only these two platform paths are public. The returned download_url uses the gateway API; package bytes remain in private release storage behind the backend.',[],None,release_responses,str(f.relative_to(a.workspace))+':'+str(text[:match.start()].count('\n')+1))
      continue
     if path in ('/downloads/android/apk','/downloads/linux-x64/tar.gz') and method in ('get','head'):
      mime='application/vnd.android.package-archive' if path.endswith('/apk') else 'application/gzip'
      release_responses={
       '200':{'description':'Approved package bytes.' if method=='get' else 'Package headers without a response body.',
        'headers':{'Content-Length':{'schema':{'type':'integer'}},'Content-Disposition':{'schema':{'type':'string'}},'ETag':{'schema':{'type':'string'},'description':'Quoted SHA-256 digest.'}}},
-      '404':{'description':'No active release exists.'},'503':{'description':'FSM content is unavailable or fails integrity verification.'}
+      '404':{'description':'No active release exists.'},'503':{'description':'Release content is unavailable or fails integrity verification.'}
      }
      if method=='get':release_responses['200']['content']={mime:{'schema':{'type':'string','format':'binary'}}}
      operation('certifications',path,method,'Download approved '+('Android APK' if path.endswith('/apk') else 'Linux x64 archive'),
-      'Public read-only API proxy. GET streams verified FSM bytes; HEAD has no body. Package metadata and activation are managed separately by an administrator.',[],None,release_responses,str(f.relative_to(a.workspace))+':'+str(text[:match.start()].count('\n')+1))
+      'Public read-only API proxy. GET streams verified package bytes; HEAD has no body. Package metadata and activation are managed separately by an administrator.',[],None,release_responses,str(f.relative_to(a.workspace))+':'+str(text[:match.start()].count('\n')+1))
      continue
     if path.startswith('/admin/downloads/') and method=='post':
      release_body=None
@@ -1281,9 +1281,9 @@ def rust_certifications(repo):
     elif path=='/studies/{study_id}/questions/{question_id}/visuals' and method=='post':
      responses={'201':{'description':'Uploaded question visual receipt. Durable identical replay succeeds prior to job expiry lookup.','content':{'application/json':{'schema':{'$ref':'#/components/schemas/Certifications_UploadVisualReceipt'}}}},'400':{'description':'visual_insert_failed: insertion/persistence failure after compensation attempt and no matching winner.'},'401':{'description':'Authentication required.'},'403':{'description':'Caller does not own this study or prepared render job owner mismatch.'},'404':{'description':'Study, question or prepared job not found.'},'409':{'description':'Study/question version mismatch, reused question conflict, or concurrent publication/hash conflict.'},'410':{'description':'study_expired: elapsed draft or expired study.'},'422':{'description':'render_job_expired or payload validation failed.'},'503':{'description':'Database, storage or Reports service unavailable.'}}
     elif path=='/studies/{study_id}/questions/{question_id}/visuals/{visual_id}' and method=='get':
-     responses={'200':{'description':'Rendered question visual PNG bytes. Response is private to the study owner with Cache-Control: no-store enforced by shared backend presentation middleware.','headers':{'Cache-Control':{'description':'Strict no-store cache control enforced by shared presentation middleware.','schema':{'type':'string','example':'no-store'}}},'content':{'image/png':{'schema':{'type':'string','format':'binary'}}}},'403':{'description':'Caller does not own this study question or visual.'},'404':{'description':'Visual not found.'},'503':{'description':'FSM visual store unavailable.'}}
+     responses={'200':{'description':'Rendered question visual PNG bytes. Response is private to the study owner with Cache-Control: no-store enforced by shared backend presentation middleware.','headers':{'Cache-Control':{'description':'Strict no-store cache control enforced by shared presentation middleware.','schema':{'type':'string','example':'no-store'}}},'content':{'image/png':{'schema':{'type':'string','format':'binary'}}}},'403':{'description':'Caller does not own this study question or visual.'},'404':{'description':'Visual not found.'},'503':{'description':'Visual store unavailable.'}}
     elif path=='/attempts/{attempt_id}/question_versions/{question_version_id}/visuals/{visual_id}' and method=='get':
-     responses={'200':{'description':'Pinned attempt question visual PNG bytes. Response is private to the attempt caller with strict no-store cache control. Source contract from certifications_api v2 without asserting deployed runtime availability.','headers':{'Cache-Control':{'description':'Strict no-store cache control enforced by shared presentation middleware.','schema':{'type':'string','example':'private, no-store'}},'X-Content-Type-Options':{'description':'Content type sniffing protection.','schema':{'type':'string','example':'nosniff'}}},'content':{'image/png':{'schema':{'type':'string','format':'binary'}}}},'401':{'description':'Authentication required.'},'403':{'description':'Attempt caller mismatch or unauthorized.'},'404':{'description':'Attempt, question version, or visual not found.'},'503':{'description':'FSM visual store unavailable.'}}
+     responses={'200':{'description':'Pinned attempt question visual PNG bytes. Response is private to the attempt caller with strict no-store cache control. Source contract from certifications_api v2 without asserting deployed runtime availability.','headers':{'Cache-Control':{'description':'Strict no-store cache control enforced by shared presentation middleware.','schema':{'type':'string','example':'private, no-store'}},'X-Content-Type-Options':{'description':'Content type sniffing protection.','schema':{'type':'string','example':'nosniff'}}},'content':{'image/png':{'schema':{'type':'string','format':'binary'}}}},'401':{'description':'Authentication required.'},'403':{'description':'Attempt caller mismatch or unauthorized.'},'404':{'description':'Attempt, question version, or visual not found.'},'503':{'description':'Visual store unavailable.'}}
     elif path=='/studies/{study_id}/questions/{question_id}/visual' and method=='post':
      responses={'403':{'description':'Caller does not own this study question.'},'404':{'description':'Question not found.'},'409':{'description':'reused_question_immutable: reused questions cannot be mutated or have visuals altered.'},'422':{'description':'deprecated_visual_endpoint: direct visual_spec rendering is obsolete; use 2-stage prepare (/visual_jobs) and upload (/visuals).'}}
     else:
@@ -1618,10 +1618,10 @@ def rust_cortex(repo):
      unknown=[]
     elif hname=='graph':
      responses={'200':{'description':'Memory graph loaded.','content':{'application/json':{'schema':{'type':'object','required':['message','data'],'properties':{'message':{'type':'string'},'data':{'type':'object','required':['nodes','edges'],'properties':{'nodes':{'type':'array','items':{'type':'object'}},'edges':{'type':'array','items':{'type':'object'}}},'additionalProperties':True}}}}}},'400':{'description':'Invalid query parameters.'},'403':{'description':'Gateway session or administrator authorization failed.'},'503':{'description':'Upstream memory service unavailable.'}}
-     unknown=['Upstream Hippocampus node/edge metadata fields vary by memory type and are passed through.']
+     unknown=['Upstream memory graph node and edge metadata fields vary by memory type and are passed through.']
     elif hname=='node':
      responses={'200':{'description':'Memory graph node loaded.','content':{'application/json':{'schema':{'type':'object','required':['message','data'],'properties':{'message':{'type':'string'},'data':{'type':'object','required':['nodes','edges','node'],'properties':{'nodes':{'type':'array','items':{'type':'object'}},'edges':{'type':'array','items':{'type':'object'}},'node':{'type':'object'}},'additionalProperties':True}}}}}},'400':{'description':'Invalid query parameters.'},'404':{'description':'Node not found.'},'403':{'description':'Gateway session or administrator authorization failed.'},'503':{'description':'Upstream memory service unavailable.'}}
-     unknown=['Upstream Hippocampus node/edge metadata fields vary by memory type and are passed through.']
+     unknown=['Upstream memory graph node and edge metadata fields vary by memory type and are passed through.']
     else:
      unknown=['Response data is built by Cortex code; detailed data shape requires central review.']
      responses={'200':{'description':'Cortex result in the message/data envelope. Consult the linked handler for the data shape.','content':{'application/json':{'schema':{'type':'object','required':['message','data'],'properties':{'message':{'type':'string'},'data':{}}}}}},'400':{'description':'Cortex validation or business error. data.error_number identifies the process.'},'403':{'description':'Gateway session or administrator authorization failed.'},'503':{'description':'A required service is unavailable. data.error_number identifies the process.'}}
@@ -1657,9 +1657,9 @@ def rust_cortex(repo):
     if method=='get' and path in ('/downloads/android','/downloads/android/apk'):
      head_responses={'200':{'description':'Successful HEAD metadata response; the response has no body.'}}
      if path=='/downloads/android/apk':
-      head_responses.update({'404':{'description':'APK release is not configured or the stored artifact is missing.'},'503':{'description':'APK release configuration or FSM metadata probe is unavailable.'}})
+      head_responses.update({'404':{'description':'APK release is not configured or the stored artifact is missing.'},'503':{'description':'APK release configuration or storage metadata probe is unavailable.'}})
      else:
-      head_responses['503']={'description':'FSM metadata probe is unavailable.'}
+      head_responses['503']={'description':'Storage metadata probe is unavailable.'}
      operation('cortex',path,'head','HEAD '+path,'HEAD uses the corresponding GET route and returns its status and headers without a response body.',params,None,head_responses,str(f.relative_to(a.workspace))+':'+str(text[:match.start()].count('\n')+1),unknown=[])
  return new,old
 
@@ -2717,7 +2717,7 @@ def rust_autodroid(repo):
  base_src='autodroid/lib/presentation/api/mod.rs'
  gw_src='api_for_apps/src/presentation/autodroid.rs'
 
- operation('autodroid','/health','get','Check AutoDroid cloud health','Read-only liveness check for the AutoDroid v2 cloud service. Returns a Rule 28 Option 2 envelope.',[],None,{
+ operation('autodroid','/health','get','Check AutoDroid cloud health','Read-only liveness check for the AutoDroid v2 cloud service. Returns a structured JSON envelope.',[],None,{
   '200':json_resp('AutoDroid cloud is healthy.',envelope(sref('AutodroidHealthData'),'health_ok')),
  },base_src)
  operation('autodroid','/ready','get','Check AutoDroid cloud readiness','Read-only readiness check verifying AutoDroid cloud storage backends. Returns HTTP 503 when storage is unavailable.',[],None,{
@@ -3002,11 +3002,11 @@ def rust_tasks(repo):
    if path=='/health' and method=='get':
     responses={'200':json_resp('Tasks API service is healthy.',envelope(sref('TasksHealthData'),'health_ok'))}
     summary='Check Tasks API health'
-    desc='Read-only liveness check returning a Rule 28 Option 2 envelope.'
+    desc='Read-only liveness check returning a structured JSON envelope.'
    elif path=='/ready' and method=='get':
     responses={'200':json_resp('Tasks API stores are ready.',envelope(sref('TasksReadyData'),'ready')),'503':json_resp('One or more configured backing stores are unavailable.',envelope(sref('TasksReadyData'),'not_ready'))}
     summary='Check Tasks API readiness'
-    desc='Read-only readiness probe verifying configured backing stores (PostgreSQL, CouchDB, Redis, FSM).'
+    desc='Read-only readiness probe verifying configured backing stores.'
    elif path=='/version' and method=='get':
     responses={'200':json_resp('Tasks API version metadata.',envelope(sref('TasksVersionData'),'version_retrieved'))}
     summary='Read running Tasks API version'
@@ -3021,7 +3021,7 @@ def rust_tasks(repo):
     summary='Get anonymous public shared task card'
     desc='Read-only strict minimal public allowlist projection (T2.25). Private fields and identifiers are never exposed.'
    elif path.startswith('/downloads/') and path.count('/')==2 and method=='get':
-    responses={'200':json_resp('Platform release metadata (FSM primary with GitHub Releases fallback).',envelope(sref('TasksPayloadObject'),'download_metadata_retrieved'))}
+    responses={'200':json_resp('Platform release metadata (primary media storage with GitHub Releases fallback).',envelope(sref('TasksPayloadObject'),'download_metadata_retrieved'))}
     summary=f'Get public {path.rsplit("/",1)[-1]} release metadata'
     desc='Public read-only release availability metadata proxied through /apps/tasks/v1.'
    elif path=='/downloads/macos/installer' and method=='get':
@@ -3031,7 +3031,7 @@ def rust_tasks(repo):
    elif path.startswith('/downloads/') and method in ('get','head'):
     responses={'200':{'description':'Release binary artifact bytes with ETag, SHA-256, Accept-Ranges, and Content-Disposition.', 'content':{'application/octet-stream':{'schema':{'type':'string','format':'binary'}}}},'404':json_resp('Release artifact not available.',err_ref)}
     summary=f'{method.upper()} {path}'
-    desc='Public proxied release artifact download backed by Tasks FSM storage and GitHub Releases fallback.'
+    desc='Public proxied release artifact download backed by Tasks media storage and GitHub Releases fallback.'
    else:
     responses=standard_responses(method,path)
     summary=f'{method.upper()} {path}'
@@ -3071,11 +3071,11 @@ def apple_download_contract(app, repo):
   operation(app,path,'get','Read '+platform+' installation channel','Read-only operator-approved Apple channel. Missing configuration is available=false; invalid configuration is503. macOS requires signing/notarization readiness evidence; iOS exposes only an approved App Store or TestFlight URL. No unsigned application or simulator installer. This source contract does not claim deployment availability.',[],None,{'200':{'description':'Verified channel metadata or explicit unavailable state.','content':{'application/json':{'schema':schema}}},'503':{'description':'Configured release cannot be verified.'}},location)
   if platform!='ios':
    for method in ('get','head'):
-    responses={'200':{'description':'Verified Mac ZIP bytes.' if method=='get' else 'Mac ZIP headers without a response body.','headers':{'Content-Length':{'schema':{'type':'integer'}},'ETag':{'schema':{'type':'string'},'description':'Quoted SHA-256 digest.'},'Content-Disposition':{'schema':{'type':'string'}}}},'404':{'description':'No configured release exists.'},'503':{'description':'Release source or scoped FSM bytes are unavailable or invalid.'}}
+    responses={'200':{'description':'Verified Mac ZIP bytes.' if method=='get' else 'Mac ZIP headers without a response body.','headers':{'Content-Length':{'schema':{'type':'integer'}},'ETag':{'schema':{'type':'string'},'description':'Quoted SHA-256 digest.'},'Content-Disposition':{'schema':{'type':'string'}}}},'404':{'description':'No configured release exists.'},'503':{'description':'Release source or scoped release bytes are unavailable or invalid.'}}
     if method=='get':responses['200']['content']={'application/zip':{'schema':{'type':'string','format':'binary'}}}
     # Replace only these newly reviewed concrete operations, not sibling contracts.
     full='/apps/'+app+'/v1'+path+'/zip';seen.discard((full,method));operations.get(full,{}).pop(method,None)
-    operation(app,path+'/zip',method,'Download verified Mac ZIP','Fixed gateway byte route. Uses app-scoped FSM identity. No caller URL or raw storage reference is accepted. GET checks size, digest and terminal EOF before releasing the final chunk.',[],None,responses,location)
+    operation(app,path+'/zip',method,'Download verified Mac ZIP','Fixed gateway byte route. Uses app-scoped release storage. No caller URL or raw storage reference is accepted. GET checks size, digest and terminal EOF before releasing the final chunk.',[],None,responses,location)
 apple_download_contract('certifications',a.workspace/'certifications_api')
 apple_download_contract('cortex',a.workspace/'cortex_api')
 version_source=a.workspace/'cortex_api/src/presentation/version.rs'

@@ -13828,17 +13828,48 @@ async fn support_catalog_aliases_list_subjects_empty_upload_and_cors_expose_head
     )
     .await;
     assert_eq!(st, StatusCode::OK);
-    let exposed = hdrs
-        .get("access-control-expose-headers")
-        .and_then(|v| v.to_str().ok())
-        .unwrap_or("");
+    let exposed_values: Vec<&str> = hdrs
+        .get_all("access-control-expose-headers")
+        .iter()
+        .filter_map(|v| v.to_str().ok())
+        .collect();
+    assert_eq!(
+        exposed_values.len(),
+        1,
+        "Expected single merged Access-Control-Expose-Headers header, got: {exposed_values:?}"
+    );
     assert!(
-        exposed.contains("Retry-After"),
-        "Missing Retry-After in Access-Control-Expose-Headers: {exposed}"
+        exposed_values[0].contains("Retry-After"),
+        "Missing Retry-After in Access-Control-Expose-Headers: {}",
+        exposed_values[0]
     );
     let rows = listed["data"].as_array().unwrap();
     assert_eq!(rows.len(), 2);
     assert!(rows.iter().all(|row| row["subject"].as_str().is_some()));
+
+    // 2b. Verify add_cors merges upstream expose-headers into a single header (no duplicates).
+    let mut mock_res = axum::http::Response::builder()
+        .status(StatusCode::OK)
+        .header(
+            "access-control-expose-headers",
+            "Content-Disposition, Content-Length, ETag",
+        )
+        .body(Body::empty())
+        .unwrap();
+    let mut mock_req_headers = axum::http::HeaderMap::new();
+    mock_req_headers.insert("origin", "https://supports.asodya.com".parse().unwrap());
+    presentation::add_cors_for_test(&mut mock_res, &mock_req_headers, true);
+    let merged_exposed: Vec<&str> = mock_res
+        .headers()
+        .get_all("access-control-expose-headers")
+        .iter()
+        .filter_map(|v| v.to_str().ok())
+        .collect();
+    assert_eq!(merged_exposed.len(), 1);
+    assert_eq!(
+        merged_exposed[0],
+        "Content-Disposition, Content-Length, ETag, Retry-After"
+    );
 
     // 3. Empty 0-byte attachment upload is rejected cleanly with 422 empty_attachment.
     let boundary = "----TestEmptyBoundary";

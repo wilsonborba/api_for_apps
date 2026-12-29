@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.17.4] - 2026-12-29
+
+### Bug Fixes
+
+- *(cors)* Merge Access-Control-Expose-Headers into one header value (#124) ([`bc2f19a`](https://github.com/wilsonborba/api_for_apps/commit/bc2f19ac181065ee81ca9cd1f3e5c1fb8e18cabb))
+
+### Miscellaneous Tasks
+
+- *(gitflow)* Back-merge v1.17.3 into development ([`db22f2f`](https://github.com/wilsonborba/api_for_apps/commit/db22f2f10cd86dadaef03f888520095ab4c10365))
+- *(gitflow)* Back-merge v1.17.3 into feature/main ([`7d76ae8`](https://github.com/wilsonborba/api_for_apps/commit/7d76ae892c7e5649e59203c493157635fe0ca14a))
+- *(gitflow)* Merge feature/124-merge-cors-expose-headers into feature/main ([`4081e74`](https://github.com/wilsonborba/api_for_apps/commit/4081e74883437692e67c7a4e2fb8a2dbb52e719c))
+- *(gitflow)* Promote feature/main to development for v1.17.4 ([`a91d788`](https://github.com/wilsonborba/api_for_apps/commit/a91d788655f2eabccc6de942c3c18e80d0ccacb7))
 ## [1.17.3] - 2026-12-29
 
 ### Features
@@ -32,6 +44,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - *(gitflow)* Sync main into development ([`d801cc1`](https://github.com/wilsonborba/api_for_apps/commit/d801cc15b3517abe970c3cd884e00a5b653a6af8))
 - *(gitflow)* Back-merge v1.17.0 into feature/main ([`d050ae2`](https://github.com/wilsonborba/api_for_apps/commit/d050ae2ac03811fd38b3a58d5f97f6a73f5f6a02))
 - *(gitflow)* Sync feature/main with main ([`3db995a`](https://github.com/wilsonborba/api_for_apps/commit/3db995adaa39002b01b4ef8e6e4476d1b09fc0be))
+- *(release)* Publish api_for_apps v1.17.3 ([`21ce53c`](https://github.com/wilsonborba/api_for_apps/commit/21ce53c9a7201b1f21ca1e075af764340b1cf7dc))
 ## [1.17.2] - 2026-12-27
 
 ### Bug Fixes

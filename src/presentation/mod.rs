@@ -179,6 +179,10 @@ fn allowed_origin(s: &State, origin: &str) -> bool {
     }
     regex::Regex::new(r"^https?://(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|172\.\d+\.\d+\.\d+|100\.\d+\.\d+\.\d+)(:\d+)?$").unwrap().is_match(origin)
 }
+#[cfg(test)]
+pub(crate) fn add_cors_for_test(r: &mut Response, h: &HeaderMap, allowed: bool) {
+    add_cors(r, h, allowed);
+}
 fn add_cors(r: &mut Response, h: &HeaderMap, allowed: bool) {
     if allowed {
         let hs = r.headers_mut();
@@ -187,12 +191,27 @@ fn add_cors(r: &mut Response, h: &HeaderMap, allowed: bool) {
             hs.insert("vary", "Origin".parse().unwrap());
         }
         hs.insert("access-control-allow-credentials", "true".parse().unwrap());
-        // Retry timing is nonsecret response metadata. Preserve any upstream
-        // exposed fields and keep the existing allowed-origin boundary.
-        hs.append(
-            "access-control-expose-headers",
-            "Retry-After".parse().unwrap(),
-        );
+        // Retry timing is nonsecret response metadata. Merge any upstream
+        // exposed fields into a single comma-separated header so reverse
+        // proxies and HTTP/2 clients never drop earlier values.
+        let mut exposed: Vec<String> = hs
+            .get_all("access-control-expose-headers")
+            .iter()
+            .filter_map(|v| v.to_str().ok())
+            .flat_map(|s| s.split(','))
+            .map(|part| part.trim())
+            .filter(|part| !part.is_empty())
+            .map(str::to_owned)
+            .collect();
+        if !exposed
+            .iter()
+            .any(|name| name.eq_ignore_ascii_case("Retry-After"))
+        {
+            exposed.push("Retry-After".to_owned());
+        }
+        if let Ok(val) = exposed.join(", ").parse() {
+            hs.insert("access-control-expose-headers", val);
+        }
     }
     if h.contains_key("access-control-request-method") {
         let hs = r.headers_mut();

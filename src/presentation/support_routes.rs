@@ -130,7 +130,7 @@ pub async fn handle(
         };
         let source_app = params
             .get("source_app")
-            .map(|a| a.trim().to_lowercase())
+            .map(|a| support::normalize_source_app(a))
             .filter(|a| !a.is_empty());
         let status = params.get("status").filter(|a| !a.is_empty());
         let owner = (!admin).then(|| text(&u, "user_uuid_id"));
@@ -146,8 +146,23 @@ pub async fn handle(
             .await
         {
             Ok(ts) => {
-                let items: Vec<Value> = ts.into_iter().map(support::with_user_uuid_id).collect();
-                response(200, "Support tickets retrieved successfully.", json!(items))
+                let enriched = futures_util::future::join_all(ts.into_iter().map(|t| async {
+                    let mut item = support::with_user_uuid_id(t);
+                    if let Some(tid) = item["id"].as_str()
+                        && let Some(doc) = s.support.get(tid).await
+                    {
+                        if let Some(subject) = doc.get("subject").filter(|v| !v.is_null()) {
+                            item["subject"] = subject.clone();
+                        }
+                    }
+                    item
+                }))
+                .await;
+                response(
+                    200,
+                    "Support tickets retrieved successfully.",
+                    json!(enriched),
+                )
             }
             Err(_) => response(400, "Failed to retrieve support tickets.", Value::Null),
         };
@@ -414,6 +429,10 @@ async fn download_attachment(s: &State, u: &Value, raw_ref: &str) -> Response {
         .status(StatusCode::OK)
         .header(CONTENT_TYPE, content_type)
         .header(CONTENT_DISPOSITION, content_disposition)
+        .header(
+            "access-control-expose-headers",
+            "Content-Disposition, Content-Length, ETag",
+        )
         .header("x-content-type-options", "nosniff")
         .header(CACHE_CONTROL, "private, no-store");
     if let Some(len) = content_length {
@@ -450,9 +469,24 @@ fn safe_content_type(raw: Option<&str>) -> &'static str {
         "application/pdf" => "application/pdf",
         "text/plain" => "text/plain; charset=utf-8",
         "text/csv" => "text/csv; charset=utf-8",
+        "text/markdown" => "text/markdown; charset=utf-8",
         "application/json" => "application/json",
         "application/zip" => "application/zip",
         "application/gzip" => "application/gzip",
+        "application/x-tar" => "application/x-tar",
+        "application/x-7z-compressed" => "application/x-7z-compressed",
+        "application/rtf" => "application/rtf",
+        "application/msword" => "application/msword",
+        "application/vnd.ms-excel" => "application/vnd.ms-excel",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" => {
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        }
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document" => {
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        }
+        "application/vnd.openxmlformats-officedocument.presentationml.presentation" => {
+            "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+        }
         "video/mp4" => "video/mp4",
         "video/webm" => "video/webm",
         "audio/mpeg" => "audio/mpeg",
@@ -541,6 +575,14 @@ async fn attachment(s: &State, u: &Value, h: &HeaderMap, b: Bytes) -> Response {
     let Some((name, mime, data)) = file else {
         return detail(422, "File is required");
     };
+    if data.is_empty() {
+        return envelope(
+            422,
+            "empty_attachment",
+            "Attachment file must not be empty.",
+            Value::Null,
+        );
+    }
     if data.len() > 15 * 1024 * 1024 {
         return response(
             400,

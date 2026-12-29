@@ -96,10 +96,21 @@ pub async fn require(s: &State, id: &str, user: &str, admin: bool) -> Result<Val
     Ok(t)
 }
 
+/// Normalizes common application aliases to canonical central catalog IDs.
+pub fn normalize_source_app(raw: &str) -> String {
+    let cleaned = raw.trim().to_lowercase();
+    match cleaned.as_str() {
+        "support" => "supports".to_owned(),
+        "asodya" | "asodya-domain" => "domain".to_owned(),
+        "oryza-elo" => "oryzaelo".to_owned(),
+        _ => cleaned,
+    }
+}
+
 /// Opens a ticket for a registered application; `None` when `source_app` is
 /// not in the central app catalog (the database foreign key enforces the same).
 pub async fn create(s: &State, u: &Value, b: &Value) -> Result<Option<Value>> {
-    let source_app = b["source_app"].as_str().unwrap_or("").trim().to_lowercase();
+    let source_app = normalize_source_app(b["source_app"].as_str().unwrap_or(""));
     if !crate::dal::local::plans::app_exists(&s.db, &source_app).await? {
         return Ok(None);
     }

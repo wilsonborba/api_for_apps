@@ -31,6 +31,15 @@ async fn main() -> anyhow::Result<()> {
         return Ok(());
     }
     let _purger = domain::services::app_logs::spawn_purger(state.clone());
+    // Keep the central application catalog synchronized on server startup so
+    // Support tickets and telemetry accept every registered Asodya application.
+    if let Err(err) = state
+        .db
+        .sync_log_apps(&core::settings::catalog_apps())
+        .await
+    {
+        tracing::warn!(%err, "Startup catalog_apps synchronization skipped");
+    }
     let bind = format!(
         "{}:{}",
         if settings.get("HOST").is_empty() {

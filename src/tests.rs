@@ -13755,3 +13755,114 @@ async fn support_ticket_pg_column_type_and_end_to_end_lifecycle() {
     .await;
     assert_eq!(st, StatusCode::OK);
 }
+
+#[tokio::test]
+async fn support_catalog_aliases_list_subjects_empty_upload_and_cors_expose_headers() {
+    let s = state().await;
+    seed_support_apps_and_sessions(&s).await;
+    // Sync full central catalog (same call performed on startup).
+    s.db.sync_log_apps(&crate::core::settings::catalog_apps())
+        .await
+        .unwrap();
+
+    let owner_headers = [
+        ("origin", "https://supports.asodya.com"),
+        ("content-type", "application/json"),
+        ("cookie", "sid=owner-sid; csrf=csrf-owner"),
+        ("x-csrf-token", "csrf-owner"),
+    ];
+
+    // 1. Every ecosystem source_app (including supports, tasks, parallax, profile, admin, auth_apps,
+    //    oryzelo, oryzaelo, autodroid, plus "support" alias) must succeed with 201.
+    for (input_app, expected_app) in [
+        ("supports", "supports"),
+        ("support", "supports"),
+        ("tasks", "tasks"),
+        ("annotations", "annotations"),
+        ("certifications", "certifications"),
+        ("cortex", "cortex"),
+        ("reports", "reports"),
+        ("parallax", "parallax"),
+        ("oryzelo", "oryzelo"),
+        ("oryzaelo", "oryzaelo"),
+        ("domain", "domain"),
+        ("asodya", "domain"),
+        ("profile", "profile"),
+        ("admin", "admin"),
+        ("auth_apps", "auth_apps"),
+        ("autodroid", "autodroid"),
+    ] {
+        let (st, created) = call(
+            s.clone(),
+            "POST",
+            "/apps/support/v1/tickets",
+            json!({
+                "source_app": input_app,
+                "subject": format!("Subject for {input_app}"),
+                "body": format!("Testing source app {input_app}"),
+                "category": "bug",
+                "priority": "normal"
+            }),
+            &owner_headers,
+        )
+        .await;
+        assert_eq!(
+            st,
+            StatusCode::CREATED,
+            "source_app={input_app} failed: {created}"
+        );
+        assert_eq!(created["data"]["source_app"], expected_app);
+    }
+
+    // 2. GET /apps/support/v1/tickets enriches list entries with subject and exposes
+    //    Retry-After in CORS headers.
+    let (st, hdrs, listed) = call_with_headers(
+        s.clone(),
+        "GET",
+        "/apps/support/v1/tickets?source_app=support&limit=50&offset=0",
+        json!({}),
+        &[
+            ("origin", "https://supports.asodya.com"),
+            ("cookie", "sid=owner-sid; csrf=csrf-owner"),
+        ],
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+    let exposed = hdrs
+        .get("access-control-expose-headers")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("");
+    assert!(
+        exposed.contains("Retry-After"),
+        "Missing Retry-After in Access-Control-Expose-Headers: {exposed}"
+    );
+    let rows = listed["data"].as_array().unwrap();
+    assert_eq!(rows.len(), 2);
+    assert!(rows.iter().all(|row| row["subject"].as_str().is_some()));
+
+    // 3. Empty 0-byte attachment upload is rejected cleanly with 422 empty_attachment.
+    let boundary = "----TestEmptyBoundary";
+    let multipart_body = format!(
+        "--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"empty.txt\"\r\nContent-Type: text/plain\r\n\r\n\r\n--{boundary}--\r\n"
+    );
+    let mut req = Request::builder()
+        .method("POST")
+        .uri("/apps/support/v1/attachments")
+        .header("origin", "https://supports.asodya.com")
+        .header(
+            "content-type",
+            format!("multipart/form-data; boundary={boundary}"),
+        )
+        .header("cookie", "sid=owner-sid; csrf=csrf-owner")
+        .header("x-csrf-token", "csrf-owner")
+        .body(Body::from(multipart_body))
+        .unwrap();
+    req.extensions_mut().insert(ConnectInfo(
+        "127.0.0.1:5000".parse::<std::net::SocketAddr>().unwrap(),
+    ));
+    let res = presentation::router(s.clone()).oneshot(req).await.unwrap();
+    assert_eq!(res.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    let body_bytes = to_bytes(res.into_body(), 1024 * 1024).await.unwrap();
+    let payload: Value = serde_json::from_slice(&body_bytes).unwrap();
+    assert_eq!(payload["message"]["code"], "empty_attachment");
+}

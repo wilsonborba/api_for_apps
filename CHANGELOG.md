@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.18.0] - 2026-12-30
+
+### Features
+
+- *(parallax)* Register parallax_api upstream on 8115, proxy routes, and update OpenAPI (#125) ([`b0fda89`](https://github.com/wilsonborba/api_for_apps/commit/b0fda896f810426f703bf16d9bf325a2eb77ef2e))
+
+### Other Changes
+
+- Merge branch 'feature/125-parallax-v2-gateway' into feature/main ([`e338ff5`](https://github.com/wilsonborba/api_for_apps/commit/e338ff5989885e033fd9320dcbd79072896ceccb))
+- Merge branch 'feature/main' into development ([`88b15d8`](https://github.com/wilsonborba/api_for_apps/commit/88b15d8eee50b2c7ba68a220c0207524fa8e0393))
+
+### Miscellaneous Tasks
+
+- *(gitflow)* Back-merge main v1.17.4 into development ([`9aa919c`](https://github.com/wilsonborba/api_for_apps/commit/9aa919c2c6db139bcde4a9fb0c307063d9e02c48))
+- *(gitflow)* Back-merge development v1.17.4 into feature/main ([`e17b749`](https://github.com/wilsonborba/api_for_apps/commit/e17b7490cdff158e6a5efcccd0751845168fdbd7))
 ## [1.17.4] - 2026-12-29
 
 ### Bug Fixes
@@ -17,6 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - *(gitflow)* Back-merge v1.17.3 into feature/main ([`7d76ae8`](https://github.com/wilsonborba/api_for_apps/commit/7d76ae892c7e5649e59203c493157635fe0ca14a))
 - *(gitflow)* Merge feature/124-merge-cors-expose-headers into feature/main ([`4081e74`](https://github.com/wilsonborba/api_for_apps/commit/4081e74883437692e67c7a4e2fb8a2dbb52e719c))
 - *(gitflow)* Promote feature/main to development for v1.17.4 ([`a91d788`](https://github.com/wilsonborba/api_for_apps/commit/a91d788655f2eabccc6de942c3c18e80d0ccacb7))
+- *(release)* Release api_for_apps v1.17.4 (#124) ([`3544cf6`](https://github.com/wilsonborba/api_for_apps/commit/3544cf6bc1236924878e33ddb12d03510fcbd5c0))
 ## [1.17.3] - 2026-12-29
 
 ### Features

@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.18.1] - 2026-12-30
+
+### Features
+
+- *(auth)* Allow cli native handoff platform for tasks (#126) ([`cc6c769`](https://github.com/wilsonborba/api_for_apps/commit/cc6c769c7448aaeb53022b701bf8d17b71162adb))
+
+### Other Changes
+
+- Merge branch 'main' into development ([`5bc61b0`](https://github.com/wilsonborba/api_for_apps/commit/5bc61b0ac1b983c0482aa31e3f80740ac85f49d3))
+- Merge branch 'development' into feature/main ([`58853a6`](https://github.com/wilsonborba/api_for_apps/commit/58853a65c0cabcffea41a2d97ff6318317a7089b))
+
+### Miscellaneous Tasks
+
+- *(gitflow)* Merge feature/126-tasks-cli-handoff-platform into feature/main ([`704a89e`](https://github.com/wilsonborba/api_for_apps/commit/704a89ea8d19a4fbea0616ae546037967163c9f9))
+- *(gitflow)* Promote feature/main to development for v1.17.5 ([`6fd502d`](https://github.com/wilsonborba/api_for_apps/commit/6fd502d03882bcd8ec16a39dab5f5a3e9b92307f))
 ## [1.18.0] - 2026-12-30
 
 ### Features
@@ -15,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Merge branch 'feature/125-parallax-v2-gateway' into feature/main ([`e338ff5`](https://github.com/wilsonborba/api_for_apps/commit/e338ff5989885e033fd9320dcbd79072896ceccb))
 - Merge branch 'feature/main' into development ([`88b15d8`](https://github.com/wilsonborba/api_for_apps/commit/88b15d8eee50b2c7ba68a220c0207524fa8e0393))
+- Merge branch 'release/v1.18.0' into main ([`0f637ad`](https://github.com/wilsonborba/api_for_apps/commit/0f637ad3eeb908768aa9811d7f7e3cdbf1658ad3))
 
 ### Miscellaneous Tasks
 

@@ -58,9 +58,10 @@ fn parse_limit(query: Option<&str>) -> Result<Option<usize>, ()> {
 
 /// All sources use this admin boundary, independent of environment policy overrides.
 pub async fn app_stream(s: &State, h: &HeaderMap, app: &str, query: Option<&str>) -> Response {
-    if auth::verify(s, h, "GET", true).await.is_err() {
-        return detail(403, "Administrator access required");
-    }
+    let caller = match auth::verify(s, h, "GET", true).await {
+        Ok(caller) => caller,
+        Err(_) => return detail(403, "Administrator access required"),
+    };
     if !crate::dal::remote::log_source::registered_apps()
         .iter()
         .any(|(id, _)| id == app)
@@ -73,10 +74,14 @@ pub async fn app_stream(s: &State, h: &HeaderMap, app: &str, query: Option<&str>
             return detail(422, "Invalid limit parameter; expected integer 0..=256");
         }
     };
-    let mut source = match crate::dal::remote::log_source::open_with_limit(s, app, limit).await {
-        Ok(source) => source,
-        Err(_) => return detail(503, "Log source unavailable"),
-    };
+    let actor_uuid = caller.as_ref().and_then(|u| u["user_uuid_id"].as_str());
+    let mut source =
+        match crate::dal::remote::log_source::open_with_limit_for_actor(s, app, limit, actor_uuid)
+            .await
+        {
+            Ok(source) => source,
+            Err(_) => return detail(503, "Log source unavailable"),
+        };
     let state = s.clone();
     let headers = h.clone();
     let redactor = crate::core::logs::Redactor::new(&s.settings);

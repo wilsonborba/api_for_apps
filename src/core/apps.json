@@ -50,5 +50,12 @@
     "source": "tasks_api",
     "language": "rust",
     "live_logs": "sse"
+  },
+  "parallax": {
+    "port": 8115,
+    "port_setting": "PARALLAX_API_PORT",
+    "source": "parallax_api",
+    "language": "rust",
+    "live_logs": "sse"
   }
 }

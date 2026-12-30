@@ -25,6 +25,14 @@ pub async fn open(state: &State, app: &str) -> Result<Source> {
     open_with_limit(state, app, None).await
 }
 pub async fn open_with_limit(state: &State, app: &str, limit: Option<usize>) -> Result<Source> {
+    open_with_limit_for_actor(state, app, limit, None).await
+}
+pub async fn open_with_limit_for_actor(
+    state: &State,
+    app: &str,
+    limit: Option<usize>,
+    actor_uuid: Option<&str>,
+) -> Result<Source> {
     if let Some(n) = limit
         && n > 256
     {
@@ -65,18 +73,22 @@ pub async fn open_with_limit(state: &State, app: &str, limit: Option<usize>) -> 
         .redirect(reqwest::redirect::Policy::none())
         .connect_timeout(std::time::Duration::from_secs(3))
         .build()?;
-    let response = tokio::time::timeout(
-        std::time::Duration::from_secs(5),
-        client
-            .get(format!(
-                "{}/logs/stream{limit_suffix}",
-                target.trim_end_matches('/')
-            ))
-            .header("accept", "text/event-stream")
-            .send(),
-    )
-    .await??
-    .error_for_status()?;
+    let mut request = client
+        .get(format!(
+            "{}/logs/stream{limit_suffix}",
+            target.trim_end_matches('/')
+        ))
+        .header("accept", "text/event-stream");
+    if app == "parallax" {
+        let uuid = actor_uuid
+            .map(str::trim)
+            .filter(|v| uuid::Uuid::parse_str(v).is_ok())
+            .unwrap_or("00000000-0000-0000-0000-000000000000");
+        request = request.header("x-uuid", uuid).header("x-access-level", "1");
+    }
+    let response = tokio::time::timeout(std::time::Duration::from_secs(5), request.send())
+        .await??
+        .error_for_status()?;
     if !response
         .headers()
         .get("content-type")

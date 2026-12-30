@@ -1,7 +1,7 @@
 //! Dynamic public release files resolved from GitHub Releases.
 //! No version, tag, size, or SHA-256 values are hardcoded. Caller-controlled URLs
-//! and credentials never enter this transport; Certifications and Annotations
-//! downloads proxy directly to their backend services.
+//! and credentials never enter this transport; Certifications, Annotations, Tasks,
+//! and Parallax downloads proxy directly to their backend services.
 use axum::{
     body::{Body, Bytes},
     http::{HeaderMap, Method, StatusCode},
@@ -66,58 +66,6 @@ const DESKTOPS: &[Desktop] = &[
         },
     },
     Desktop {
-        catalog: "/apps/parallax/v1/downloads/linux-amd64",
-        platform: "linux-amd64",
-        distribution: "deb_package",
-        exact_versioned_name: false,
-        file: RouteSpec {
-            path: "/apps/parallax/v1/downloads/linux-amd64/deb",
-            repository: "parallax",
-            filename_prefix: "parallax-host_",
-            filename_suffix: "_amd64.deb",
-            content_type: "application/vnd.debian.binary-package",
-        },
-    },
-    Desktop {
-        catalog: "/apps/parallax/v1/downloads/macos-arm64",
-        platform: "macos-arm64",
-        distribution: "archive",
-        exact_versioned_name: false,
-        file: RouteSpec {
-            path: "/apps/parallax/v1/downloads/macos-arm64/tar.gz",
-            repository: "parallax",
-            filename_prefix: "parallax-macos-",
-            filename_suffix: "-arm64.tar.gz",
-            content_type: "application/gzip",
-        },
-    },
-    Desktop {
-        catalog: "/apps/parallax/v1/downloads/macos-x64",
-        platform: "macos-x64",
-        distribution: "archive",
-        exact_versioned_name: false,
-        file: RouteSpec {
-            path: "/apps/parallax/v1/downloads/macos-x64/tar.gz",
-            repository: "parallax",
-            filename_prefix: "parallax-macos-",
-            filename_suffix: "-x86_64.tar.gz",
-            content_type: "application/gzip",
-        },
-    },
-    Desktop {
-        catalog: "/apps/parallax/v1/downloads/quest",
-        platform: "quest",
-        distribution: "apk",
-        exact_versioned_name: false,
-        file: RouteSpec {
-            path: "/apps/parallax/v1/downloads/quest/apk",
-            repository: "parallax",
-            filename_prefix: "parallax-quest",
-            filename_suffix: ".apk",
-            content_type: "application/vnd.android.package-archive",
-        },
-    },
-    Desktop {
         catalog: "/apps/cortex/v1/downloads/macos/installer",
         platform: "macos",
         distribution: "dmg_installer",
@@ -146,14 +94,10 @@ const DESKTOPS: &[Desktop] = &[
 ];
 
 const ROUTES: &[RouteSpec] = &[
-    DESKTOPS[7].file,
+    DESKTOPS[3].file,
     DESKTOPS[0].file,
     DESKTOPS[1].file,
     DESKTOPS[2].file,
-    DESKTOPS[3].file,
-    DESKTOPS[4].file,
-    DESKTOPS[5].file,
-    DESKTOPS[6].file,
     RouteSpec {
         path: "/apps/cortex/v1/downloads/cli/linux-arm64/tar.gz",
         repository: "cortex_cli",
@@ -841,20 +785,34 @@ mod tests {
     }
 
     #[test]
-    fn route_table_contains_only_cortex_and_parallax_with_no_pinned_versions() {
-        assert_eq!(ROUTES.len(), 14);
+    fn route_table_contains_only_cortex_with_no_pinned_versions() {
+        assert_eq!(ROUTES.len(), 10);
         let mut paths = HashSet::new();
         for spec in ROUTES {
             assert!(paths.insert(spec.path));
             assert!(route(spec.path));
-            assert!(matches!(spec.repository, "cortex" | "cortex_cli" | "parallax"));
+            assert!(matches!(spec.repository, "cortex" | "cortex_cli"));
         }
-        // Certifications and Annotations Apple downloads now proxy to their backends.
+        // Certifications, Annotations, Tasks, and Parallax downloads proxy to their backends.
         for removed in [
             "/apps/certifications/v1/downloads/ios/manual.ipa",
             "/apps/certifications/v1/downloads/macos/development.zip",
             "/apps/annotations/v1/downloads/macos/development.zip",
             "/apps/annotations/v1/downloads/ios/manual.ipa",
+            "/apps/parallax/v1/downloads/android",
+            "/apps/parallax/v1/downloads/android/apk",
+            "/apps/parallax/v1/downloads/linux-x64",
+            "/apps/parallax/v1/downloads/linux-x64/tar.gz",
+            "/apps/parallax/v1/downloads/macos",
+            "/apps/parallax/v1/downloads/macos/installer.dmg",
+            "/apps/parallax/v1/downloads/linux-amd64",
+            "/apps/parallax/v1/downloads/linux-amd64/deb",
+            "/apps/parallax/v1/downloads/macos-arm64",
+            "/apps/parallax/v1/downloads/macos-arm64/tar.gz",
+            "/apps/parallax/v1/downloads/macos-x64",
+            "/apps/parallax/v1/downloads/macos-x64/tar.gz",
+            "/apps/parallax/v1/downloads/quest",
+            "/apps/parallax/v1/downloads/quest/apk",
             "/apps/other/v1/downloads/ios/manual.ipa",
             "/apps/cortex/v1/downloads/ios/manual.ipa/",
             "/apps/cortex/v1/downloads/cli/../tar.gz",
@@ -1281,158 +1239,21 @@ mod tests {
         );
     }
 
-    #[tokio::test]
-    async fn parallax_routes_resolve_v030_deb_tar_gz_and_apk_with_sha256_sidecars() {
+    #[test]
+    fn sha256_sidecar_parser_supports_named_and_bare_digests() {
         let deb_sha = "1".repeat(64);
-        let arm_sha = "2".repeat(64);
-        let x64_sha = "3".repeat(64);
-        let apk_sha = "4".repeat(64);
-
-        let router = Router::new()
-            .route(
-                "/parallax-host_0.3.0_amd64.deb.sha256",
-                get({
-                    let deb_sha = deb_sha.clone();
-                    move || async move { format!("{deb_sha}  parallax-host_0.3.0_amd64.deb\n") }
-                }),
-            )
-            .route(
-                "/parallax-quest.apk.sha256",
-                get({
-                    let apk_sha = apk_sha.clone();
-                    move || async move { format!("{apk_sha}\n") }
-                }),
-            );
-        let (base, task) = server(router).await;
-        let http = client();
-
-        // Sidecar parser accepts both "<hash>  <filename>" and bare "<hash>".
+        let bare_sha = "4".repeat(64);
         assert_eq!(
             parse_sha256_sidecar(
-                &format!("{deb_sha}  parallax-host_0.3.0_amd64.deb\n"),
-                "parallax-host_0.3.0_amd64.deb"
+                &format!("{deb_sha}  cortex-1.0.0-linux-x64.tar.gz\n"),
+                "cortex-1.0.0-linux-x64.tar.gz"
             ),
-            Some(deb_sha.clone())
+            Some(deb_sha)
         );
         assert_eq!(
-            parse_sha256_sidecar(&format!("{apk_sha}\n"), "parallax-quest.apk"),
-            Some(apk_sha.clone())
+            parse_sha256_sidecar(&format!("{bare_sha}\n"), "cortex-1.0.0-ios-manual.ipa"),
+            Some(bare_sha)
         );
-
-        let release = GithubRelease {
-            tag_name: "v0.3.0".into(),
-            draft: false,
-            prerelease: false,
-            assets: vec![
-                GithubAsset {
-                    name: "parallax-host_0.3.0_amd64.deb".into(),
-                    size: 12,
-                    browser_download_url:
-                        "https://github.com/wilsonborba/parallax/releases/download/v0.3.0/parallax-host_0.3.0_amd64.deb"
-                            .into(),
-                    digest: Some(format!("sha256:{deb_sha}")),
-                },
-                GithubAsset {
-                    name: "parallax-macos-experimental-arm64.tar.gz".into(),
-                    size: 12,
-                    browser_download_url:
-                        "https://github.com/wilsonborba/parallax/releases/download/v0.3.0/parallax-macos-experimental-arm64.tar.gz"
-                            .into(),
-                    digest: Some(format!("sha256:{arm_sha}")),
-                },
-                GithubAsset {
-                    name: "parallax-macos-experimental-x86_64.tar.gz".into(),
-                    size: 12,
-                    browser_download_url:
-                        "https://github.com/wilsonborba/parallax/releases/download/v0.3.0/parallax-macos-experimental-x86_64.tar.gz"
-                            .into(),
-                    digest: Some(format!("sha256:{x64_sha}")),
-                },
-                GithubAsset {
-                    name: "parallax-quest.apk".into(),
-                    size: 12,
-                    browser_download_url:
-                        "https://github.com/wilsonborba/parallax/releases/download/v0.3.0/parallax-quest.apk"
-                            .into(),
-                    digest: Some(format!("sha256:{apk_sha}")),
-                },
-                GithubAsset {
-                    name: "parallax-quest.apk.sha256".into(),
-                    size: 85,
-                    browser_download_url: format!("{base}/parallax-quest.apk.sha256"),
-                    digest: None,
-                },
-            ],
-        };
-
-        releases_cache().write().await.insert(
-            "parallax",
-            CachedReleases {
-                fetched_at: Instant::now(),
-                releases: Arc::new(vec![release]),
-            },
-        );
-
-        let headers = HeaderMap::new();
-        for (catalog_path, binary_path, expected_sha, expected_ct) in [
-            (
-                "/apps/parallax/v1/downloads/linux-amd64",
-                "/apps/parallax/v1/downloads/linux-amd64/deb",
-                deb_sha.as_str(),
-                "application/vnd.debian.binary-package",
-            ),
-            (
-                "/apps/parallax/v1/downloads/macos-arm64",
-                "/apps/parallax/v1/downloads/macos-arm64/tar.gz",
-                arm_sha.as_str(),
-                "application/gzip",
-            ),
-            (
-                "/apps/parallax/v1/downloads/macos-x64",
-                "/apps/parallax/v1/downloads/macos-x64/tar.gz",
-                x64_sha.as_str(),
-                "application/gzip",
-            ),
-            (
-                "/apps/parallax/v1/downloads/quest",
-                "/apps/parallax/v1/downloads/quest/apk",
-                apk_sha.as_str(),
-                "application/vnd.android.package-archive",
-            ),
-        ] {
-            assert!(route(catalog_path), "missing catalog route {catalog_path}");
-            assert!(route(binary_path), "missing binary route {binary_path}");
-
-            let res = handle(&http, &Method::GET, catalog_path, None, &headers).await;
-            assert_eq!(res.status(), 200, "catalog {catalog_path}");
-            let body: serde_json::Value =
-                serde_json::from_slice(&to_bytes(res.into_body(), 4096).await.unwrap()).unwrap();
-            assert_eq!(body["data"]["available"], true);
-            assert_eq!(body["data"]["version"], "0.3.0");
-            assert_eq!(body["data"]["download_path"], binary_path);
-            assert_eq!(body["data"]["sha256"], expected_sha);
-
-            let head_denied = handle(&http, &Method::HEAD, catalog_path, None, &headers).await;
-            assert_eq!(head_denied.status(), 405);
-
-            // Verify binary route serves cached verified bytes with exact content-type.
-            let sample = Bytes::from_static(b"parallax-bin");
-            let spec = ROUTES.iter().find(|s| s.path == binary_path).unwrap();
-            assert_eq!(spec.content_type, expected_ct);
-            bytes_cache()
-                .write()
-                .await
-                .insert(spec.path, (expected_sha.to_owned(), sample.clone()));
-            let dl = handle(&http, &Method::GET, binary_path, None, &headers).await;
-            assert_eq!(dl.status(), 200);
-            assert_eq!(dl.headers()["content-type"], expected_ct);
-            assert_eq!(dl.headers()["x-content-sha256"], expected_sha);
-            bytes_cache().write().await.remove(spec.path);
-        }
-
-        assert!(!route("/apps/parallax/v1/downloads/quest/tar.gz"));
-        assert!(!route("/apps/parallax/v1/downloads/linux-amd64/"));
-        releases_cache().write().await.remove("parallax");
-        task.abort();
+        assert_eq!(parse_sha256_sidecar("not-a-hash\n", "file.bin"), None);
     }
 }

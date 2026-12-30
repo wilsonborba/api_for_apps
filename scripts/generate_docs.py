@@ -10,18 +10,24 @@ def discover_workspace():
  if env and pathlib.Path(env).is_dir():return pathlib.Path(env).resolve()
  snap=ROOT.parent/'accepted-snapshots'
  if snap.is_dir():return snap.resolve()
- if (ROOT.parent/'certifications_api').is_dir():return ROOT.parent.resolve()
+ def is_workspace(path):
+  return (
+   (path/'certifications_api').is_dir()
+   or (path/'certifications'/'certifications_api').is_dir()
+   or (path/'parallax'/'parallax_api').is_dir()
+  )
+ if is_workspace(ROOT.parent):return ROOT.parent.resolve()
  git_file=ROOT/'.git'
  if git_file.is_file():
   try:
    text=git_file.read_text().strip()
    if text.startswith('gitdir:'):
     gd=pathlib.Path(text[7:].strip())
-    ws=gd.parents[3]
-    if (ws/'certifications_api').is_dir():return ws.resolve()
+    for cand in gd.parents:
+     if is_workspace(cand):return cand.resolve()
   except Exception:pass
  for p in ROOT.parents:
-  if (p/'certifications_api').is_dir():return p.resolve()
+  if is_workspace(p):return p.resolve()
  return ROOT.parent.resolve()
 p=argparse.ArgumentParser();p.add_argument('--workspace',type=pathlib.Path,default=None);p.add_argument('--check',action='store_true');p.add_argument('--path-prefix',action='append',default=[],help='Refresh only selected central path prefixes and their referenced schemas; preserve other accepted contracts.');a=p.parse_args()
 if a.workspace is None:a.workspace=discover_workspace()
@@ -3039,6 +3045,487 @@ def rust_tasks(repo):
    operation('tasks',path,method,summary,desc,params,body,responses,src_loc)
 
 
+def rust_parallax(repo):
+ routes_file=repo/'src/presentation/api/mod.rs'
+ if not routes_file.exists():return
+ def sref(name):
+  return {'$ref':'#/components/schemas/'+name}
+ def nullable(sc):
+  return {'anyOf':[sc,{'type':'null'}]}
+ def envelope(data_schema, code_const=None):
+  msg_props={
+   'code':{'type':'string',**({'const':code_const} if code_const else {})},
+   'text':{'type':'string'},
+   'details':nullable({'type':'object','additionalProperties':True}),
+  }
+  return {
+   'type':'object',
+   'required':['message','data'],
+   'properties':{
+    'message':{'type':'object','required':['code','text'],'properties':msg_props},
+    'data':data_schema,
+   },
+  }
+ def obj_schema(props, required=None, additional=None):
+  out={'type':'object','properties':props}
+  if required:out['required']=required
+  if additional is not None:out['additionalProperties']=additional
+  return out
+ s_str={'type':'string'}
+ s_nstr=nullable(s_str)
+ s_int={'type':'integer'}
+ s_nint=nullable(s_int)
+ s_bool={'type':'boolean'}
+ s_nbool=nullable(s_bool)
+ s_platform={'type':'string','enum':['web','linux','macos','android','quest']}
+ s_cap={'type':'string','enum':['host_video','host_input','viewer','multi_monitor','android_accessibility']}
+ s_local_state={'type':'string','enum':['idle','hosting','controlling','busy_local']}
+ s_view_status={'type':'string','enum':['offline','idle','hosting','controlling','busy_local']}
+ s_session_status={'type':'string','enum':['pending','active','closed','rejected','failed']}
+ s_signal_kind={'type':'string','enum':['offer','answer','ice_candidate','consent_granted','consent_denied']}
+ s_quality={'type':'string','enum':['low_latency','balanced','high_quality']}
+ s_rel_platform={'type':'string','enum':['android','linux-x64','linux-amd64','macos','macos-arm64','macos-x64','quest']}
+ s_artifact_kind={'type':'string','enum':['apk','tar_gz','dmg','deb']}
+
+ components['ParallaxErrorEnvelope']=envelope({'type':'null'})
+ components['ParallaxPayloadObject']={'type':'object','additionalProperties':True}
+ components['ParallaxHealthData']=obj_schema({
+  'status':{'type':'string','const':'ok'},
+  'app_id':{'type':'string','const':'parallax'},
+  'version':s_str,
+ },['status','app_id','version'])
+ components['ParallaxStoreCheckOutcome']=obj_schema({
+  'configured':s_bool,
+  'ready':s_bool,
+  'status':s_str,
+ },['configured','ready','status'])
+ components['ParallaxReadyData']=obj_schema({
+  'status':s_str,
+  'app_id':{'type':'string','const':'parallax'},
+  'ready':s_bool,
+  'checks':{'type':'object','additionalProperties':sref('ParallaxStoreCheckOutcome'),'description':'Readiness status map by backing component.'},
+ },['status','app_id','ready','checks'])
+ components['ParallaxVersionData']=obj_schema({
+  'app_id':{'type':'string','const':'parallax'},
+  'version':s_str,
+  'deployed_at':{'type':'string','format':'date-time','description':'Deployment timestamp formatted in ICT (UTC+07:00).'},
+ },['app_id','version','deployed_at'])
+ components['ParallaxDownloadAvailability']=obj_schema({
+  'available':s_bool,
+  'platform':s_rel_platform,
+  'artifact_kind':s_artifact_kind,
+  'version':s_nstr,
+  'build_number':s_nstr,
+  'filename':s_nstr,
+  'size_bytes':s_nint,
+  'sha256':s_nstr,
+  'deployed_at':s_nstr,
+  'download_path':s_str,
+ },['available','platform','artifact_kind','download_path'])
+ components['ParallaxAdminReleaseView']=obj_schema({
+  'release_id':s_str,
+  'platform':s_rel_platform,
+  'artifact_kind':s_artifact_kind,
+  'version':s_str,
+  'build_number':s_str,
+  'filename':s_str,
+  'size_bytes':s_int,
+  'sha256':s_str,
+  'deployed_at':s_str,
+  'is_active':s_bool,
+  'created_at':s_str,
+  'download_path':s_str,
+ },['release_id','platform','artifact_kind','version','build_number','filename','size_bytes','sha256','deployed_at','is_active','created_at','download_path'],additional=True)
+ components['ParallaxDeviceView']=obj_schema({
+  'device_id':s_str,
+  'user_uuid_id':s_str,
+  'device_name':s_str,
+  'platform':s_platform,
+  'arch':s_str,
+  'app_version':s_str,
+  'engine_version':s_nstr,
+  'public_key_sha256':s_str,
+  'capabilities':{'type':'array','items':s_cap},
+  'allow_cloud_incoming':s_bool,
+  'allow_remote_input':s_bool,
+  'require_consent':s_bool,
+  'status':s_view_status,
+  'last_seen_at':s_nstr,
+  'created_at':s_str,
+  'updated_at':s_str,
+ },['device_id','user_uuid_id','device_name','platform','arch','app_version','public_key_sha256','capabilities','allow_cloud_incoming','allow_remote_input','require_consent','status','created_at','updated_at'])
+ components['ParallaxEnrollDeviceInput']=obj_schema({
+  'device_id':s_nstr,
+  'device_name':s_str,
+  'platform':s_platform,
+  'arch':s_str,
+  'app_version':s_str,
+  'engine_version':s_nstr,
+  'public_key':s_nstr,
+  'public_key_sha256':s_nstr,
+  'capabilities':{'type':'array','items':s_cap},
+  'allow_cloud_incoming':s_nbool,
+  'allow_remote_input':s_nbool,
+  'require_consent':s_nbool,
+ },['device_name','platform','arch','app_version'])
+ components['ParallaxUpdateDeviceInput']=obj_schema({
+  'device_name':s_nstr,
+  'app_version':s_nstr,
+  'engine_version':s_nstr,
+  'allow_cloud_incoming':s_nbool,
+  'allow_remote_input':s_nbool,
+  'require_consent':s_nbool,
+  'capabilities':nullable({'type':'array','items':s_cap}),
+ })
+ components['ParallaxHeartbeatInput']=obj_schema({
+  'local_state':s_local_state,
+  'app_version':s_nstr,
+  'engine_version':s_nstr,
+ })
+ components['ParallaxHeartbeatResponse']=obj_schema({
+  'device_id':s_str,
+  'local_state':s_local_state,
+  'ttl_seconds':s_int,
+  'last_seen_at':s_str,
+ },['device_id','local_state','ttl_seconds','last_seen_at'])
+ components['ParallaxIceServer']=obj_schema({
+  'urls':{'type':'array','items':s_str},
+  'username':s_nstr,
+  'credential':s_nstr,
+ },['urls'])
+ components['ParallaxSessionRecord']=obj_schema({
+  'session_id':s_str,
+  'user_uuid_id':s_str,
+  'controller_device_id':s_str,
+  'host_device_id':s_str,
+  'transport_mode':s_str,
+  'status':s_session_status,
+  'end_reason':s_nstr,
+  'started_at':s_str,
+  'connected_at':s_nstr,
+  'ended_at':s_nstr,
+ },['session_id','user_uuid_id','controller_device_id','host_device_id','transport_mode','status','started_at'])
+ components['ParallaxCreateSessionInput']=obj_schema({
+  'controller_device_id':s_str,
+  'host_device_id':s_str,
+ },['controller_device_id','host_device_id'])
+ components['ParallaxCreateSessionResponse']=obj_schema({
+  'session':sref('ParallaxSessionRecord'),
+  'ice_servers':{'type':'array','items':sref('ParallaxIceServer')},
+ },['session','ice_servers'])
+ components['ParallaxSignalInput']=obj_schema({
+  'from_device_id':s_str,
+  'signal_type':s_signal_kind,
+  'payload':{'type':'object','additionalProperties':True},
+ },['from_device_id','signal_type'])
+ components['ParallaxCloseSessionInput']=obj_schema({
+  'actor_device_id':s_nstr,
+  'reason':s_nstr,
+ })
+ components['ParallaxUserSettings']=obj_schema({
+  'user_uuid_id':s_str,
+  'default_quality_preset':s_quality,
+  'default_allow_clipboard':s_bool,
+  'require_host_consent':s_bool,
+  'updated_at':s_nstr,
+ },['user_uuid_id','default_quality_preset','default_allow_clipboard','require_host_consent'])
+ components['ParallaxUpdateUserSettingsInput']=obj_schema({
+  'default_quality_preset':nullable(s_quality),
+  'default_allow_clipboard':s_nbool,
+  'require_host_consent':s_nbool,
+ })
+
+ err_ref=sref('ParallaxErrorEnvelope')
+ def json_resp(desc,sc):
+  return {'description':desc,'content':{'application/json':{'schema':sc}}}
+ def body_ref(name, required=True):
+  return {'required':required,'content':{'application/json':{'schema':sref(name)}}}
+
+ binary_media={
+  '/downloads/android/apk':'application/vnd.android.package-archive',
+  '/downloads/linux-x64/tar.gz':'application/gzip',
+  '/downloads/macos/installer.dmg':'application/x-apple-diskimage',
+  '/downloads/macos-arm64/tar.gz':'application/gzip',
+  '/downloads/macos-x64/tar.gz':'application/gzip',
+  '/downloads/linux-amd64/deb':'application/vnd.debian.binary-package',
+  '/downloads/quest/apk':'application/vnd.android.package-archive',
+ }
+ metadata_paths={
+  '/downloads/android','/downloads/linux-x64','/downloads/macos',
+  '/downloads/macos-arm64','/downloads/macos-x64','/downloads/linux-amd64','/downloads/quest',
+ }
+
+ text=routes_file.read_text()
+ boundary=text.find('pub fn router(')
+ if boundary<0:return
+ router_body=text[boundary:]
+ for match in re.finditer(r'\.route\(\s*"([^"]+)"\s*,',router_body):
+  path=match.group(1)
+  i=match.end();start=i;depth=1;quote=False
+  while i<len(router_body) and depth:
+   if router_body[i]=='"' and (i==0 or router_body[i-1]!='\\'):quote=not quote
+   if not quote:
+    if router_body[i]=='(':depth+=1
+    elif router_body[i]==')':depth-=1
+   i+=1
+  expr=router_body[start:i-1]
+  src_line=text[:boundary+match.start()].count('\n')+1
+  src_loc=(str(routes_file.relative_to(a.workspace)) if routes_file.is_relative_to(a.workspace) else 'parallax/parallax_api/src/presentation/api/mod.rs')+':'+str(src_line)
+  for method in re.findall(r'\b(get|post|put|patch|delete|head|options)\(',expr):
+   params=[]
+   body=None
+   if path=='/health' and method=='get':
+    responses={'200':json_resp('Parallax API service is healthy.',envelope(sref('ParallaxHealthData'),'health_ok'))}
+    summary='Check Parallax API health'
+    desc='Read-only liveness check returning a structured JSON envelope.'
+   elif path=='/ready' and method=='get':
+    responses={
+     '200':json_resp('Parallax API backing components are ready.',envelope(sref('ParallaxReadyData'),'ready_ok')),
+     '503':json_resp('One or more backing components are unavailable.',envelope(sref('ParallaxReadyData'),'service_not_ready')),
+    }
+    summary='Check Parallax API readiness'
+    desc='Read-only readiness probe verifying configured backing components.'
+   elif path=='/version' and method=='get':
+    responses={'200':json_resp('Parallax API version metadata.',envelope(sref('ParallaxVersionData'),'version_retrieved'))}
+    summary='Read running Parallax API version'
+    desc='Read-only build version and ICT (UTC+07:00) deployment timestamp without querying storage.'
+   elif path=='/logs/stream' and method=='get':
+    params=[{'name':'limit','in':'query','required':False,'schema':{'type':'integer','minimum':0,'maximum':256},'description':'Optional replay line count (0 to 256).'}]
+    responses={
+     '200':{'description':'Live SSE log stream.','content':{'text/event-stream':{'schema':{'type':'string'},'example':'event: log\ndata: 2026-12-30T12:00:00Z INFO parallax main Parallax API ready\n\n'}}},
+     '403':json_resp('Administrator authorization required.',err_ref),
+     '422':json_resp('Invalid limit parameter; expected integer between 0 and 256.',err_ref),
+     '503':json_resp('Log source unavailable.',err_ref),
+    }
+    summary='Stream Parallax API logs'
+    desc='Administrator-only Server-Sent Events live log stream.'
+   elif path in metadata_paths and method in ('get','head','options'):
+    plat=path.rsplit('/',1)[-1]
+    if method=='options':
+     responses={'204':{'description':'Allowed download metadata methods and CORS preflight headers.'}}
+     summary=f'Inspect {plat} release metadata options'
+     desc='Public preflight and method discovery for release availability metadata.'
+    elif method=='head':
+     responses={'200':{'description':'Release metadata headers without a response body.'}}
+     summary=f'Check {plat} release metadata headers'
+     desc='Public read-only metadata header probe without a response body.'
+    else:
+     responses={'200':json_resp('Release availability metadata.',envelope(sref('ParallaxDownloadAvailability'),'download_metadata_retrieved'))}
+     summary=f'Get public {plat} release metadata'
+     desc='Public read-only release availability metadata proxied through /apps/parallax/v1.'
+   elif path in binary_media and method in ('get','head','options'):
+    media=binary_media[path]
+    if method=='options':
+     responses={'204':{'description':'Allowed download artifact methods and range headers.'}}
+     summary=f'Inspect options for {path}'
+     desc='Public preflight and method discovery for release binary download.'
+    else:
+     params=[
+      {'name':'Range','in':'header','required':False,'schema':s_str,'description':'Optional single byte range (bytes=start-end). Satisfiable ranges return 206; unsatisfiable ranges return 416.'},
+      {'name':'If-Range','in':'header','required':False,'schema':s_str,'description':'Optional quoted ETag guard for partial range requests.'},
+     ]
+     common_headers={
+      'Content-Type':{'description':'Artifact media type.','schema':{'type':'string','example':media}},
+      'Content-Length':{'description':'Response representation length in bytes.','schema':{'type':'integer','format':'int64'}},
+      'ETag':{'description':'Quoted SHA-256 entity tag.','schema':s_str},
+      'X-Content-SHA256':{'description':'Hex-encoded SHA-256 digest of the complete release file.','schema':s_str},
+      'Accept-Ranges':{'description':'Byte range support indicator.','schema':{'type':'string','example':'bytes'}},
+      'Content-Disposition':{'description':'Attachment download filename.','schema':s_str},
+     }
+     partial_headers={**common_headers,'Content-Range':{'description':'Returned byte interval and total artifact length.','schema':{'type':'string','example':'bytes 0-1023/65536'}}}
+     responses={
+      '200':{'description':'Complete verified release artifact.' if method=='get' else 'Complete artifact headers without a response body.','headers':common_headers},
+      '206':{'description':'Partial verified release artifact byte range.' if method=='get' else 'Partial range headers without a response body.','headers':partial_headers},
+      '404':json_resp('No active release artifact is available for this platform.',err_ref),
+      '416':{'description':'Requested byte range is not satisfiable.','headers':{'Content-Range':{'description':'Complete artifact size for unsatisfiable range.','schema':{'type':'string','example':'bytes */65536'}}}},
+      '503':json_resp('Release artifact storage is temporarily unavailable.',err_ref),
+     }
+     if method=='get':
+      responses['200']['content']={media:{'schema':{'type':'string','format':'binary'}}}
+      responses['206']['content']={media:{'schema':{'type':'string','format':'binary'}}}
+     summary=f'{method.upper()} {path}'
+     desc='Public proxied Parallax release binary download with byte-range, If-Range, and SHA-256 verification headers.'
+   elif path=='/admin/releases' and method=='get':
+    params=[{'name':'platform','in':'query','required':False,'schema':s_rel_platform,'description':'Optional release platform filter.'}]
+    responses={
+     '200':json_resp('Registered Parallax releases.',envelope(obj_schema({'releases':{'type':'array','items':sref('ParallaxAdminReleaseView')}},['releases']),'releases_listed')),
+     '400':json_resp('Unsupported platform query value.',err_ref),
+     '403':json_resp('Administrator authorization required.',err_ref),
+    }
+    summary='List Parallax releases'
+    desc='Administrator-only listing of staged and active Parallax release artifacts.'
+   elif path=='/admin/releases' and method=='post':
+    body={
+     'required':True,
+     'content':{
+      'multipart/form-data':{
+       'schema':{
+        'type':'object',
+        'required':['file','platform','version'],
+        'properties':{
+         'file':{'type':'string','format':'binary','description':'Verified release artifact binary.'},
+         'platform':s_rel_platform,
+         'version':{'type':'string','description':'Semantic version string.'},
+         'artifact_kind':s_artifact_kind,
+         'build_number':{'type':'string','description':'Optional build number string (defaults to 1).'},
+         'filename':{'type':'string','description':'Optional public download filename.'},
+         'deployed_at':{'type':'string','format':'date-time','description':'Optional ICT deployment timestamp.'},
+         'activate':{'type':'boolean','default':True,'description':'Whether to activate the uploaded release immediately.'},
+        },
+       }
+      }
+     }
+    }
+    responses={
+     '201':json_resp('Release uploaded and stored.',envelope(obj_schema({'release':sref('ParallaxAdminReleaseView')},['release']),'release_uploaded')),
+     '400':json_resp('Invalid multipart upload or field value.',err_ref),
+     '403':json_resp('Administrator authorization required.',err_ref),
+    }
+    summary='Upload Parallax release artifact'
+    desc='Administrator-only multipart release publication into private release storage.'
+   elif path=='/admin/releases/{release_id}/activate' and method=='post':
+    responses={
+     '200':json_resp('Release activated as current download for its platform.',envelope(obj_schema({'release':sref('ParallaxAdminReleaseView')},['release']),'release_activated')),
+     '403':json_resp('Administrator authorization required.',err_ref),
+     '404':json_resp('Release was not found.',err_ref),
+    }
+    summary='Activate Parallax release'
+    desc='Administrator-only promotion of a stored release to active status for its platform.'
+   elif path=='/admin/releases/{release_id}' and method=='delete':
+    responses={
+     '204':{'description':'Release deleted.'},
+     '403':json_resp('Administrator authorization required.',err_ref),
+     '404':json_resp('Release was not found.',err_ref),
+    }
+    summary='Delete Parallax release'
+    desc='Administrator-only removal of a stored release record and artifact.'
+   elif path=='/devices' and method=='get':
+    responses={
+     '200':json_resp('Enrolled account devices with live presence status.',envelope(obj_schema({'devices':{'type':'array','items':sref('ParallaxDeviceView')}},['devices']),'devices_listed')),
+     '401':json_resp('Authentication required.',err_ref),
+     '403':json_resp('Session authorization required.',err_ref),
+    }
+    summary='List enrolled Parallax devices'
+    desc='List enrolled devices owned by the authenticated account with live availability status.'
+   elif path=='/devices' and method=='post':
+    body=body_ref('ParallaxEnrollDeviceInput')
+    responses={
+     '201':json_resp('Device enrolled.',envelope(obj_schema({'device':sref('ParallaxDeviceView')},['device']),'device_enrolled')),
+     '400':json_resp('Invalid device enrollment payload.',err_ref),
+     '401':json_resp('Authentication required.',err_ref),
+     '403':json_resp('Session or CSRF authorization failed.',err_ref),
+     '409':json_resp('Device identity already enrolled.',err_ref),
+    }
+    summary='Enroll Parallax device'
+    desc='Enroll a new desktop, mobile, headset, or web device under the authenticated account.'
+   elif path=='/devices/{device_id}' and method=='patch':
+    body=body_ref('ParallaxUpdateDeviceInput')
+    responses={
+     '200':json_resp('Device updated.',envelope(obj_schema({'device':sref('ParallaxDeviceView')},['device']),'device_updated')),
+     '400':json_resp('Invalid device update payload.',err_ref),
+     '401':json_resp('Authentication required.',err_ref),
+     '403':json_resp('Session or CSRF authorization failed.',err_ref),
+     '404':json_resp('Device was not found.',err_ref),
+    }
+    summary='Update Parallax device'
+    desc='Rename an owned device or update its remote access permissions and capabilities.'
+   elif path=='/devices/{device_id}' and method=='delete':
+    responses={
+     '200':json_resp('Device revoked and any open sessions closed.',envelope(obj_schema({'device_id':s_str,'closed_sessions':{'type':'array','items':s_str}},['device_id','closed_sessions']),'device_revoked')),
+     '401':json_resp('Authentication required.',err_ref),
+     '403':json_resp('Session or CSRF authorization failed.',err_ref),
+     '404':json_resp('Device was not found.',err_ref),
+    }
+    summary='Revoke Parallax device'
+    desc='Revoke an owned device and close any active cloud sessions using that device.'
+   elif path=='/devices/{device_id}/heartbeat' and method=='post':
+    body=body_ref('ParallaxHeartbeatInput',required=False)
+    responses={
+     '200':json_resp('Presence heartbeat recorded.',envelope(sref('ParallaxHeartbeatResponse'),'heartbeat_recorded')),
+     '400':json_resp('Invalid heartbeat payload.',err_ref),
+     '401':json_resp('Authentication required.',err_ref),
+     '403':json_resp('Session or CSRF authorization failed.',err_ref),
+     '404':json_resp('Device was not found.',err_ref),
+    }
+    summary='Send Parallax device heartbeat'
+    desc='Update ephemeral online presence and local session lock state for an owned device.'
+   elif path=='/devices/{device_id}/events' and method=='get':
+    responses={
+     '200':{'description':'Real-time Server-Sent Events signaling stream for an owned device.','headers':{'Cache-Control':{'description':'No-store streaming directive.','schema':{'type':'string','example':'no-store'}},'X-Accel-Buffering':{'description':'Disable proxy buffering for real-time delivery.','schema':{'type':'string','example':'no'}}},'content':{'text/event-stream':{'schema':{'type':'string'},'example':'event: session_requested\ndata: {"session_id":"00000000-0000-4000-8000-000000000001"}\n\n'}}},
+     '401':json_resp('Authentication required.',err_ref),
+     '403':json_resp('Session authorization required.',err_ref),
+     '404':json_resp('Device was not found.',err_ref),
+    }
+    summary='Stream Parallax device events'
+    desc='Long-lived Server-Sent Events stream delivering incoming session requests, WebRTC signals, and remote disconnect events for an owned device.'
+   elif path=='/sessions' and method=='get':
+    params=[{'name':'limit','in':'query','required':False,'schema':{'type':'integer','minimum':1,'maximum':200,'default':50},'description':'Maximum number of recent sessions to return.'}]
+    responses={
+     '200':json_resp('Account session history retrieved.',envelope(obj_schema({'sessions':{'type':'array','items':sref('ParallaxSessionRecord')}},['sessions']),'sessions_listed')),
+     '401':json_resp('Authentication required.',err_ref),
+     '403':json_resp('Session authorization required.',err_ref),
+    }
+    summary='List Parallax cloud sessions'
+    desc='List active and recent cloud remote-control sessions for the authenticated account.'
+   elif path=='/sessions' and method=='post':
+    body=body_ref('ParallaxCreateSessionInput')
+    responses={
+     '201':json_resp('Cloud session created with ICE servers.',envelope(sref('ParallaxCreateSessionResponse'),'session_created')),
+     '401':json_resp('Authentication required.',err_ref),
+     '403':json_resp('Session or CSRF authorization failed.',err_ref),
+     '404':json_resp('Controller or host device was not found.',err_ref),
+     '409':json_resp('Anti-loop or busy lock conflict prevented starting the session.',err_ref),
+     '422':json_resp('Invalid session request or self-connection attempt.',err_ref),
+    }
+    summary='Create Parallax cloud session'
+    desc='Start a direct peer-to-peer WebRTC remote session between two owned devices, enforcing single-hop anti-loop locks.'
+   elif path=='/sessions/{session_id}/signals' and method=='post':
+    body=body_ref('ParallaxSignalInput')
+    responses={
+     '202':json_resp('WebRTC signaling payload relayed to peer.',envelope(obj_schema({'session_id':s_str,'signal_type':s_signal_kind,'to_device_id':s_str,'relayed':s_bool},['session_id','signal_type','to_device_id','relayed']),'signal_relayed')),
+     '401':json_resp('Authentication required.',err_ref),
+     '403':json_resp('Session or CSRF authorization failed.',err_ref),
+     '404':json_resp('Session was not found.',err_ref),
+     '409':json_resp('Session is no longer open for signaling.',err_ref),
+    }
+    summary='Relay Parallax WebRTC signal'
+    desc='Relay an SDP offer, SDP answer, ICE candidate, or consent decision between the two devices in an open session.'
+   elif path=='/sessions/{session_id}/close' and method=='post':
+    body=body_ref('ParallaxCloseSessionInput',required=False)
+    responses={
+     '200':json_resp('Session closed and both devices released to idle.',envelope(obj_schema({'session':sref('ParallaxSessionRecord')},['session']),'session_closed')),
+     '400':json_resp('Invalid close payload.',err_ref),
+     '401':json_resp('Authentication required.',err_ref),
+     '403':json_resp('Session or CSRF authorization failed.',err_ref),
+     '404':json_resp('Session was not found.',err_ref),
+    }
+    summary='Close Parallax cloud session'
+    desc='Close an open cloud session and release both participating devices.'
+   elif path=='/me/settings' and method=='get':
+    responses={
+     '200':json_resp('Account Parallax preferences retrieved.',envelope(obj_schema({'settings':sref('ParallaxUserSettings')},['settings']),'user_settings_retrieved')),
+     '401':json_resp('Authentication required.',err_ref),
+     '403':json_resp('Session authorization required.',err_ref),
+    }
+    summary='Read Parallax account settings'
+    desc='Read authenticated user preferences for quality preset, clipboard sharing, and host consent.'
+   elif path=='/me/settings' and method=='patch':
+    body=body_ref('ParallaxUpdateUserSettingsInput')
+    responses={
+     '200':json_resp('Account Parallax preferences updated.',envelope(obj_schema({'settings':sref('ParallaxUserSettings')},['settings']),'user_settings_updated')),
+     '400':json_resp('Invalid settings payload.',err_ref),
+     '401':json_resp('Authentication required.',err_ref),
+     '403':json_resp('Session or CSRF authorization failed.',err_ref),
+    }
+    summary='Update Parallax account settings'
+    desc='Update authenticated user preferences for quality preset, clipboard sharing, and host consent.'
+   else:
+    responses={'200':json_resp('Successful Parallax response.',envelope(sref('ParallaxPayloadObject')))}
+    summary=f'{method.upper()} {path}'
+    desc='Parallax API operation proxied through /apps/parallax/v1.'
+   operation('parallax',path,method,summary,desc,params,body,responses,src_loc)
+
+
 registry=json.loads((ROOT/'src/core/apps.json').read_text())
 for app,folder in [('gateway','api_for_apps')]+[(app,v['source']) for app,v in registry.items() if v['language']=='python']:
  repo=a.workspace/folder
@@ -3051,6 +3538,7 @@ rust_annotations(resolve_app_repo(a.workspace,'annotations','annotations_api'))
 rust_autodroid(a.workspace/'autodroid')
 rust_certifications(a.workspace/'certifications_api')
 rust_tasks(resolve_app_repo(a.workspace,'tasks','tasks_api'))
+rust_parallax(resolve_app_repo(a.workspace,'parallax','parallax_api'))
 cortex_new,cortex_old=rust_cortex(a.workspace/'cortex_api')
 
 def apple_download_contract(app, repo):
@@ -3156,7 +3644,7 @@ CENTRAL_OUT=pathlib.Path(__file__).resolve().parents[1]/'src/presentation/assets
 previous=json.loads(OUT.read_text()) if OUT.exists() else json.loads(CENTRAL_OUT.read_text()) if CENTRAL_OUT.exists() else {}
 for app,entry in registry.items():
  repo=resolve_app_repo(a.workspace,app,entry['source'])
- if not repo.exists() or entry['language']=='rust' and not (repo/('src/presentation' if app in ('cortex','tasks') else 'lib/presentation/mod.rs' if app in ('annotations','autodroid','certifications') else 'engine/src/presentation/api/server.rs')).exists():
+ if not repo.exists() or entry['language']=='rust' and not (repo/('src/presentation' if app in ('cortex','tasks','parallax') else 'lib/presentation/mod.rs' if app in ('annotations','autodroid','certifications') else 'engine/src/presentation/api/server.rs')).exists():
   for path,ms in previous.get('paths',{}).items():
    for method,op in ms.items():
     if op.get('tags')==[app]:operations.setdefault(path,{})[method]=op
@@ -3230,6 +3718,11 @@ if a.path_prefix:
   schemas_map=scoped.setdefault('components',{}).setdefault('schemas',{})
   for name in list(schemas_map):
    if name.startswith('Autodroid') and name not in required:
+    schemas_map.pop(name,None)
+ if any(p.startswith('/apps/parallax/v1') for p in a.path_prefix):
+  schemas_map=scoped.setdefault('components',{}).setdefault('schemas',{})
+  for name in list(schemas_map):
+   if name.startswith('Parallax') and name not in required:
     schemas_map.pop(name,None)
  scoped.setdefault('components',{})['securitySchemes']=result['components']['securitySchemes']
  scoped['x-discovery-gaps']=[gap for gap in previous.get('x-discovery-gaps',[]) if not selected(gap.get('path',''))]+[gap for gap in result.get('x-discovery-gaps',[]) if selected(gap.get('path',''))]

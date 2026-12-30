@@ -405,6 +405,19 @@ async fn handle(
                         }
                     } else if matches!(app, "certifications" | "cortex") {
                         extra.insert("x-access-level", "1".parse().unwrap());
+                    } else if app == "parallax" {
+                        if let Ok(Some(u)) = auth::session(s, h).await
+                            && identity(s, &mut extra, &u).await.is_err()
+                        {
+                            return detail(503, "Account information unavailable");
+                        }
+                        if !extra.contains_key("x-uuid") {
+                            extra.insert(
+                                "x-uuid",
+                                "00000000-0000-0000-0000-000000000000".parse().unwrap(),
+                            );
+                        }
+                        extra.insert("x-access-level", "1".parse().unwrap());
                     } else if let Ok(Some(u)) = auth::session(s, h).await
                         && identity(s, &mut extra, &u).await.is_err()
                     {

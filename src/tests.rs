@@ -8331,12 +8331,12 @@ async fn dynamic_cortex_release_routes_and_backend_proxied_apple_downloads() {
     // Desktop metadata is GET-only. File endpoints also accept HEAD.
     let app = presentation::router(s);
     for path in [
-        "/apps/cortex/v1/downloads/ios/manual.ipa",
-        "/apps/cortex/v1/downloads/linux-x64",
-        "/apps/cortex/v1/downloads/linux-x64/tar.gz",
-        "/apps/cortex/v1/downloads/macos",
-        "/apps/cortex/v1/downloads/macos/development.zip",
-        "/apps/cortex/v1/downloads/cli/linux-arm64/tar.gz",
+        "/apps/parallax/v1/downloads/android",
+        "/apps/parallax/v1/downloads/android/apk",
+        "/apps/parallax/v1/downloads/linux-x64",
+        "/apps/parallax/v1/downloads/linux-x64/tar.gz",
+        "/apps/parallax/v1/downloads/macos",
+        "/apps/parallax/v1/downloads/macos/installer.dmg",
         "/apps/parallax/v1/downloads/linux-amd64",
         "/apps/parallax/v1/downloads/linux-amd64/deb",
         "/apps/parallax/v1/downloads/macos-arm64",
@@ -8345,6 +8345,16 @@ async fn dynamic_cortex_release_routes_and_backend_proxied_apple_downloads() {
         "/apps/parallax/v1/downloads/macos-x64/tar.gz",
         "/apps/parallax/v1/downloads/quest",
         "/apps/parallax/v1/downloads/quest/apk",
+    ] {
+        assert!(!presentation::release_downloads::route(path));
+    }
+    for path in [
+        "/apps/cortex/v1/downloads/ios/manual.ipa",
+        "/apps/cortex/v1/downloads/linux-x64",
+        "/apps/cortex/v1/downloads/linux-x64/tar.gz",
+        "/apps/cortex/v1/downloads/macos",
+        "/apps/cortex/v1/downloads/macos/development.zip",
+        "/apps/cortex/v1/downloads/cli/linux-arm64/tar.gz",
     ] {
         assert!(presentation::release_downloads::route(path));
         let request = Request::builder()
@@ -8372,12 +8382,7 @@ async fn dynamic_cortex_release_routes_and_backend_proxied_apple_downloads() {
             .unwrap();
         let response = app.clone().oneshot(request).await.unwrap();
         assert_eq!(response.status(), 405);
-        let catalog = path.ends_with("/macos")
-            || path.ends_with("/linux-x64")
-            || path.ends_with("/linux-amd64")
-            || path.ends_with("/macos-arm64")
-            || path.ends_with("/macos-x64")
-            || path.ends_with("/quest");
+        let catalog = path.ends_with("/macos") || path.ends_with("/linux-x64");
         assert_eq!(
             response.headers()["allow"],
             if catalog { "GET" } else { "GET, HEAD" }
@@ -8875,7 +8880,7 @@ async fn autodroid_gateway_boundaries_and_openapi() {
     );
     assert!(spec["components"]["securitySchemes"]["EngineBearer"].is_object());
 
-    // Confirm zero /me/ operational routes remain in OpenAPI.
+    // Confirm zero /me/ operational routes remain in OpenAPI (only profile/identity/settings).
     let remaining_me: Vec<&str> = spec["paths"]
         .as_object()
         .unwrap()
@@ -8885,7 +8890,11 @@ async fn autodroid_gateway_boundaries_and_openapi() {
         .collect();
     assert_eq!(
         remaining_me,
-        vec!["/apps/certifications/v1/me/identity", "/apps/reports/v1/me"]
+        vec![
+            "/apps/certifications/v1/me/identity",
+            "/apps/parallax/v1/me/settings",
+            "/apps/reports/v1/me",
+        ]
     );
 
     server.abort();
@@ -9255,7 +9264,10 @@ async fn tasks_gateway_proxy_auth_public_logs_and_openapi() {
                 method,
                 path,
                 json!({}),
-                &[("cookie", "sid=tasks-user-sid; csrf=tasks-csrf"), ("x-csrf-token", "tasks-csrf")]
+                &[
+                    ("cookie", "sid=tasks-user-sid; csrf=tasks-csrf"),
+                    ("x-csrf-token", "tasks-csrf")
+                ]
             )
             .await
             .0,
@@ -9351,6 +9363,757 @@ async fn tasks_gateway_proxy_auth_public_logs_and_openapi() {
             .keys()
             .any(|p| p.starts_with("/apps/tasks/v1/") && (p.ends_with("/me") || p.contains("/me/")))
     );
+
+    server.abort();
+}
+
+#[tokio::test]
+async fn parallax_gateway_proxy_auth_public_logs_and_openapi() {
+    use axum::{
+        Router,
+        extract::Request as Incoming,
+        http::Method,
+        response::{IntoResponse, Response},
+        routing::any,
+    };
+    use futures_util::StreamExt;
+    use std::sync::Mutex as StdMutex;
+
+    let logs_capture = Arc::new(StdMutex::new((
+        None::<String>,
+        None::<String>,
+        None::<String>,
+    )));
+    let logs_capture_ref = logs_capture.clone();
+
+    let upstream = Router::new().fallback(any(move |req: Incoming| {
+        let logs_capture_ref = logs_capture_ref.clone();
+        async move {
+            let path = req.uri().path().to_owned();
+            let method = req.method().clone();
+            let x_uuid = req
+                .headers()
+                .get("x-uuid")
+                .and_then(|v| v.to_str().ok())
+                .map(str::to_owned);
+            let x_display_name = req
+                .headers()
+                .get("x-display-name")
+                .and_then(|v| v.to_str().ok())
+                .map(str::to_owned);
+            let x_access_level = req
+                .headers()
+                .get("x-access-level")
+                .and_then(|v| v.to_str().ok())
+                .map(str::to_owned);
+            let has_cookie = req.headers().contains_key("cookie");
+            let has_auth = req.headers().contains_key("authorization");
+
+            if path == "/logs/stream" {
+                *logs_capture_ref.lock().unwrap() = (
+                    req.uri().query().map(str::to_owned),
+                    x_uuid.clone(),
+                    x_access_level.clone(),
+                );
+                // Enforce parallax_api AdminIdentity contract (valid UUID + access_level 1).
+                let valid_admin = x_uuid
+                    .as_deref()
+                    .is_some_and(|u| uuid::Uuid::parse_str(u).is_ok())
+                    && x_access_level.as_deref() == Some("1");
+                if !valid_admin {
+                    return Response::builder()
+                        .status(StatusCode::UNAUTHORIZED)
+                        .body(Body::from("admin auth required"))
+                        .unwrap();
+                }
+                return Response::builder()
+                    .status(StatusCode::OK)
+                    .header("content-type", "text/event-stream")
+                    .header("cache-control", "no-store")
+                    .header("x-accel-buffering", "no")
+                    .body(Body::from(
+                        "event: log\ndata: 2026-12-30T12:00:00Z INFO parallax main ready\n\n",
+                    ))
+                    .unwrap();
+            }
+
+            if path == "/devices/dev-1/events" && method == Method::GET {
+                let event_stream = async_stream::stream! {
+                    yield Ok::<_, std::convert::Infallible>(axum::body::Bytes::from(
+                        format!(
+                            "event: session_requested\ndata: {{\"x_uuid\":\"{}\",\"x_display_name\":\"{}\",\"x_access_level\":\"{}\"}}\n\n",
+                            x_uuid.clone().unwrap_or_default(),
+                            x_display_name.clone().unwrap_or_default(),
+                            x_access_level.clone().unwrap_or_default(),
+                        ),
+                    ));
+                    // Keep stream alive briefly to confirm zero response-body buffering.
+                    tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+                    yield Ok::<_, std::convert::Infallible>(axum::body::Bytes::from(
+                        "event: signal\ndata: {\"signal_type\":\"offer\"}\n\n",
+                    ));
+                };
+                return Response::builder()
+                    .status(StatusCode::OK)
+                    .header("content-type", "text/event-stream")
+                    .header("cache-control", "no-store")
+                    .header("x-accel-buffering", "no")
+                    .body(Body::from_stream(event_stream))
+                    .unwrap();
+            }
+
+            if path == "/downloads/android/apk" && matches!(method, Method::GET | Method::HEAD) {
+                let full = b"PARALLAX-APK-BYTES";
+                let etag = "\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\"";
+                let sha = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+                let if_range_ok = req
+                    .headers()
+                    .get("if-range")
+                    .is_none_or(|v| v.as_bytes() == etag.as_bytes());
+                let range_hdr = req.headers().get("range").and_then(|v| v.to_str().ok());
+                if if_range_ok && range_hdr == Some("bytes=0-7") {
+                    let body = if method == Method::HEAD {
+                        Body::empty()
+                    } else {
+                        Body::from(&full[0..8])
+                    };
+                    return Response::builder()
+                        .status(StatusCode::PARTIAL_CONTENT)
+                        .header("content-type", "application/vnd.android.package-archive")
+                        .header("content-length", "8")
+                        .header("content-range", format!("bytes 0-7/{}", full.len()))
+                        .header("accept-ranges", "bytes")
+                        .header("etag", etag)
+                        .header("x-content-sha256", sha)
+                        .header(
+                            "content-disposition",
+                            "attachment; filename=\"parallax-android-2.0.0.apk\"",
+                        )
+                        .body(body)
+                        .unwrap();
+                }
+                let body = if method == Method::HEAD {
+                    Body::empty()
+                } else {
+                    Body::from(&full[..])
+                };
+                return Response::builder()
+                    .status(StatusCode::OK)
+                    .header("content-type", "application/vnd.android.package-archive")
+                    .header("content-length", full.len().to_string())
+                    .header("accept-ranges", "bytes")
+                    .header("etag", etag)
+                    .header("x-content-sha256", sha)
+                    .header(
+                        "content-disposition",
+                        "attachment; filename=\"parallax-android-2.0.0.apk\"",
+                    )
+                    .body(body)
+                    .unwrap();
+            }
+
+            if path.starts_with("/admin/") {
+                let valid_admin = x_uuid
+                    .as_deref()
+                    .is_some_and(|u| uuid::Uuid::parse_str(u).is_ok())
+                    && x_access_level.as_deref() == Some("1");
+                if !valid_admin {
+                    return Response::builder()
+                        .status(StatusCode::UNAUTHORIZED)
+                        .body(Body::from("admin auth required"))
+                        .unwrap();
+                }
+            }
+
+            axum::Json(json!({
+                "message": { "code": "ok", "text": "Upstream ok." },
+                "data": {
+                    "app_id": "parallax",
+                    "method": method.as_str(),
+                    "path": path,
+                    "x_uuid": x_uuid,
+                    "x_display_name": x_display_name,
+                    "x_access_level": x_access_level,
+                    "has_cookie": has_cookie,
+                    "has_auth": has_auth
+                }
+            }))
+            .into_response()
+        }
+    }));
+
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let server = tokio::spawn(async move { axum::serve(listener, upstream).await.unwrap() });
+
+    let mut s = state().await;
+    assert!(s.settings.allowed_app("parallax"));
+    assert_eq!(
+        s.settings.target("parallax").as_deref(),
+        Some("http://localhost:8115")
+    );
+    for origin in [
+        "https://parallax.asodya.com",
+        "http://localhost:8116",
+        "http://127.0.0.1:8116",
+    ] {
+        assert_eq!(
+            s.settings.origin_app(origin).as_deref(),
+            Some("parallax"),
+            "missing parallax origin {origin}"
+        );
+    }
+    let values = Arc::make_mut(&mut s.settings.values);
+    values.insert("PARALLAX_UPSTREAM".into(), format!("http://{addr}"));
+
+    if let dal::database::Database::Sqlite(pool) = &s.db {
+        sqlx::query(
+            "INSERT INTO defaultdb_user (id, uuid_id, email, access_level, is_active, username, first_name, last_name) VALUES (42, '11111111-1111-4111-8111-111111111111', 'ada@asodya.com', 3, 1, 'ada', 'Ada', 'Lovelace')",
+        )
+        .execute(pool)
+        .await
+        .unwrap();
+    }
+
+    let public_paths = [
+        "/apps/parallax/v1/health",
+        "/apps/parallax/v1/ready",
+        "/apps/parallax/v1/version",
+        "/apps/parallax/v1/downloads/android",
+        "/apps/parallax/v1/downloads/android/apk",
+        "/apps/parallax/v1/downloads/linux-x64",
+        "/apps/parallax/v1/downloads/linux-x64/tar.gz",
+        "/apps/parallax/v1/downloads/macos",
+        "/apps/parallax/v1/downloads/macos/installer.dmg",
+        "/apps/parallax/v1/downloads/macos-arm64",
+        "/apps/parallax/v1/downloads/macos-arm64/tar.gz",
+        "/apps/parallax/v1/downloads/macos-x64",
+        "/apps/parallax/v1/downloads/macos-x64/tar.gz",
+        "/apps/parallax/v1/downloads/linux-amd64",
+        "/apps/parallax/v1/downloads/linux-amd64/deb",
+        "/apps/parallax/v1/downloads/quest",
+        "/apps/parallax/v1/downloads/quest/apk",
+    ];
+
+    // None of the Parallax download routes are handled by legacy direct-GitHub release_downloads.
+    for path in public_paths {
+        assert!(!presentation::release_downloads::route(path));
+    }
+
+    // Public GET, HEAD, and OPTIONS routes succeed without auth and strip spoofed headers.
+    for path in public_paths {
+        if path != "/apps/parallax/v1/downloads/android/apk" {
+            let (status, body) = call(
+                s.clone(),
+                "GET",
+                path,
+                json!({}),
+                &[
+                    ("x-uuid", "forged-uuid"),
+                    ("x-display-name", "Forged"),
+                    ("x-access-level", "1"),
+                ],
+            )
+            .await;
+            assert_eq!(status, StatusCode::OK, "expected GET 200 on {path}: {body}");
+            assert!(body["data"]["x_uuid"].is_null(), "spoofed uuid on {path}");
+            assert!(
+                body["data"]["x_display_name"].is_null(),
+                "spoofed display name on {path}"
+            );
+            assert!(
+                body["data"]["x_access_level"].is_null(),
+                "spoofed access level on {path}"
+            );
+            assert!(!body["data"]["has_auth"].as_bool().unwrap());
+        }
+
+        let head_req = Request::builder()
+            .method("HEAD")
+            .uri(path)
+            .header("x-uuid", "forged-uuid")
+            .extension(ConnectInfo(
+                "127.0.0.1:5000".parse::<std::net::SocketAddr>().unwrap(),
+            ))
+            .body(Body::empty())
+            .unwrap();
+        let head_resp = presentation::router(s.clone())
+            .oneshot(head_req)
+            .await
+            .unwrap();
+        assert_eq!(
+            head_resp.status(),
+            StatusCode::OK,
+            "expected HEAD 200 on {path}"
+        );
+        assert!(
+            to_bytes(head_resp.into_body(), 1024)
+                .await
+                .unwrap()
+                .is_empty()
+        );
+
+        let opt_req = Request::builder()
+            .method("OPTIONS")
+            .uri(path)
+            .extension(ConnectInfo(
+                "127.0.0.1:5000".parse::<std::net::SocketAddr>().unwrap(),
+            ))
+            .body(Body::empty())
+            .unwrap();
+        let opt_resp = presentation::router(s.clone())
+            .oneshot(opt_req)
+            .await
+            .unwrap();
+        assert_eq!(
+            opt_resp.status(),
+            StatusCode::NO_CONTENT,
+            "expected OPTIONS 204 on {path}"
+        );
+    }
+
+    // Binary download proxies Range, If-Range, 206 Partial Content, HEAD, and ETag/SHA256 cleanly.
+    let etag = "\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\"";
+    let partial_req = Request::builder()
+        .method("GET")
+        .uri("/apps/parallax/v1/downloads/android/apk")
+        .header("range", "bytes=0-7")
+        .header("if-range", etag)
+        .extension(ConnectInfo(
+            "127.0.0.1:5000".parse::<std::net::SocketAddr>().unwrap(),
+        ))
+        .body(Body::empty())
+        .unwrap();
+    let partial_resp = presentation::router(s.clone())
+        .oneshot(partial_req)
+        .await
+        .unwrap();
+    assert_eq!(partial_resp.status(), StatusCode::PARTIAL_CONTENT);
+    assert_eq!(partial_resp.headers()["content-range"], "bytes 0-7/18");
+    assert_eq!(partial_resp.headers()["etag"], etag);
+    assert_eq!(
+        partial_resp.headers()["x-content-sha256"],
+        "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+    );
+    assert_eq!(
+        to_bytes(partial_resp.into_body(), 1024).await.unwrap(),
+        "PARALLAX"
+    );
+
+    let mismatch_req = Request::builder()
+        .method("GET")
+        .uri("/apps/parallax/v1/downloads/android/apk")
+        .header("range", "bytes=0-7")
+        .header("if-range", "\"stale-etag\"")
+        .extension(ConnectInfo(
+            "127.0.0.1:5000".parse::<std::net::SocketAddr>().unwrap(),
+        ))
+        .body(Body::empty())
+        .unwrap();
+    let mismatch_resp = presentation::router(s.clone())
+        .oneshot(mismatch_req)
+        .await
+        .unwrap();
+    assert_eq!(mismatch_resp.status(), StatusCode::OK);
+    assert_eq!(
+        to_bytes(mismatch_resp.into_body(), 1024).await.unwrap(),
+        "PARALLAX-APK-BYTES"
+    );
+
+    // Unauthenticated callers are rejected on devices, sessions, me/settings, logs, and admin routes.
+    for (method, path) in [
+        ("GET", "/apps/parallax/v1/devices"),
+        ("POST", "/apps/parallax/v1/devices"),
+        ("PATCH", "/apps/parallax/v1/devices/dev-1"),
+        ("DELETE", "/apps/parallax/v1/devices/dev-1"),
+        ("POST", "/apps/parallax/v1/devices/dev-1/heartbeat"),
+        ("GET", "/apps/parallax/v1/devices/dev-1/events"),
+        ("GET", "/apps/parallax/v1/sessions"),
+        ("POST", "/apps/parallax/v1/sessions"),
+        ("POST", "/apps/parallax/v1/sessions/sess-1/signals"),
+        ("POST", "/apps/parallax/v1/sessions/sess-1/close"),
+        ("GET", "/apps/parallax/v1/me/settings"),
+        ("PATCH", "/apps/parallax/v1/me/settings"),
+        ("GET", "/apps/parallax/v1/logs/stream"),
+        ("GET", "/apps/parallax/v1/admin/releases"),
+        ("POST", "/apps/parallax/v1/admin/releases"),
+        ("POST", "/apps/parallax/v1/admin/releases/rel-1/activate"),
+        ("DELETE", "/apps/parallax/v1/admin/releases/rel-1"),
+    ] {
+        assert_eq!(
+            call(
+                s.clone(),
+                method,
+                path,
+                json!({}),
+                &[("x-uuid", "forged-uuid"), ("x-access-level", "1")]
+            )
+            .await
+            .0,
+            StatusCode::FORBIDDEN,
+            "anonymous caller must be rejected on {method} {path}"
+        );
+    }
+
+    s.cache
+        .set(
+            "exchange_auth_app:parallax-user-sid",
+            json!({
+                "user_id": 42,
+                "user_uuid_id": "11111111-1111-4111-8111-111111111111",
+                "access_level": 3,
+                "csrf_token": "parallax-csrf"
+            }),
+            60,
+            false,
+        )
+        .await
+        .unwrap();
+    s.cache
+        .set(
+            "exchange_auth_app:parallax-admin-sid",
+            json!({
+                "user_uuid_id": "22222222-2222-4222-8222-222222222222",
+                "access_level": 1,
+                "csrf_token": "parallax-admin-csrf"
+            }),
+            60,
+            false,
+        )
+        .await
+        .unwrap();
+
+    // Missing CSRF header rejected on authenticated mutations.
+    for (method, path) in [
+        ("POST", "/apps/parallax/v1/devices"),
+        ("PATCH", "/apps/parallax/v1/devices/dev-1"),
+        ("DELETE", "/apps/parallax/v1/devices/dev-1"),
+        ("POST", "/apps/parallax/v1/devices/dev-1/heartbeat"),
+        ("POST", "/apps/parallax/v1/sessions"),
+        ("POST", "/apps/parallax/v1/sessions/sess-1/signals"),
+        ("POST", "/apps/parallax/v1/sessions/sess-1/close"),
+        ("PATCH", "/apps/parallax/v1/me/settings"),
+    ] {
+        assert_eq!(
+            call(
+                s.clone(),
+                method,
+                path,
+                json!({}),
+                &[("cookie", "sid=parallax-user-sid; csrf=parallax-csrf")]
+            )
+            .await
+            .0,
+            StatusCode::FORBIDDEN,
+            "missing CSRF must fail on {method} {path}"
+        );
+    }
+
+    // Authenticated GET and mutation forward verified identity headers and strip spoofed copies.
+    let (status, body) = call(
+        s.clone(),
+        "GET",
+        "/apps/parallax/v1/devices",
+        json!({}),
+        &[
+            ("cookie", "sid=parallax-user-sid"),
+            ("x-uuid", "forged-uuid"),
+            ("x-display-name", "Forged"),
+            ("x-access-level", "1"),
+        ],
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(
+        body["data"]["x_uuid"],
+        "11111111-1111-4111-8111-111111111111"
+    );
+    assert_eq!(body["data"]["x_display_name"], "Ada%20Lovelace");
+    assert_eq!(body["data"]["x_access_level"], "3");
+    assert!(!body["data"]["has_cookie"].as_bool().unwrap());
+
+    for (method, path) in [
+        ("POST", "/apps/parallax/v1/devices"),
+        ("POST", "/apps/parallax/v1/sessions"),
+        ("GET", "/apps/parallax/v1/me/settings"),
+        ("PATCH", "/apps/parallax/v1/me/settings"),
+    ] {
+        let (status, body) = call(
+            s.clone(),
+            method,
+            path,
+            json!({}),
+            &[
+                ("cookie", "sid=parallax-user-sid; csrf=parallax-csrf"),
+                ("x-csrf-token", "parallax-csrf"),
+                ("x-uuid", "forged-uuid"),
+                ("x-display-name", "Forged"),
+                ("x-access-level", "1"),
+            ],
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{method} {path}: {body}");
+        assert_eq!(
+            body["data"]["x_uuid"],
+            "11111111-1111-4111-8111-111111111111"
+        );
+        assert_eq!(body["data"]["x_display_name"], "Ada%20Lovelace");
+        assert_eq!(body["data"]["x_access_level"], "3");
+    }
+
+    // Authenticated SSE GET /devices/{id}/events streams immediately without buffering timeout.
+    let sse_req = Request::builder()
+        .method("GET")
+        .uri("/apps/parallax/v1/devices/dev-1/events")
+        .header("cookie", "sid=parallax-user-sid")
+        .header("x-uuid", "forged-uuid")
+        .header("x-display-name", "Forged")
+        .header("x-access-level", "1")
+        .extension(ConnectInfo(
+            "127.0.0.1:5000".parse::<std::net::SocketAddr>().unwrap(),
+        ))
+        .body(Body::empty())
+        .unwrap();
+    let sse_resp = presentation::router(s.clone())
+        .oneshot(sse_req)
+        .await
+        .unwrap();
+    assert_eq!(sse_resp.status(), StatusCode::OK);
+    assert!(
+        sse_resp.headers()["content-type"]
+            .to_str()
+            .unwrap()
+            .starts_with("text/event-stream")
+    );
+    assert_eq!(sse_resp.headers()["cache-control"], "no-store");
+    assert_eq!(sse_resp.headers()["x-accel-buffering"], "no");
+    let mut sse_stream = sse_resp.into_body().into_data_stream();
+    let first_chunk = sse_stream.next().await.unwrap().unwrap();
+    let first_text = String::from_utf8(first_chunk.to_vec()).unwrap();
+    assert!(first_text.contains("event: session_requested"));
+    assert!(first_text.contains("11111111-1111-4111-8111-111111111111"));
+    assert!(first_text.contains("Ada%20Lovelace"));
+    let second_chunk = sse_stream.next().await.unwrap().unwrap();
+    let second_text = String::from_utf8(second_chunk.to_vec()).unwrap();
+    assert!(second_text.contains("event: signal"));
+
+    // Standard users are rejected on /logs/stream and /admin/releases*.
+    for (method, path) in [
+        ("GET", "/apps/parallax/v1/logs/stream"),
+        ("GET", "/apps/parallax/v1/admin/releases"),
+        ("POST", "/apps/parallax/v1/admin/releases"),
+        ("POST", "/apps/parallax/v1/admin/releases/rel-1/activate"),
+        ("DELETE", "/apps/parallax/v1/admin/releases/rel-1"),
+    ] {
+        assert_eq!(
+            call(
+                s.clone(),
+                method,
+                path,
+                json!({}),
+                &[
+                    ("cookie", "sid=parallax-user-sid; csrf=parallax-csrf"),
+                    ("x-csrf-token", "parallax-csrf"),
+                ],
+            )
+            .await
+            .0,
+            StatusCode::FORBIDDEN,
+            "standard user must be rejected on {method} {path}"
+        );
+    }
+
+    // Admin session and gateway admin API key succeed on /admin/releases*.
+    let (status, body) = call(
+        s.clone(),
+        "GET",
+        "/apps/parallax/v1/admin/releases",
+        json!({}),
+        &[("cookie", "sid=parallax-admin-sid")],
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(
+        body["data"]["x_uuid"],
+        "22222222-2222-4222-8222-222222222222"
+    );
+    assert_eq!(body["data"]["x_access_level"], "1");
+
+    let (status, body) = call(
+        s.clone(),
+        "POST",
+        "/apps/parallax/v1/admin/releases/rel-1/activate",
+        json!({}),
+        &[("authorization", "test-admin")],
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(
+        body["data"]["x_uuid"],
+        "00000000-0000-0000-0000-000000000000"
+    );
+    assert_eq!(body["data"]["x_access_level"], "1");
+
+    // Admin session and admin API key succeed on /logs/stream with AdminIdentity headers.
+    let logs_req = Request::builder()
+        .method("GET")
+        .uri("/apps/parallax/v1/logs/stream?limit=15")
+        .header("cookie", "sid=parallax-admin-sid")
+        .extension(ConnectInfo(
+            "127.0.0.1:5000".parse::<std::net::SocketAddr>().unwrap(),
+        ))
+        .body(Body::empty())
+        .unwrap();
+    let logs_resp = presentation::router(s.clone())
+        .oneshot(logs_req)
+        .await
+        .unwrap();
+    assert_eq!(logs_resp.status(), StatusCode::OK);
+    assert!(
+        logs_resp.headers()["content-type"]
+            .to_str()
+            .unwrap()
+            .starts_with("text/event-stream")
+    );
+    assert_eq!(
+        *logs_capture.lock().unwrap(),
+        (
+            Some("limit=15".into()),
+            Some("22222222-2222-4222-8222-222222222222".into()),
+            Some("1".into()),
+        )
+    );
+    drop(logs_resp);
+
+    let key_logs_req = Request::builder()
+        .method("GET")
+        .uri("/apps/parallax/v1/logs/stream?limit=5")
+        .header("authorization", "test-admin")
+        .extension(ConnectInfo(
+            "127.0.0.1:5000".parse::<std::net::SocketAddr>().unwrap(),
+        ))
+        .body(Body::empty())
+        .unwrap();
+    let key_logs_resp = presentation::router(s.clone())
+        .oneshot(key_logs_req)
+        .await
+        .unwrap();
+    assert_eq!(key_logs_resp.status(), StatusCode::OK);
+    assert_eq!(
+        *logs_capture.lock().unwrap(),
+        (
+            Some("limit=5".into()),
+            Some("00000000-0000-0000-0000-000000000000".into()),
+            Some("1".into()),
+        )
+    );
+    drop(key_logs_resp);
+
+    // Central OpenAPI contract includes all Parallax operations, app_id const, and zero operational /me/ paths.
+    let spec: Value =
+        serde_json::from_str(include_str!("presentation/assets/openapi.json")).unwrap();
+    for path in [
+        "/apps/parallax/v1/health",
+        "/apps/parallax/v1/ready",
+        "/apps/parallax/v1/version",
+        "/apps/parallax/v1/logs/stream",
+        "/apps/parallax/v1/downloads/android",
+        "/apps/parallax/v1/downloads/android/apk",
+        "/apps/parallax/v1/downloads/linux-x64",
+        "/apps/parallax/v1/downloads/linux-x64/tar.gz",
+        "/apps/parallax/v1/downloads/macos",
+        "/apps/parallax/v1/downloads/macos/installer.dmg",
+        "/apps/parallax/v1/downloads/macos-arm64",
+        "/apps/parallax/v1/downloads/macos-arm64/tar.gz",
+        "/apps/parallax/v1/downloads/macos-x64",
+        "/apps/parallax/v1/downloads/macos-x64/tar.gz",
+        "/apps/parallax/v1/downloads/linux-amd64",
+        "/apps/parallax/v1/downloads/linux-amd64/deb",
+        "/apps/parallax/v1/downloads/quest",
+        "/apps/parallax/v1/downloads/quest/apk",
+        "/apps/parallax/v1/admin/releases",
+        "/apps/parallax/v1/admin/releases/{release_id}",
+        "/apps/parallax/v1/admin/releases/{release_id}/activate",
+        "/apps/parallax/v1/devices",
+        "/apps/parallax/v1/devices/{device_id}",
+        "/apps/parallax/v1/devices/{device_id}/heartbeat",
+        "/apps/parallax/v1/devices/{device_id}/events",
+        "/apps/parallax/v1/sessions",
+        "/apps/parallax/v1/sessions/{session_id}/signals",
+        "/apps/parallax/v1/sessions/{session_id}/close",
+        "/apps/parallax/v1/me/settings",
+    ] {
+        assert!(
+            spec["paths"][path].is_object(),
+            "missing parallax openapi path {path}"
+        );
+    }
+    assert_eq!(
+        spec["paths"]["/apps/parallax/v1/downloads/android/apk"]["get"]["security"],
+        json!([])
+    );
+    assert_eq!(
+        spec["paths"]["/apps/parallax/v1/downloads/android/apk"]["head"]["security"],
+        json!([])
+    );
+    assert_eq!(
+        spec["paths"]["/apps/parallax/v1/downloads/android/apk"]["options"]["security"],
+        json!([])
+    );
+    assert_eq!(
+        spec["paths"]["/apps/parallax/v1/devices/{device_id}/events"]["get"]["x-access-level"],
+        "session"
+    );
+    assert_eq!(
+        spec["paths"]["/apps/parallax/v1/admin/releases"]["post"]["x-access-level"],
+        "administrator"
+    );
+    assert_eq!(
+        spec["paths"]["/apps/parallax/v1/logs/stream"]["get"]["x-access-level"],
+        "administrator"
+    );
+    assert_eq!(
+        spec["components"]["schemas"]["ParallaxVersionData"]["properties"]["app_id"]["const"],
+        "parallax"
+    );
+    assert!(
+        !spec["paths"]
+            .as_object()
+            .unwrap()
+            .keys()
+            .any(|p| p.starts_with("/apps/parallax/v1/me") && p != "/apps/parallax/v1/me/settings")
+    );
+
+    // Runtime source discovery resolves grouped parallax/parallax_api cleanly.
+    let temp_ws = std::env::temp_dir().join(format!(
+        "asodya-parallax-discovery-{}",
+        uuid::Uuid::new_v4()
+    ));
+    let parallax_src = temp_ws.join("parallax/parallax_api/src/presentation/api");
+    std::fs::create_dir_all(&parallax_src).unwrap();
+    std::fs::write(
+        parallax_src.join("mod.rs"),
+        r#"pub fn router() -> Router {
+    Router::new()
+        .route("/version", get(system::version))
+        .route("/devices", get(devices::list_devices).post(devices::enroll_device))
+}
+"#,
+    )
+    .unwrap();
+    let refreshed = domain::documentation::refresh(json!({"paths":{}}), &temp_ws);
+    assert!(refreshed["paths"]["/apps/parallax/v1/version"]["get"].is_object());
+    assert_eq!(
+        refreshed["paths"]["/apps/parallax/v1/version"]["get"]["security"],
+        json!([])
+    );
+    assert!(refreshed["paths"]["/apps/parallax/v1/devices"]["post"].is_object());
+    assert!(
+        refreshed["paths"]["/apps/parallax/v1/devices"]["post"]["security"]
+            .as_array()
+            .is_some_and(|a| !a.is_empty())
+    );
+    let _ = std::fs::remove_dir_all(&temp_ws);
 
     server.abort();
 }
@@ -12034,7 +12797,9 @@ async fn v3_portal_and_oryzelo_catalog_sync_and_openapi_registration() {
         .unwrap();
 
     let user = json!({"user_uuid_id": "catalog-user-1", "access_level": 3});
-    for app in ["supports", "profile", "admin", "oryzelo", "oryzaelo", "parallax"] {
+    for app in [
+        "supports", "profile", "admin", "oryzelo", "oryzaelo", "parallax",
+    ] {
         assert!(
             s.db.log_app_active(app).await.unwrap(),
             "catalog app {app} must be active after sync"
@@ -12081,7 +12846,7 @@ async fn v3_portal_and_oryzelo_catalog_sync_and_openapi_registration() {
     assert!(s.db.log_app_active("oryzelo").await.unwrap());
 
     // Portal apps without separate backends must not expose upstream log streams.
-    for portal in ["supports", "profile", "admin", "oryzelo", "oryzaelo", "parallax"] {
+    for portal in ["supports", "profile", "admin", "oryzelo", "oryzaelo"] {
         let (status, _) = call(
             s.clone(),
             "GET",

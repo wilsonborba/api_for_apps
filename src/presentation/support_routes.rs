@@ -150,10 +150,9 @@ pub async fn handle(
                     let mut item = support::with_user_uuid_id(t);
                     if let Some(tid) = item["id"].as_str()
                         && let Some(doc) = s.support.get(tid).await
+                        && let Some(subject) = doc.get("subject").filter(|v| !v.is_null())
                     {
-                        if let Some(subject) = doc.get("subject").filter(|v| !v.is_null()) {
-                            item["subject"] = subject.clone();
-                        }
+                        item["subject"] = subject.clone();
                     }
                     item
                 }))

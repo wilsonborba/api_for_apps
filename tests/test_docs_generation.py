@@ -1547,4 +1547,59 @@ class TasksDocsDiscoveryTests(unittest.TestCase):
    self.assertEqual(spec['components']['schemas']['TasksVersionData']['properties']['app_id']['const'],'tasks')
 
 
+class ParallaxDocsDiscoveryTests(unittest.TestCase):
+ def test_grouped_parallax_api_routes_and_schemas_generate_cleanly(self):
+  with tempfile.TemporaryDirectory(prefix='parallax-doc-test-') as tmp:
+   root=pathlib.Path(tmp)
+   (root/'scripts').mkdir()
+   (root/'src/core').mkdir(parents=True)
+   (root/'src/presentation/assets').mkdir(parents=True)
+   shutil.copy(ROOT/'scripts/generate_docs.py',root/'scripts/generate_docs.py')
+   shutil.copy(ROOT/'Cargo.toml',root/'Cargo.toml')
+   for f in ['defaults.json','apps.json']:shutil.copy(ROOT/'src/core'/f,root/'src/core'/f)
+   shutil.copy(ROOT/'src/presentation/assets/gateway_contracts.json',root/'src/presentation/assets/gateway_contracts.json')
+   parallax_api=root/'parallax/parallax_api/src/presentation/api'
+   parallax_api.mkdir(parents=True)
+   (parallax_api/'mod.rs').write_text('''pub fn router(state: Arc<AppState>) -> Router {
+    Router::new()
+        .route("/health", get(system::health))
+        .route("/ready", get(system::ready))
+        .route("/version", get(system::version))
+        .route("/logs/stream", get(logs::stream))
+        .route("/downloads/android", get(downloads::android_metadata).head(downloads::android_metadata).options(downloads::options_handler))
+        .route("/downloads/android/apk", get(downloads::android_apk_download).head(downloads::android_apk_download).options(downloads::options_handler))
+        .route("/admin/releases", get(downloads::admin_list_releases).post(downloads::admin_upload_release))
+        .route("/devices", get(devices::list_devices).post(devices::enroll_device))
+        .route("/devices/{device_id}/events", get(devices::events_stream))
+        .route("/sessions", get(sessions::list_sessions).post(sessions::create_session))
+        .route("/me/settings", get(user_settings::get_settings).patch(user_settings::update_settings))
+}
+''')
+   res=subprocess.run(['python3',str(root/'scripts/generate_docs.py'),'--workspace',str(root),'--path-prefix','/apps/parallax/v1'],capture_output=True,text=True)
+   self.assertEqual(res.returncode,0,res.stderr)
+   spec=json.loads((root/'src/presentation/assets/openapi.json').read_text())
+   paths=spec['paths']
+   self.assertEqual(paths['/apps/parallax/v1/version']['get']['security'],[])
+   self.assertEqual(paths['/apps/parallax/v1/downloads/android']['get']['security'],[])
+   self.assertEqual(paths['/apps/parallax/v1/downloads/android/apk']['head']['security'],[])
+   self.assertEqual(paths['/apps/parallax/v1/downloads/android/apk']['options']['security'],[])
+   self.assertEqual(paths['/apps/parallax/v1/logs/stream']['get']['x-access-level'],'administrator')
+   self.assertEqual(paths['/apps/parallax/v1/admin/releases']['post']['x-access-level'],'administrator')
+   self.assertEqual(paths['/apps/parallax/v1/devices']['get']['x-access-level'],'session')
+   self.assertEqual(paths['/apps/parallax/v1/devices/{device_id}/events']['get']['x-access-level'],'session')
+   self.assertIn('text/event-stream',paths['/apps/parallax/v1/devices/{device_id}/events']['get']['responses']['200']['content'])
+   self.assertEqual(paths['/apps/parallax/v1/sessions']['post']['x-access-level'],'session')
+   self.assertEqual(paths['/apps/parallax/v1/me/settings']['patch']['x-access-level'],'session')
+   self.assertEqual(spec['components']['schemas']['ParallaxVersionData']['properties']['app_id']['const'],'parallax')
+   self.assertEqual(check_local_refs(spec),[])
+   # Verify AS3.SECURITY.OPENAPI.01 sanitization on generated Parallax paths and schemas
+   parallax_text=json.dumps({
+    'paths':{k:v for k,v in paths.items() if k.startswith('/apps/parallax/v1')},
+    'schemas':{k:v for k,v in spec['components']['schemas'].items() if k.startswith('Parallax')},
+   }).lower()
+   for banned in ('postgres','redis','supabase','couchdb','parallax_api_port','parallax_fsm_app_key','127.0.0.1','8115','8116'):
+    self.assertNotIn(banned,parallax_text)
+   self.assertIsNone(re.search(r'\bfsm\b',parallax_text))
+
+
 if __name__=='__main__':unittest.main()

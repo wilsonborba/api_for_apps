@@ -129,6 +129,8 @@
       "https://oryzelo.asodya.com"
     ],
     "parallax": [
+      "http://localhost:8116",
+      "http://127.0.0.1:8116",
       "https://parallax.asodya.com"
     ]
   },
@@ -375,6 +377,65 @@
       "OPTIONS": [
         "/*"
       ]
+    },
+    "parallax": {
+      "GET": [
+        "/health",
+        "/ready",
+        "/version",
+        "/downloads/android",
+        "/downloads/android/apk",
+        "/downloads/linux-x64",
+        "/downloads/linux-x64/tar.gz",
+        "/downloads/macos",
+        "/downloads/macos/installer.dmg",
+        "/downloads/macos-arm64",
+        "/downloads/macos-arm64/tar.gz",
+        "/downloads/macos-x64",
+        "/downloads/macos-x64/tar.gz",
+        "/downloads/linux-amd64",
+        "/downloads/linux-amd64/deb",
+        "/downloads/quest",
+        "/downloads/quest/apk"
+      ],
+      "HEAD": [
+        "/health",
+        "/ready",
+        "/version",
+        "/downloads/android",
+        "/downloads/android/apk",
+        "/downloads/linux-x64",
+        "/downloads/linux-x64/tar.gz",
+        "/downloads/macos",
+        "/downloads/macos/installer.dmg",
+        "/downloads/macos-arm64",
+        "/downloads/macos-arm64/tar.gz",
+        "/downloads/macos-x64",
+        "/downloads/macos-x64/tar.gz",
+        "/downloads/linux-amd64",
+        "/downloads/linux-amd64/deb",
+        "/downloads/quest",
+        "/downloads/quest/apk"
+      ],
+      "OPTIONS": [
+        "/health",
+        "/ready",
+        "/version",
+        "/downloads/android",
+        "/downloads/android/apk",
+        "/downloads/linux-x64",
+        "/downloads/linux-x64/tar.gz",
+        "/downloads/macos",
+        "/downloads/macos/installer.dmg",
+        "/downloads/macos-arm64",
+        "/downloads/macos-arm64/tar.gz",
+        "/downloads/macos-x64",
+        "/downloads/macos-x64/tar.gz",
+        "/downloads/linux-amd64",
+        "/downloads/linux-amd64/deb",
+        "/downloads/quest",
+        "/downloads/quest/apk"
+      ]
     }
   },
   "OPTIONAL_AUTH_PROXY_ROUTES": {
@@ -590,6 +651,28 @@
         "/roles/*",
         "/goals/*"
       ]
+    },
+    "parallax": {
+      "GET": [
+        "/devices",
+        "/devices/*",
+        "/sessions",
+        "/sessions/*",
+        "/me/settings"
+      ],
+      "POST": [
+        "/devices",
+        "/devices/*",
+        "/sessions",
+        "/sessions/*"
+      ],
+      "PATCH": [
+        "/devices/*",
+        "/me/settings"
+      ],
+      "DELETE": [
+        "/devices/*"
+      ]
     }
   },
   "PUBLIC_PROXY_ALLOWED_METHODS": [
@@ -611,6 +694,7 @@
   "REPORTS_API_PORT": 8109,
   "AUTODROID_API_PORT": 8113,
   "TASKS_API_PORT": 8011,
+  "PARALLAX_API_PORT": 8115,
   "ADMIN_PROTECTED_PROXY_ROUTES": {
     "cortex": {
       "GET": [
@@ -728,6 +812,24 @@
       ]
     },
     "tasks": {
+      "GET": [
+        "/logs/stream",
+        "/admin/*"
+      ],
+      "POST": [
+        "/admin/*"
+      ],
+      "PUT": [
+        "/admin/*"
+      ],
+      "PATCH": [
+        "/admin/*"
+      ],
+      "DELETE": [
+        "/admin/*"
+      ]
+    },
+    "parallax": {
       "GET": [
         "/logs/stream",
         "/admin/*"

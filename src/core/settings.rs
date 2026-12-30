@@ -170,6 +170,9 @@ pub fn registered_log_apps() -> Vec<(String, String)> {
 }
 pub fn catalog_apps() -> Vec<(String, String)> {
     let mut apps = registered_log_apps();
+    if let Some(entry) = apps.iter_mut().find(|(id, _)| id == "parallax") {
+        entry.1 = "Parallax".into();
+    }
     apps.extend([
         ("auth_apps".into(), "Asodya Authentication".into()),
         ("supports".into(), "Asodya Support".into()),
@@ -177,7 +180,6 @@ pub fn catalog_apps() -> Vec<(String, String)> {
         ("admin".into(), "Asodya Admin".into()),
         ("oryzelo".into(), "Oryzelo".into()),
         ("oryzaelo".into(), "Oryza-elo Cloud".into()),
-        ("parallax".into(), "Parallax".into()),
     ]);
     apps
 }
@@ -318,12 +320,13 @@ mod tests {
             );
         }
         let log_apps = registered_log_apps();
-        for portal in ["supports", "profile", "admin", "oryzelo", "oryzaelo", "parallax"] {
+        for portal in ["supports", "profile", "admin", "oryzelo", "oryzaelo"] {
             assert!(
                 !log_apps.iter().any(|(app_id, _)| app_id == portal),
                 "portal app {portal} must not be registered as an upstream log stream"
             );
         }
+        assert!(log_apps.iter().any(|(app_id, _)| app_id == "parallax"));
     }
     #[test]
     fn parallax_is_registered_in_defaults_and_catalog() {
@@ -333,11 +336,51 @@ mod tests {
             defaults: Arc::new(defaults),
         };
         assert!(settings.allowed_app("parallax"));
+        for origin in [
+            "http://localhost:8116",
+            "http://127.0.0.1:8116",
+            "https://parallax.asodya.com",
+        ] {
+            assert_eq!(
+                settings.origin_app(origin).as_deref(),
+                Some("parallax"),
+                "wrong origin_app for {origin}"
+            );
+        }
         assert_eq!(
-            settings.origin_app("https://parallax.asodya.com").as_deref(),
-            Some("parallax")
+            settings.target("parallax").as_deref(),
+            Some("http://localhost:8115")
+        );
+        let port_override = Settings {
+            values: Arc::new(HashMap::from([(
+                "PARALLAX_API_PORT".into(),
+                "18115".into(),
+            )])),
+            defaults: Arc::new(serde_json::json!({})),
+        };
+        assert_eq!(
+            port_override.target("parallax").as_deref(),
+            Some("http://localhost:18115")
+        );
+        let upstream_override = Settings {
+            values: Arc::new(HashMap::from([(
+                "PARALLAX_UPSTREAM".into(),
+                "http://127.0.0.1:19115".into(),
+            )])),
+            ..port_override
+        };
+        assert_eq!(
+            upstream_override.target("parallax").as_deref(),
+            Some("http://127.0.0.1:19115")
         );
         let catalog = catalog_apps();
+        assert_eq!(
+            catalog
+                .iter()
+                .filter(|(app_id, _)| app_id == "parallax")
+                .count(),
+            1
+        );
         assert!(
             catalog
                 .iter()

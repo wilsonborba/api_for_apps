@@ -51,6 +51,7 @@
       "ios"
     ],
     "tasks": [
+      "cli",
       "linux",
       "macos",
       "android",

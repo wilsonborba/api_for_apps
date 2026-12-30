@@ -2914,6 +2914,21 @@ mod native_handoff {
             platforms["annotations"],
             json!(["linux", "macos", "android", "ios", "ipados"])
         );
+        assert_eq!(
+            platforms["tasks"],
+            json!(["cli", "linux", "macos", "android", "ios", "ipados"])
+        );
+        {
+            let (id, _secret, challenge) = device();
+            let req = auth::handoff_request(
+                &s,
+                "tasks",
+                &json!({"handoff_id":id,"challenge":challenge,"platform":"cli"}),
+            )
+            .unwrap()
+            .unwrap();
+            assert_eq!(req.platform, "cli");
+        }
         for platform in ["linux", "macos", "ios"] {
             let (id, _secret, challenge) = device();
             let request = auth::handoff_request(
